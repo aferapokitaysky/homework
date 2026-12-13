@@ -17,6 +17,7 @@ export type LocalEvent = {
   longitude: number;
   attendees: number;
   visibility: "public" | "private";
+  isSaved: boolean;
 };
 
 export type EventFilters = {
@@ -97,6 +98,7 @@ export function normalizeEvent(value: unknown): LocalEvent | null {
     longitude,
     attendees: Math.max(0, readNumber(readField(record, "attendeesCount", "AttendeesCount"), 0)),
     visibility: visibilityInput === "private" ? "private" : "public",
+    isSaved: readField(record, "isSaved", "IsSaved") === true,
   };
 }
 

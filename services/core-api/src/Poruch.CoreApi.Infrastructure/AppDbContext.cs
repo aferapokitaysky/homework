@@ -11,6 +11,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EventRecord> Events => Set<EventRecord>();
     public DbSet<ParticipationRequest> ParticipationRequests => Set<ParticipationRequest>();
     public DbSet<Report> Reports => Set<Report>();
+    public DbSet<SavedEvent> SavedEvents => Set<SavedEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -50,6 +51,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(item => item.Reason).HasMaxLength(1000).IsRequired();
             entity.Property(item => item.Resolution).HasMaxLength(1000);
             entity.HasIndex(item => new { item.Status, item.CreatedAt });
+        });
+
+        builder.Entity<SavedEvent>(entity =>
+        {
+            entity.ToTable("saved_events");
+            entity.HasKey(item => new { item.UserId, item.EventId });
+            entity.HasIndex(item => new { item.UserId, item.SavedAt });
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<EventRecord>()
+                .WithMany()
+                .HasForeignKey(item => item.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
