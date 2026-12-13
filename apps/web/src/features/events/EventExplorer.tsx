@@ -3,6 +3,11 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { eventBoundsParams, fetchWithCsrf } from "@/lib/api";
+import { EventChat } from "@/features/events/EventChat";
+import { EventEditor } from "@/features/events/EventEditor";
+import { Auth, Profile } from "@/features/account/Account";
+import { AdminPanel } from "@/features/admin/AdminPanel";
+import { request, type User } from "@/lib/http";
 import {
   demoEvents,
   filterEvents,
@@ -42,11 +47,19 @@ export function EventExplorer() {
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [participationMessage, setParticipationMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
   const authOpenerRef = useRef<HTMLElement | null>(null);
   const detailOpenerRef = useRef<HTMLElement | null>(null);
   const authDialogRef = useNativeDialog(authOpen, authOpenerRef);
   const detailDialogRef = useNativeDialog(Boolean(selectedId), detailOpenerRef);
+
+  useEffect(() => {
+    void request<User>("/me").then(setUser).catch(() => setUser(null));
+  }, []);
 
   const openAuth = () => {
     authOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -65,7 +78,7 @@ export function EventExplorer() {
 
   const loadEvents = useCallback(async () => {
     if (!apiBase) {
-      setEvents(demoEvents);
+      setEvents([]);
       setLoading(false);
       return;
     }
@@ -78,6 +91,7 @@ export function EventExplorer() {
     try {
       const params = new URLSearchParams();
       if (category !== "Все события") params.set("category", category);
+      if (query.trim()) params.set("q", query.trim());
       if (day) params.set("from", new Date(`${day}T00:00:00`).toISOString());
       if (viewport) {
         const bounds = eventBoundsParams(viewport);
@@ -93,12 +107,12 @@ export function EventExplorer() {
       setEvents(parseEventResponse(await response.json()));
     } catch {
       if (controller.signal.aborted) return;
-      setEvents(demoEvents);
-      setApiError("Не удалось загрузить события из Core API. Сейчас показан демонстрационный список.");
+      setEvents([]);
+      setApiError("Не удалось загрузить события.");
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [category, day, viewport]);
+  }, [category, day, query, viewport]);
 
   useEffect(() => {
     void loadEvents();
@@ -144,7 +158,7 @@ export function EventExplorer() {
   };
 
   const filteredEvents = useMemo(() => {
-    const visible = filterEvents(events, { category, query, day });
+    const visible = filterEvents(events, { category: "Все события", query: "", day: "" });
     if (mode === "recommended" && recommendedIds) {
       const order = new Map(recommendedIds.map((id, index) => [id, index]));
       return visible.filter((event) => order.has(event.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
@@ -205,6 +219,11 @@ export function EventExplorer() {
       }
       const expectedStatus = submittingMode === "login" ? 200 : 201;
       if (response.status !== expectedStatus) throw new Error("Неожиданный ответ Core API");
+      const authResponse: unknown = await response.json();
+      const token = authResponse && typeof authResponse === "object" && "accessToken" in authResponse && typeof authResponse.accessToken === "string"
+        ? authResponse.accessToken
+        : "";
+      if (!token) throw new Error("Core API не вернул bearer token");
       setStatusMessage(submittingMode === "login" ? "Вход выполнен." : "Аккаунт создан, вход выполнен.");
       setAuthOpen(false);
     } catch {
@@ -227,8 +246,8 @@ export function EventExplorer() {
           <div className="brand-lockup"><span className="brand-word">поруч</span><span className="brand-dot">.</span><span className="brand-city">Киев</span></div>
           <div className="topbar-actions">
             <span className="location-pill"><Icon name="pin" /> Киев, Украина <span className="chevron">⌄</span></span>
-            <button className="button button--quiet" onClick={openAuth}>Войти</button>
-            <button className="button button--dark" onClick={openAuth}><span>＋</span> Создать событие</button>
+            <button className="button button--quiet" onClick={() => user ? setProfileOpen(true) : openAuth()}>{user?.displayName ?? "Войти"}</button>
+            <button className="button button--dark" onClick={() => user ? setEditorOpen(true) : openAuth()}><span>＋</span> Создать событие</button>
           </div>
         </header>
 
@@ -261,6 +280,7 @@ export function EventExplorer() {
           {apiError && <div className="inline-notice" role="status"><span>{apiError}</span><button onClick={() => void loadEvents()}>Повторить</button></div>}
           {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации появятся после подключения Core API."}</span><button onClick={() => setMode("nearby")}>К событиям рядом</button></div>}
           {statusMessage && <p className="form-message" role="status">{statusMessage}</p>}
+          {user?.roles.some(role=>role.toLowerCase()==="admin"||role.toLowerCase()==="moderator")&&<button className="quiet" onClick={()=>setAdminOpen(true)}>Очередь модерации</button>}
 
           <div className={`results-layout${view === "list" || !mapAvailable ? " results-layout--list" : ""}`}>
             {view === "map" && mapAvailable && (
@@ -296,7 +316,7 @@ export function EventExplorer() {
         onCancel={(event) => { event.preventDefault(); closeDetails(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDetails(); }}
       >
-        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}</section>}
+        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId="" /></section>}
       </dialog>
 
       <dialog
@@ -309,6 +329,10 @@ export function EventExplorer() {
       >
         <section className="auth-modal"><button className="close-button" onClick={closeAuth} aria-label="Закрыть">×</button><span className="modal-mark">п.</span><h2 id="auth-title">{authMode === "login" ? "С возвращением" : "Создать аккаунт"}</h2><p>{authMode === "login" ? "Войдите, чтобы сохранять планы и встречаться." : "Один аккаунт — и все события рядом."}</p><form action={submitAuth} className="auth-form">{authMode === "register" && <label>Имя<input name="displayName" required minLength={2} maxLength={80} autoComplete="name" /></label>}<label>Email<input name="email" type="email" required autoComplete="email" /></label><label>Пароль<input name="password" type="password" required minLength={12} maxLength={128} autoComplete={authMode === "login" ? "current-password" : "new-password"} /></label><button className="button button--dark" type="submit">{authMode === "login" ? "Войти" : "Зарегистрироваться"}</button></form>{authMessage && <p className="form-message" role="status">{authMessage}</p>}<p className="auth-switch">{authMode === "login" ? "Впервые здесь?" : "Уже есть аккаунт?"} <button onClick={() => { setAuthMessage(null); setAuthMode(authMode === "login" ? "register" : "login"); }}>{authMode === "login" ? "Создать аккаунт" : "Войти"}</button></p></section>
       </dialog>
+      {authOpen&&<Auth close={closeAuth} onUser={setUser}/>}
+      {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser}/>}
+      {user&&editorOpen&&<EventEditor close={()=>setEditorOpen(false)} save={event=>{setEvents(current=>[event,...current]);setEditorOpen(false);setStatusMessage("Событие опубликовано.")}}/>}
+      {adminOpen&&<AdminPanel close={()=>setAdminOpen(false)}/>}
     </main>
   );
 }

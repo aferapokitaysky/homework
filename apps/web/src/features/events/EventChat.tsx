@@ -1,0 +1,151 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { chatError, isGuid, maxMessageBytes, mergeChatMessages, utf8Length, type ChatMessage } from "../../lib/chat";
+import { connectChat, type ChatState } from "../../lib/chatConnection";
+import styles from "./EventChat.module.css";
+
+export type EventChatProps = { eventId: string; userId: string };
+
+const statusLabels = {
+  connecting: "Подключение…",
+  connected: "В сети",
+  reconnecting: "Восстанавливаем связь…",
+  error: "Нет связи",
+};
+
+const time = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+export function EventChat({ eventId, userId }: EventChatProps) {
+  if (!userId) return <p role="status">Войдите, чтобы открыть чат.</p>;
+  if (!isGuid(eventId)) return <p role="status">Для этого события чат недоступен.</p>;
+  return <ChatRoom key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
+}
+
+function ChatRoom({ eventId, userId }: EventChatProps) {
+  const [state, setState] = useState<ChatState>({ status: "connecting" });
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [attempt, setAttempt] = useState(0);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const session = useRef<ReturnType<typeof connectChat> | null>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const hint = useId();
+
+  useEffect(() => {
+    const chat = connectChat(eventId, {
+      state: next => {
+        setState(next);
+        if (next.status === "error") {
+          setMessages([]);
+          setSending(false);
+          setSendError("");
+        }
+      },
+      receive: batch => setMessages(current => mergeChatMessages(current, batch)),
+    });
+    session.current = chat;
+    return () => {
+      session.current = null;
+      chat.stop();
+    };
+  }, [eventId, attempt]);
+
+  useEffect(() => {
+    if (log.current && follow.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages]);
+
+  const bytes = utf8Length(draft.trim());
+  const tooLong = bytes > maxMessageBytes;
+  const canSend = state.status === "connected" && !sending && bytes > 0 && !tooLong;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const chat = session.current;
+    if (!chat || !canSend) return;
+    setSending(true);
+    setSendError("");
+    try {
+      await chat.send(draft);
+      if (session.current === chat) {
+        follow.current = true;
+        setDraft("");
+      }
+    } catch (reason) {
+      if (session.current === chat) setSendError(chatError(reason, "Не удалось отправить сообщение. Попробуйте ещё раз."));
+    } finally {
+      if (session.current === chat) setSending(false);
+    }
+  }
+
+  return (
+    <section className={styles.room} aria-label="Чат события">
+      <header className={styles.heading}>
+        <h3>Чат события</h3>
+        <span role="status" data-status={state.status}>{statusLabels[state.status]}</span>
+      </header>
+      {state.status === "error" ? (
+        <div className={styles.problem}>
+          <p className="error" role="alert">{state.message}</p>
+          <button type="button" className="quiet" onClick={() => {
+            setState({ status: "connecting" });
+            setAttempt(value => value + 1);
+          }}>Подключиться снова</button>
+        </div>
+      ) : (
+        <>
+          <div
+            ref={log}
+            className={styles.log}
+            role="log"
+            aria-label="Сообщения участников"
+            aria-relevant="additions"
+            tabIndex={0}
+            onScroll={({ currentTarget }) => {
+              follow.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 36;
+            }}
+          >
+            {messages.length === 0 && state.status === "connected" && <p className={styles.empty}>Сообщений пока нет.</p>}
+            {messages.map(message => {
+              const own = message.senderId === userId;
+              return (
+                <article key={message.id} className={styles.bubble} data-own={own}>
+                  <header>
+                    <strong>{own ? "Вы" : `Участник · ${message.senderId.slice(0, 8)}`}</strong>
+                    <time dateTime={message.createdAt}>{time.format(new Date(message.createdAt))}</time>
+                  </header>
+                  <p>{message.content}</p>
+                </article>
+              );
+            })}
+          </div>
+          <form className={styles.composer} onSubmit={submit}>
+            <label className="field">Сообщение
+              <textarea
+                rows={2}
+                required
+                value={draft}
+                readOnly={sending}
+                aria-describedby={hint}
+                aria-invalid={tooLong}
+                placeholder="Напишите участникам"
+                onChange={event => { setDraft(event.target.value); setSendError(""); }}
+              />
+            </label>
+            <div className={styles.actions}>
+              <span id={hint} className={tooLong ? "error" : undefined} role={tooLong ? "alert" : undefined}>
+                {tooLong ? `Сократите на ${bytes - maxMessageBytes} байт` : `${bytes} / ${maxMessageBytes} байт`}
+              </span>
+              <button className="primary" type="submit" disabled={!canSend}>
+                {sending ? "Отправляем…" : "Отправить"}
+              </button>
+            </div>
+            {sendError && <p role="alert" className="error">{sendError}</p>}
+          </form>
+        </>
+      )}
+    </section>
+  );
+}

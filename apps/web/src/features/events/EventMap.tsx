@@ -6,6 +6,9 @@ import type { LocalEvent } from "@/lib/events";
 
 type EventMapProps = {
   events: LocalEvent[];
+  onPick?: (point:[number,number])=>void;
+  point?: [number,number]|null;
+  center?: [number,number];
   selectedId: string | null;
   onSelect: (eventId: string) => void;
   onBoundsChange: (bbox: string) => void;
@@ -18,8 +21,11 @@ const buildingsSourceLayer = process.env.NEXT_PUBLIC_MAP_BUILDINGS_SOURCE_LAYER 
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
-export function EventMap({ events, selectedId, onSelect, onBoundsChange, onUnavailable }: EventMapProps) {
+export function EventMap({ point,onPick,center,events, selectedId, onSelect, onBoundsChange, onUnavailable }: EventMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const initialCenter = useRef<[number,number]>(point??center??[30.5234,50.4501]);
+  const pickRef=useRef(onPick);
+  useEffect(()=>{pickRef.current=onPick},[onPick]);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const onUnavailableRef = useRef(onUnavailable);
@@ -53,7 +59,7 @@ export function EventMap({ events, selectedId, onSelect, onBoundsChange, onUnava
     const map = new MapLibreMap({
       container: containerRef.current,
       style: styleUrl,
-      center: [30.5234, 50.4501],
+      center: initialCenter.current,
       zoom: 12.4,
       minZoom: 9,
       maxZoom: 19,
@@ -62,6 +68,9 @@ export function EventMap({ events, selectedId, onSelect, onBoundsChange, onUnava
       dragRotate: false,
     });
     mapRef.current = map;
+    map.on("click",e=>pickRef.current?.([e.lngLat.lng,e.lngLat.lat]));
+    const resize=new ResizeObserver(()=>map.resize());
+    resize.observe(containerRef.current);
     map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     map.addControl(new AttributionControl({ compact: true }), "bottom-left");
     const loadTimeout = window.setTimeout(() => onUnavailableRef.current(), 15000);
@@ -109,14 +118,14 @@ export function EventMap({ events, selectedId, onSelect, onBoundsChange, onUnava
     });
     map.on("zoomend", setBuildingVisibility);
     map.on("error", () => {
-      if (!map.isStyleLoaded()) onUnavailableRef.current();
+      if (!map.getStyle()) onUnavailableRef.current();
     });
 
     return () => {
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
       window.clearTimeout(loadTimeout);
-      map.remove();
+      resize.disconnect();map.remove();
       mapRef.current = null;
     };
   }, []);
@@ -126,12 +135,12 @@ export function EventMap({ events, selectedId, onSelect, onBoundsChange, onUnava
     if (!map || !loaded) return;
 
     markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = events.map((event) => {
+    markersRef.current = events.map((event,index) => {
       const element = document.createElement("button");
       element.type = "button";
       element.className = `map-pin${selectedId === event.id ? " map-pin--selected" : ""}`;
       element.setAttribute("aria-label", event.title);
-      element.innerHTML = '<span aria-hidden="true"></span>';
+      element.textContent=String(index+1);
       element.addEventListener("click", () => onSelectRef.current(event.id));
 
       return new Marker({ element, anchor: "bottom" })
@@ -140,5 +149,11 @@ export function EventMap({ events, selectedId, onSelect, onBoundsChange, onUnava
     });
   }, [events, loaded, selectedId]);
 
-  return <div ref={containerRef} className="map-canvas" aria-label="Карта событий" />;
+  useEffect(()=>{
+ const map=mapRef.current;if(!map||!point)return;
+ const marker=new Marker({color:"#ed4936"}).setLngLat(point).addTo(map);
+ return ()=>{marker.remove()}
+ },[point,loaded]);
+ useEffect(()=>{if(center)mapRef.current?.flyTo({center,zoom:12.5,duration:450})},[center]);
+ return <div ref={containerRef} className="map-canvas" aria-label="Карта событий" />;
 }

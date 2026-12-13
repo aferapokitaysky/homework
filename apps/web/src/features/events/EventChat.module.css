@@ -1,0 +1,79 @@
+.room {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: #172228;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.heading, .actions, .bubble header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.room h3, .room p { margin: 0; }
+.heading h3 { font-size: 18px; letter-spacing: -.025em; }
+.heading span, .actions span, .bubble header { font-size: 12px; }
+.heading span, .empty, .bubble time { color: #546169; }
+.heading span::before {
+  content: "";
+  display: inline-block;
+  margin-right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ed4936;
+}
+.heading span[data-status="connected"]::before { background: #14745d; }
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 112px;
+  max-height: min(42dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border-radius: 16px;
+  background: #f4f6f6;
+}
+
+.empty { margin: auto !important; }
+.bubble {
+  width: fit-content;
+  max-width: 92%;
+  padding: 10px 13px;
+  border-radius: 14px 14px 14px 3px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.bubble[data-own="true"] {
+  align-self: flex-end;
+  border-radius: 14px 14px 3px;
+  background: #172228;
+  color: white;
+}
+.bubble[data-own="true"] time { color: #d6dfe2; }
+.bubble p { white-space: pre-wrap; margin-top: 4px; }
+.composer, .problem { display: grid; gap: 10px; min-width: 0; }
+.problem { justify-items: start; }
+.composer label { display: grid; gap: 6px; }
+.composer textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid #899396;
+  border-radius: 12px;
+  resize: vertical;
+}
+.room :focus-visible { outline: 2px solid #ed4936; outline-offset: 2px; }
+.room button:disabled { opacity: .55; cursor: not-allowed; }

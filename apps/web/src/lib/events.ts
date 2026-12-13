@@ -1,7 +1,13 @@
-export type EventCategory = "Музыка" | "Спорт" | "IT" | "Еда" | "Искусство";
+export const categories = { music:"Музыка", sport:"Спорт", it:"IT", food:"Еда", art:"Искусство", party:"Вечеринки",festival:"Фестивали", gathering:"Встречи" } as const;
+export type EventCategory = typeof categories[keyof typeof categories] | "Другое";
+export function categoryCode(name:string) { return Object.entries(categories).find(([,label])=>label===name)?.[0] ?? name; }
 
 export type LocalEvent = {
   id: string;
+  organizerId?: string;
+  capacity?: number;
+  endsAt?: string;
+  participationStatus?: string;
   title: string;
   description: string;
   category: EventCategory;
@@ -20,12 +26,13 @@ export type EventFilters = {
 };
 
 const categoryAliases: Record<string, EventCategory> = {
-  music: "Музыка",
+  ...categories,
   concert: "Музыка",
   sport: "Спорт",
   sports: "Спорт",
   it: "IT",
   meetup: "IT",
+  gathering: "Встречи",
   food: "Еда",
   art: "Искусство",
 };
@@ -45,7 +52,7 @@ function readField(record: Record<string, unknown>, ...keys: string[]): unknown 
   return undefined;
 }
 
-export function normalizeEvent(value: unknown, index = 0): LocalEvent | null {
+export function normalizeEvent(value: unknown): LocalEvent | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 
   const record = value as Record<string, unknown>;
@@ -53,11 +60,11 @@ export function normalizeEvent(value: unknown, index = 0): LocalEvent | null {
   const location = locationValue && typeof locationValue === "object"
     ? locationValue as Record<string, unknown>
     : {};
-  const categoryInput = readString(readField(record, "category", "Category"), "IT");
+  const categoryInput = readString(readField(record, "category", "Category"), "");
   const category = categoryAliases[categoryInput.toLowerCase()] ??
-    (["Музыка", "Спорт", "IT", "Еда", "Искусство"].includes(categoryInput)
+    (Object.values<string>(categories).includes(categoryInput)
       ? categoryInput as EventCategory
-      : "IT");
+      : "Другое");
   const startsAt = readString(readField(record, "startsAt", "StartsAt", "startAt", "StartAt"));
   const latitude = readNumber(
     readField(record, "latitude", "Latitude") ?? readField(location, "latitude", "Latitude"),
@@ -71,15 +78,21 @@ export function normalizeEvent(value: unknown, index = 0): LocalEvent | null {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !startsAt) return null;
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
 
+  const id = readString(readField(record, "id", "eventId", "Id", "EventId"));
+  if(!id || !Number.isFinite(Date.parse(startsAt))) return null;
   const visibilityInput = readString(readField(record, "visibility", "Visibility"), "public").toLowerCase();
 
   return {
-    id: readString(readField(record, "id", "eventId", "Id", "EventId"), `event-${index}`),
+    id,
+    organizerId: readString(record.organizerId) || undefined,
+    endsAt: readString(record.endsAt) || undefined,
+    capacity: typeof record.capacity==="number" ? record.capacity : undefined,
+    participationStatus: readString(record.participationStatus) || undefined,
     title: readString(readField(record, "title", "name", "Title", "Name"), "Событие"),
     description: readString(readField(record, "description", "Description")),
     category,
     startsAt,
-    venue: readString(readField(record, "venue", "address", "Venue", "Address"), "Место уточняется"),
+    venue: readString(readField(record, "venue", "address", "Venue", "Address")) || "Место уточняется",
     latitude,
     longitude,
     attendees: Math.max(0, readNumber(readField(record, "attendeesCount", "AttendeesCount"), 0)),
@@ -115,6 +128,8 @@ export function filterEvents(events: LocalEvent[], filters: EventFilters, now = 
   });
 }
 
+export const demoEvents: LocalEvent[] = [];
+
 function formatLocalDay(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -138,66 +153,3 @@ export function formatEventDate(value: string): { day: string; time: string; ful
     }).format(date),
   };
 }
-
-export const demoEvents: LocalEvent[] = [
-  {
-    id: "demo-1",
-    title: "Вечерний джаз во дворе",
-    description: "Живой звук, винил и небольшой бар под открытым небом.",
-    category: "Музыка",
-    startsAt: "2027-07-18T18:30:00+03:00",
-    venue: "Двор на Рейтарской",
-    latitude: 50.4517,
-    longitude: 30.5114,
-    attendees: 42,
-    visibility: "public",
-  },
-  {
-    id: "demo-2",
-    title: "Утренняя пробежка у Днепра",
-    description: "Лёгкий темп на пять километров. После — кофе вместе.",
-    category: "Спорт",
-    startsAt: "2027-07-19T09:00:00+03:00",
-    venue: "Почтовая площадь",
-    latitude: 50.4588,
-    longitude: 30.5251,
-    attendees: 18,
-    visibility: "public",
-  },
-  {
-    id: "demo-3",
-    title: "Frontend без слайдов",
-    description: "Небольшой митап: делимся тем, что действительно сработало.",
-    category: "IT",
-    startsAt: "2027-07-20T19:00:00+03:00",
-    venue: "Креативное пространство «Час»",
-    latitude: 50.4385,
-    longitude: 30.5163,
-    attendees: 31,
-    visibility: "public",
-  },
-  {
-    id: "demo-4",
-    title: "Бранч и обмен книгами",
-    description: "Приносите книгу, которую хочется передать дальше.",
-    category: "Еда",
-    startsAt: "2027-07-21T11:00:00+03:00",
-    venue: "Кофейня на Ярославовом Валу",
-    latitude: 50.4551,
-    longitude: 30.5075,
-    attendees: 12,
-    visibility: "public",
-  },
-  {
-    id: "demo-5",
-    title: "Открытая мастерская керамики",
-    description: "Первое знакомство с глиной и ручной лепкой.",
-    category: "Искусство",
-    startsAt: "2027-07-22T15:00:00+03:00",
-    venue: "Мастерская на Подоле",
-    latitude: 50.4669,
-    longitude: 30.5137,
-    attendees: 9,
-    visibility: "public",
-  },
-];
