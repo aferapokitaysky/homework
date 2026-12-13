@@ -109,9 +109,7 @@ public sealed class JwksKeyStore(
         using var response = await client.GetAsync(path, cancellationToken);
         response.EnsureSuccessStatusCode();
         var json = await response.Content.ReadAsStringAsync(cancellationToken);
-        var parsedKeys = new JsonWebKeySet(json).GetSigningKeys()
-            .Where(key => key is JsonWebKey jwk && string.Equals(jwk.Kty, "RSA", StringComparison.Ordinal))
-            .ToArray();
+        var parsedKeys = ParseRsaSigningKeys(json);
 
         if (parsedKeys.Length == 0)
         {
@@ -121,4 +119,9 @@ public sealed class JwksKeyStore(
         Volatile.Write(ref _keys, parsedKeys);
         logger.LogInformation("Loaded {KeyCount} Core RSA signing keys.", parsedKeys.Length);
     }
+
+    internal static SecurityKey[] ParseRsaSigningKeys(string json) => new JsonWebKeySet(json)
+        .GetSigningKeys()
+        .OfType<RsaSecurityKey>()
+        .ToArray();
 }

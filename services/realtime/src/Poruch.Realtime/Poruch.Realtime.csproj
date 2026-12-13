@@ -18,4 +18,8 @@
     <PackageReference Include="StackExchange.Redis" Version="2.13.23" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Poruch.Realtime.Tests" />
+  </ItemGroup>
+
 </Project>
