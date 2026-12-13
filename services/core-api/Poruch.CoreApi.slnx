@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Poruch.CoreApi.Application/Poruch.CoreApi.Application.csproj" />
+    <Project Path="src/Poruch.CoreApi.Domain/Poruch.CoreApi.Domain.csproj" />
+    <Project Path="src/Poruch.CoreApi.Infrastructure/Poruch.CoreApi.Infrastructure.csproj" />
+    <Project Path="src/Poruch.CoreApi/Poruch.CoreApi.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Poruch.CoreApi.Tests/Poruch.CoreApi.Tests.csproj" />
+  </Folder>
+</Solution>

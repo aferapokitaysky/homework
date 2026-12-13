@@ -1,0 +1,36 @@
+namespace Poruch.CoreApi.Domain;
+
+public enum EventVisibility
+{
+    Public,
+    Private
+}
+
+public enum EventStatus
+{
+    Published,
+    Cancelled
+}
+
+public sealed class EventRecord
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizerId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+    public EventVisibility Visibility { get; set; }
+    public EventStatus Status { get; set; } = EventStatus.Published;
+    public int Capacity { get; set; }
+    public double PublicLatitude { get; set; }
+    public double PublicLongitude { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public bool IsValid(DateTimeOffset now) =>
+        !string.IsNullOrWhiteSpace(Title) && Title.Length <= 120 &&
+        Description.Length <= 5000 && !string.IsNullOrWhiteSpace(Category) && Category.Length <= 60 &&
+        StartsAt > now && EndsAt > StartsAt && Capacity is >= 1 and <= 10000 &&
+        PublicLatitude is >= -90 and <= 90 && PublicLongitude is >= -180 and <= 180;
+}
