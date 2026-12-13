@@ -1,6 +1,6 @@
 # Архітектура «Поруч»
 
-**Статус:** чернетка; погоджено C#/ASP.NET Core для основного backend, окремий Python AI-сервіс, RabbitMQ, PostgreSQL та Redis; BullMQ не використовується.
+**Статус:** описує поточний runtime і позначає цільові частини окремо. RabbitMQ поки присутній лише в інфраструктурі; BullMQ не використовується.
 
 ## Контекст
 
@@ -14,7 +14,7 @@
 | Core API | ASP.NET Core; користувачі, профілі, події, участь, приватність і модерація |
 | Realtime service | SignalR-чат, перевірка членства, збереження та розсилка повідомлень |
 | AI service | Python/FastAPI, інтеграція Gemini та локальний fallback; stateless, без доступу до БД |
-| PostgreSQL Core | Користувачі, події, членство, скарги, аудит, transactional outbox |
+| PostgreSQL Core | Дані Identity, інтереси користувачів, події, заявки на участь і скарги |
 | PostgreSQL Realtime | Окрема база `poruch_realtime`, схема `realtime`, обліковий запис `POSTGRES_REALTIME_USER` |
 | RabbitMQ | Інфраструктура для асинхронних доменних подій; consumer чату поки не реалізований |
 | Redis | кеш, rate limit і SignalR backplane; не джерело бізнес-даних |
@@ -23,17 +23,17 @@
 
 У поточному Compose PostgreSQL init script створює окрему базу `poruch_realtime` та окремого користувача для Realtime. Сервіси не читають таблиці один одного напряму.
 
-## Шари Core API
+## Структура Core API
 
-- Presentation: REST controllers, DTO validation, guards, OpenAPI.
-- Application/domain: use cases і бізнес-правила; транзакційна координація.
-- Repository: EF Core та доступ до бази, без бізнес-правил у контролерах.
+- REST controllers містять маршрути й частину прикладної логіки; DTO визначені в Core API.
+- Доменна модель подій і заявок та EF Core контекст/міграції розділені на проєкти Domain та Infrastructure.
+- Окремого Application/use-case шару й transactional outbox у поточному коді немає.
 
 У межах Core API ідентичність, профілі, події, участь і модерація — модулі, а не окремі мікросервіси. Realtime та AI мають окремі процеси, конфігурацію і відповідальність.
 
 ## Цільовий потік створення події (ще не реалізований)
 
-1. Web надсилатиме `POST /api/events` через Nginx.
+1. Web надсилає `POST /api/v1/events` через gateway.
 2. Core API має перевіряти токен, DTO, право організатора та межі координат.
 3. Майбутня реалізація має атомарно записувати подію та `outbox_events`.
 4. Майбутній publisher має надсилати `event.created` у RabbitMQ після підтвердження транзакції.
@@ -55,10 +55,10 @@ RabbitMQ уже присутній у Compose як інфраструктура,
 ## Потік рекомендацій
 
 1. Core API відбирає лише видимі для користувача події.
-2. Передає AI service інтереси й категорії у форматі slug, час події та округлену відстань без user ID, приватних повідомлень або точних координат. Назву й опис може використати лише локальний алгоритм, до Gemini вони не потрапляють.
-3. Core API надсилає `POST /internal/v1/recommendations/rank` із service token; AI service повертає структурований список event ID, оцінок та коротких пояснень.
+2. Передає AI service інтереси й кандидатів без user ID, приватних повідомлень або точних координат. HTTP-запит містить назву й опис; Gemini-адаптер їх не передає зовнішній моделі, локальний ранжувач може використати опис.
+3. Core API надсилає `POST /internal/v1/recommendations/rank` із service token. Наразі контракт відповіді не узгоджений: AI повертає `rankedEvents`, а Core очікує `recommendations`; тому відповідь не розбирається і використовується fallback Core.
 4. Core API перевіряє кожен ID і видимість події перед відповіддю клієнту.
-5. Якщо AI service недоступний, простий ранжувач Core API сортує за збігом категорій і відстанню.
+5. Якщо AI service недоступний або повертає непридатну відповідь, Core API сортує за збігом категорій і відстанню. AI API приймає до 50 кандидатів, тоді як Core зараз вибирає до 100; за перевищення ліміту сервіс відхиляє запит, і Core переходить на fallback.
 
 ## Карта
 
@@ -74,6 +74,6 @@ MapLibre GL JS завантажує vector tiles тільки для видим�
 
 ## Розгортання та спостережуваність
 
-Docker Compose піднімає web, API, realtime, AI, PostgreSQL, Redis, RabbitMQ та Nginx. MinIO додається за потреби зображень. Health endpoints показують готовність сервісів. JSON-логи мають correlation ID та не містять секретів, координат або приватного вмісту.
+Docker Compose описує web, API, realtime, AI, PostgreSQL, Redis, RabbitMQ та Nginx. Core і Realtime мають `/health/live` та `/health/ready`; AI має такі самі маршрути. MinIO не входить у поточний Compose. Політику логування та correlation ID слід звіряти з реалізацією перед розгортанням.
 
 Kubernetes, власний tile server, Kafka і gRPC не входять до першого етапу. Їх можна додати лише за окремою навчальною вимогою.

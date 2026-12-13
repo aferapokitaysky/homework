@@ -1,47 +1,63 @@
 # Контракт API «Поруч»
 
-**Статус:** початковий контракт для реалізації. Джерелом фактичної OpenAPI-схеми буде ASP.NET Core API.
+**Статус:** описує реалізовані маршрути Core API на `develop`. Для відповіді та валідації джерелом істини є контролери й DTO; OpenAPI — джерело фактичної схеми.
 
 ## Загальні правила
 
 - JSON, UTF-8, часові позначки — ISO 8601 у UTC.
 - API має префікс `/api/v1`; Nginx маршрутизує його до Core API.
 - Помилки мають стабільні поля `type`, `title`, `status`, `detail`, `traceId`; внутрішні stack trace не повертаються.
-- Списки мають обмежений розмір сторінки та курсор/параметр сторінки.
-- Для створення та повторюваних команд, де можливий retry клієнта, підтримується `Idempotency-Key`.
+- Списки подій і скарг використовують `page`/`pageSize`; заявок на подію — такі самі параметри. Максимум для сторінки — 50.
+- `Idempotency-Key` наразі не реалізований. Повторна заявка на участь повертає `409`, повторне збереження події є ідемпотентним.
 - Розташування для карти запитується за bounding box та фільтрами; API повертає не більше встановленого ліміту.
 
 ## REST маршрути Core API
 
 | Метод і шлях | Призначення | Доступ |
 |---|---|---|
+| `GET /auth/csrf` | Отримати antiforgery token | Публічний; встановлює cookie |
+| `GET /auth/providers` | Перелік доступних провайдерів входу | Публічний |
 | `POST /auth/register` | Реєстрація облікового запису | Публічний, із rate limit |
 | `POST /auth/login` | Вхід | Публічний, із rate limit |
-| `POST /auth/refresh` | Оновлення сесії | Refresh cookie |
-| `POST /auth/logout` | Відкликання поточної сесії | Авторизований |
+| `POST /auth/logout` | Завершення поточної cookie-сесії | Авторизований |
+| `GET /auth/google` | Початок Google OAuth, якщо провайдер налаштований | Публічний, із rate limit |
+| `GET /auth/google/callback` | Callback-маршрут (зараз повертає стан помилки) | Публічний |
+| `POST /auth/realtime-token` | Видати короткоживучий JWT для Realtime | Cookie-автентифікація, antiforgery |
 | `GET /me` | Профіль поточного користувача | Авторизований |
-| `PATCH /me/profile` | Зміна профілю й інтересів | Авторизований |
-| `GET /events` | Пошук подій за часом, категорією та viewport | Публічний лише для видимих полів |
-| `GET /events?scope=saved` | Список збережених подій поточного користувача | Авторизований; повертає лише опубліковані події, доступні користувачу |
-| `POST /events` | Створення події | Авторизований |
+| `GET /me/profile` | Профіль та інтереси поточного користувача | Авторизований |
+| `PATCH /me/profile` | Зміна профілю й інтересів | Авторизований, antiforgery |
+| `GET /events` | Список подій з пагінацією, пошуком, категорією, датами та bounding box | Публічний; приватність застосовується до результатів |
+| `GET /events?scope=mine` | Події організатора та події з активною заявкою | Авторизований |
+| `GET /events?scope=saved` | Збережені події поточного користувача | Авторизований; доступність та статус публікації перевіряються |
+| `POST /events` | Створення події | Авторизований, antiforgery |
 | `GET /events/{eventId}` | Деталі події; точна адреса перевіряється окремо | З урахуванням приватності |
-| `PATCH /events/{eventId}` | Зміна події | Організатор або адміністратор |
-| `DELETE /events/{eventId}` | Скасування події | Організатор або адміністратор |
-| `GET /events/{eventId}/participation-requests` | Перелік заявок на участь | Організатор події або адміністратор |
+| `PATCH /events/{eventId}` | Зміна події | Організатор або адміністратор, antiforgery |
+| `DELETE /events/{eventId}` | Скасування події | Організатор або адміністратор, antiforgery |
 | `PUT /events/{eventId}/saved` | Зберегти подію для поточного користувача | Авторизований; опублікована подія, доступна користувачу; CSRF-токен |
 | `DELETE /events/{eventId}/saved` | Видалити подію зі збереженого | Авторизований; CSRF-токен; видаляється лише власний запис |
-| `POST /events/{eventId}/participation-requests` | Запит на участь | Авторизований |
-| `PATCH /participation-requests/{requestId}` | Схвалення або відхилення заявки зі статусом `Pending` | Організатор події або адміністратор |
+| `POST /events/{eventId}/participation-requests` | Запит на участь | Авторизований, antiforgery |
+| `GET /events/{eventId}/participation-requests` | Сторінка заявок на подію | Організатор або адміністратор |
+| `PATCH /participation-requests/{requestId}` | Схвалення або відхилення заявки зі статусом `Pending` | Організатор події або адміністратор, antiforgery |
 | `DELETE /participation-requests/{requestId}` | Відкликання власного запиту зі статусом `Pending`; повторне подання після `Withdrawn` дозволене. Для `Approved` повертається `409 Conflict`; чужий або відсутній ID повертає `404`. Потрібен antiforgery token у `X-CSRF-TOKEN`. | Авторизований власник запиту |
-| `POST /events/{eventId}/invitations` | Запрошення користувача | Організатор |
-| `POST /invitations/{invitationId}/accept` | Прийняття запрошення | Запрошений користувач |
+| `PUT /users/{userId}/follow` | Підписатися на користувача | Авторизований, antiforgery |
+| `DELETE /users/{userId}/follow` | Скасувати підписку | Авторизований, antiforgery |
+| `GET /users/{userId}/followers` | Сторінка підписників | Авторизований; чужі списки доступні друзям |
+| `GET /users/{userId}/following` | Сторінка підписок | Авторизований; чужі списки доступні друзям |
+| `GET /users/{userId}/friends` | Сторінка друзів | Авторизований; чужі списки доступні друзям |
+| `GET /friend-requests` | Вхідні або вихідні запити дружби | Авторизований |
+| `POST /users/{userId}/friend-requests` | Надіслати запит дружби | Авторизований, antiforgery |
+| `PATCH /friend-requests/{userId}` | Прийняти або відхилити запит | Одержувач запиту, antiforgery |
+| `DELETE /friend-requests/{userId}` | Скасувати власний вихідний запит | Авторизований, antiforgery |
+| `DELETE /users/{userId}/friend` | Видалити друга | Авторизований, antiforgery |
 | `POST /reports` | Скарга на подію або профіль | Авторизований, із rate limit |
 | `GET /admin/reports` | Черга скарг | Модератор або адміністратор |
 | `PATCH /admin/reports/{reportId}` | Рішення за скаргою | Модератор або адміністратор |
 | `GET /recommendations` | Відібрані рекомендації | Авторизований |
 | `POST /internal/authorization/events/{eventId}/chat` | Перевірка доступу Realtime-сервісу | Лише внутрішня мережа та service identity |
 
-AI-сервіс надає внутрішній `POST /internal/v1/recommendations/rank`. Core API надсилає інтереси та не більше 50 уже перевірених кандидатів з коротким публічним описом і відстанню, округленою до 0,5 км. Запит автентифікується заголовком `X-Service-Token`. JSON використовує camelCase: відповідь містить впорядкований `rankedEvents` зі значеннями `eventId`, оцінкою `score` від 0 до 1 і коротким `reason`, а також джерело `gemini` або `rules`. Core API повторно перевіряє доступність кожної події; клієнт напряму цей маршрут не викликає.
+Усі шляхи таблиці мають префікс `/api/v1`. Refresh endpoint, endpoint-и запрошень та окремий публічний каталог профілів у поточному Core API не реалізовані. Health endpoints: `GET /health/live`, `GET /health/ready`; публічний ключ: `GET /api/v1/.well-known/jwks.json`.
+
+AI-сервіс надає внутрішній `POST /internal/v1/recommendations/rank`, що приймає до 20 інтересів і 1–50 кандидатів. Запит автентифікується заголовком `X-Service-Token`. Кандидат містить `eventId`, назву, опис, категорію, час і необов'язкову відстань; координати й ідентифікатор користувача не передаються. Відповідь у camelCase містить впорядкований `rankedEvents` та джерело `gemini` або `rules`. Core перевіряє результат і використовує локальний fallback, якщо AI-сервіс недоступний.
 
 ### Збережені події
 
@@ -63,7 +79,7 @@ Hub доступний за `/hubs/events`. Початкові методи кл
 - `LeaveEvent(eventId)` — сервер прибирає з'єднання з групи.
 - `SendMessage(eventId, content, clientMessageId)` — сервер повторно перевіряє членство через Core, обмежує розмір 4 KiB UTF-8 і частоту 30 повідомлень на хвилину, зберігає повідомлення та розсилає лише новий результат. Користувач береться з перевіреного токена, кімната формується сервером з event ID.
 
-Події сервера: `NewMessage`, `NotificationReceived`, `EventUpdated`, `ParticipationRequestUpdated`. Історія чату доступна через `GET /hubs/events/{eventId}/messages` після такої самої перевірки членства; цей шлях проходить через поточний gateway до Realtime. Core membership викликається через `POST /api/v1/internal/authorization/events/{eventId}/chat` з bearer користувача та `X-Service-Token`, без тіла запиту. HTTP 404 означає відмову; інші помилки або некоректна відповідь блокують доступ. Повтор `(eventId, senderId, clientMessageId)` повертає початкове повідомлення без повторної розсилки. Назви груп не приймаються від клієнта.
+Подія сервера, що наразі надсилається для чату: `NewMessage`. `NotificationReceived`, `EventUpdated` та `ParticipationRequestUpdated` не підтверджені реалізацією Realtime. Історія чату доступна через `GET /hubs/events/{eventId}/messages` після такої самої перевірки членства; цей шлях проходить через поточний gateway до Realtime. Core membership викликається через `POST /api/v1/internal/authorization/events/{eventId}/chat` з bearer користувача та `X-Service-Token`, без тіла запиту. HTTP 404 означає відмову; інші помилки або некоректна відповідь блокують доступ. Повтор `(eventId, senderId, clientMessageId)` повертає початкове повідомлення без повторної розсилки. Назви груп не приймаються від клієнта.
 
 ## RabbitMQ: планований контракт
 
