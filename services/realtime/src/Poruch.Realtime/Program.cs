@@ -13,6 +13,7 @@ using Poruch.Realtime.Hubs;
 using Poruch.Realtime.Membership;
 using Poruch.Realtime.Messaging;
 using Poruch.Realtime.RateLimiting;
+using Poruch.Realtime.Security;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -50,6 +51,11 @@ if (builder.Environment.IsProduction())
     {
         throw new InvalidOperationException("AllowedOrigins must contain HTTPS origins in production.");
     }
+}
+
+if (allowedOrigins.Any(origin => !HubOriginPolicy.IsAllowed(origin, [origin])))
+{
+    throw new InvalidOperationException("AllowedOrigins must contain valid HTTP or HTTPS origins without paths, credentials, queries, or fragments.");
 }
 
 if (cookieEnabled)
@@ -201,6 +207,7 @@ if (builder.Configuration.GetValue("Database:ApplyMigrations", true))
     await database.Database.MigrateAsync();
 }
 
+app.UseMiddleware<HubOriginMiddleware>();
 app.UseCors("web");
 app.UseAuthentication();
 app.UseAuthorization();

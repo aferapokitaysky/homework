@@ -38,6 +38,10 @@ PostgreSQL init script створює окрему базу `poruch_realtime` т
 - Query token `access_token` приймається лише на `/hubs/events`.
 - Cookie `poruch.session` вимкнена за замовчуванням. Її можна ввімкнути лише якщо Core і Realtime ділять Data Protection keys, application name і схему `Identity.Application`. Cookie ticket також має містити `access_token`, потрібний для Core membership gate. Якщо умови не виконуються, використовуй bearer.
 
+Для SignalR handshake і negotiate на `/hubs/events` Realtime окремо перевіряє `Origin`: якщо заголовок присутній, його scheme, hostname та ефективний port мають точно збігатися з одним `AllowedOrigins`. Підрядкові збіги, шляхи, облікові дані, query, fragment, `null` і кілька origin відхиляються відповіддю 403. Відсутній `Origin` дозволений лише запиту з `Authorization: Bearer`, щоб підтримати native-клієнти; cookie- та query-token підключення без Origin відхиляються. Allowlist задається явними origin без wildcard.
+
+Gateway access log записує метод, `$uri` без query string і протокол. Він не записує `$request` чи `Referer`, щоб `access_token` та інші query-параметри не потрапляли до access log.
+
 ## Перевірка членства у Core
 
 Перед `JoinEvent` і кожним `SendMessage` Realtime викликає:
