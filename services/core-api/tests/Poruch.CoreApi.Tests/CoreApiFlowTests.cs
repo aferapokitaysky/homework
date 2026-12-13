@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +19,7 @@ using Microsoft.IdentityModel.Tokens;
 using Testcontainers.PostgreSql;
 using Poruch.CoreApi.Domain;
 using Poruch.CoreApi.Infrastructure;
+using Poruch.CoreApi.Security;
 
 namespace Poruch.CoreApi.Tests;
 
@@ -130,6 +132,42 @@ public sealed class CoreApiFlowTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.OK, membershipResponse.StatusCode);
         using var membershipJson = JsonDocument.Parse(await membershipResponse.Content.ReadAsStringAsync());
         Assert.True(membershipJson.RootElement.GetProperty("allowed").GetBoolean());
+    }
+
+    [Fact]
+    public async Task BootstrapAdminDoesNotPromoteAnExistingAccount()
+    {
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var csrfToken = await GetCsrfToken(client);
+        var email = $"existing-{Guid.NewGuid():N}@example.test";
+        await Register(client, csrfToken, email);
+
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var existingUser = await users.FindByEmailAsync(email);
+        Assert.NotNull(existingUser);
+
+        var initializer = scope.ServiceProvider.GetRequiredService<BootstrapAdminInitializer>();
+        await initializer.InitializeAsync(email, "BootstrapPassword2026");
+
+        Assert.DoesNotContain("admin", await users.GetRolesAsync(existingUser));
+    }
+
+    [Fact]
+    public async Task BootstrapAdminCreatesAndElevatesOnlyItsNewAccount()
+    {
+        using var client = factory.CreateClient();
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var email = $"bootstrap-{Guid.NewGuid():N}@example.test";
+
+        var initializer = scope.ServiceProvider.GetRequiredService<BootstrapAdminInitializer>();
+        await initializer.InitializeAsync(email, "BootstrapPassword2026");
+        await initializer.InitializeAsync(email, "BootstrapPassword2026");
+
+        var createdUser = await users.FindByEmailAsync(email);
+        Assert.NotNull(createdUser);
+        Assert.Contains("admin", await users.GetRolesAsync(createdUser));
     }
 
     [Fact]

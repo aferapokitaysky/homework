@@ -82,6 +82,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 var jwtKeyMaterial = new JwtKeyMaterial(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(jwtKeyMaterial);
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<BootstrapAdminInitializer>();
 builder.Services.AddHttpClient<AiRecommendationClient>(client => client.Timeout = TimeSpan.FromSeconds(4));
 builder.Services.AddAuthentication(options =>
     {
@@ -212,32 +213,10 @@ await using (var scope = app.Services.CreateAsyncScope())
         }
     }
 
-    var adminEmail = builder.Configuration["BootstrapAdmin:Email"];
-    var adminPassword = builder.Configuration["BootstrapAdmin:Password"];
-    if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
-    {
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var admin = await users.FindByEmailAsync(adminEmail);
-        if (admin is null)
-        {
-            admin = new ApplicationUser
-            {
-                Id = Guid.NewGuid(),
-                UserName = adminEmail,
-                Email = adminEmail,
-                EmailConfirmed = true,
-                DisplayName = "Administrator"
-            };
-            var createResult = await users.CreateAsync(admin, adminPassword);
-            if (!createResult.Succeeded) throw new InvalidOperationException("Unable to create bootstrap administrator.");
-        }
-
-        if (!await users.IsInRoleAsync(admin, "admin"))
-        {
-            var roleResult = await users.AddToRoleAsync(admin, "admin");
-            if (!roleResult.Succeeded) throw new InvalidOperationException("Unable to assign administrator role.");
-        }
-    }
+    var adminInitializer = scope.ServiceProvider.GetRequiredService<BootstrapAdminInitializer>();
+    await adminInitializer.InitializeAsync(
+        builder.Configuration["BootstrapAdmin:Email"],
+        builder.Configuration["BootstrapAdmin:Password"]);
 }
 
 app.Run();

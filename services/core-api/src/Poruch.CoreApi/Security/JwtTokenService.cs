@@ -24,19 +24,35 @@ public sealed class JwtKeyMaterial : IDisposable
     {
         Issuer = configuration["Jwt:Issuer"] ?? "poruch-core-api";
         Audience = configuration["Jwt:Audience"] ?? "poruch-realtime";
-        var pem = configuration["Jwt:SigningPrivateKeyPem"]?.Replace("\\n", "\n", StringComparison.Ordinal);
+        var pem = (configuration["JWT_SIGNING_PRIVATE_KEY_PEM"] ?? configuration["Jwt:SigningPrivateKeyPem"])
+            ?.Replace("\\n", "\n", StringComparison.Ordinal);
 
-        rsa = RSA.Create(3072);
-        if (!string.IsNullOrWhiteSpace(pem))
-        {
-            rsa.ImportFromPem(pem);
-        }
-        else if (environment.IsProduction())
-        {
-            throw new InvalidOperationException("Jwt:SigningPrivateKeyPem must be configured in production.");
-        }
-
+        rsa = LoadKey(pem, environment.IsProduction());
         SigningKey = new RsaSecurityKey(rsa) { KeyId = Convert.ToHexString(SHA256.HashData(rsa.ExportSubjectPublicKeyInfo()))[..24] };
+    }
+
+    private static RSA LoadKey(string? pem, bool production)
+    {
+        const string error = "JWT_SIGNING_PRIVATE_KEY_PEM must contain an RSA private key of at least 3072 bits.";
+        if (string.IsNullOrWhiteSpace(pem))
+        {
+            if (production) throw new InvalidOperationException(error);
+            return RSA.Create(3072);
+        }
+
+        var key = RSA.Create();
+        try
+        {
+            key.ImportFromPem(pem);
+            if (production && key.KeySize < 3072) throw new CryptographicException();
+            key.SignData(Array.Empty<byte>(), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            return key;
+        }
+        catch (Exception exception) when (exception is ArgumentException or CryptographicException)
+        {
+            key.Dispose();
+            throw new InvalidOperationException(error);
+        }
     }
 
     public object GetJsonWebKeySet()
