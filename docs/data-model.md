@@ -21,15 +21,15 @@
 | `AuditLog` | actor ID, action, target, correlation ID, мінімальні метадані без секретів |
 | `OutboxEvent` | event ID, type/version, мінімальний payload, occurred/published timestamps, retry count |
 
-## Realtime service — окрема база PostgreSQL
+## Realtime service — схема PostgreSQL `realtime`
 
 | Сутність | Основні поля та правила |
 |---|---|
-| `Message` | ID, event ID, sender ID, content, created UTC, client message ID; унікальність event/sender/client ID для захисту від повторів |
-| `Notification` | ID, recipient ID, type, мінімальний payload, read/created timestamps |
-| `ProcessedEvent` | RabbitMQ event ID, processed timestamp; unique event ID для ідемпотентності consumer |
+| `ChatMessage` | ID, event ID, sender ID, content, created UTC, client message ID; унікальний індекс event/sender/client ID |
+| `Notification` | Запланована сутність; не створюється поточною реалізацією Realtime |
+| `ProcessedEvent` | Запланована сутність для майбутнього consumer; RabbitMQ consumer у Realtime поки відсутній |
 
-AI-сервіс не має бази даних у MVP. Core API надсилає кандидатний контекст по внутрішньому HTTP endpoint. Redis використовується тільки як кеш, rate-limit store та SignalR backplane; Postgres лишається джерелом істини.
+У поточному Compose Realtime підключається до окремої бази `poruch_realtime` окремим користувачем; Core та Realtime не мають спільних таблиць або облікових даних. AI-сервіс не має бази даних у MVP. Redis використовується для розподіленого rate limit і SignalR backplane; PostgreSQL лишається джерелом істини для повідомлень.
 
 ## Просторові дані
 

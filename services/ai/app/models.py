@@ -1,0 +1,53 @@
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
+
+
+class ApiModel(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        extra="forbid",
+        populate_by_name=True,
+        str_strip_whitespace=True,
+    )
+
+
+class EventCandidate(ApiModel):
+    event_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=400)
+    category: str = Field(min_length=1, max_length=48, pattern=r"^[A-Za-z0-9_-]+$")
+    distance_km: float = Field(ge=0, le=500)
+    starts_at: datetime
+
+    @field_validator("distance_km")
+    @classmethod
+    def round_distance(cls, value: float) -> float:
+        return round(value * 2) / 2
+
+
+class RankingRequest(ApiModel):
+    interests: list[
+        Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+    ] = Field(
+        min_length=1,
+        max_length=20,
+    )
+    candidates: list[EventCandidate] = Field(min_length=1, max_length=50)
+
+
+class RankedEvent(ApiModel):
+    event_id: str
+    score: float = Field(ge=0, le=1)
+    reason: str = Field(min_length=1, max_length=160)
+
+
+class RankingResponse(ApiModel):
+    ranked_events: list[RankedEvent]
+    source: Literal["gemini", "rules"]
+
+
+class GeminiRanking(ApiModel):
+    ranked_events: list[RankedEvent]
