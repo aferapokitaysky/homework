@@ -43,8 +43,6 @@ export function EventExplorer() {
   const [recommendedIds, setRecommendedIds] = useState<string[] | null>(null);
   const [recommendationState, setRecommendationState] = useState<"idle" | "loading" | "error">("idle");
   const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [participationMessage, setParticipationMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -52,9 +50,7 @@ export function EventExplorer() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
-  const authOpenerRef = useRef<HTMLElement | null>(null);
   const detailOpenerRef = useRef<HTMLElement | null>(null);
-  const authDialogRef = useNativeDialog(authOpen, authOpenerRef);
   const detailDialogRef = useNativeDialog(Boolean(selectedId), detailOpenerRef);
 
   useEffect(() => {
@@ -62,8 +58,6 @@ export function EventExplorer() {
   }, []);
 
   const openAuth = () => {
-    authOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setAuthMessage(null);
     setAuthOpen(true);
   };
 
@@ -195,42 +189,6 @@ export function EventExplorer() {
     }
   };
 
-  const submitAuth = async (formData: FormData) => {
-    if (!apiBase) {
-      setAuthMessage("Вход станет доступен после подключения Core API.");
-      return;
-    }
-    const path = authMode === "login" ? "login" : "register";
-    const displayName = String(formData.get("displayName") ?? "").trim();
-    const email = String(formData.get("email") ?? "").trim();
-    const password = String(formData.get("password") ?? "");
-    const body = authMode === "login" ? { email, password } : { displayName, email, password };
-    const submittingMode = authMode;
-    setAuthMessage(null);
-    try {
-      const response = await fetchWithCsrf(apiBase, `${apiBase}/auth/${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (!response.ok) {
-        setAuthMessage(response.status === 409 ? "Аккаунт с таким email уже существует." : "Проверьте данные и попробуйте ещё раз.");
-        return;
-      }
-      const expectedStatus = submittingMode === "login" ? 200 : 201;
-      if (response.status !== expectedStatus) throw new Error("Неожиданный ответ Core API");
-      const authResponse: unknown = await response.json();
-      const token = authResponse && typeof authResponse === "object" && "accessToken" in authResponse && typeof authResponse.accessToken === "string"
-        ? authResponse.accessToken
-        : "";
-      if (!token) throw new Error("Core API не вернул bearer token");
-      setStatusMessage(submittingMode === "login" ? "Вход выполнен." : "Аккаунт создан, вход выполнен.");
-      setAuthOpen(false);
-    } catch {
-      setAuthMessage("Не удалось связаться с сервером.");
-    }
-  };
-
   return (
     <main className="app-shell">
       <aside className="rail" aria-label="Главная навигация">
@@ -316,20 +274,10 @@ export function EventExplorer() {
         onCancel={(event) => { event.preventDefault(); closeDetails(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDetails(); }}
       >
-        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId="" /></section>}
+        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} /></section>}
       </dialog>
 
-      <dialog
-        ref={authDialogRef}
-        className="modal-backdrop"
-        aria-modal="true"
-        aria-labelledby="auth-title"
-        onCancel={(event) => { event.preventDefault(); closeAuth(); }}
-        onClick={(event) => { if (event.target === event.currentTarget) closeAuth(); }}
-      >
-        <section className="auth-modal"><button className="close-button" onClick={closeAuth} aria-label="Закрыть">×</button><span className="modal-mark">п.</span><h2 id="auth-title">{authMode === "login" ? "С возвращением" : "Создать аккаунт"}</h2><p>{authMode === "login" ? "Войдите, чтобы сохранять планы и встречаться." : "Один аккаунт — и все события рядом."}</p><form action={submitAuth} className="auth-form">{authMode === "register" && <label>Имя<input name="displayName" required minLength={2} maxLength={80} autoComplete="name" /></label>}<label>Email<input name="email" type="email" required autoComplete="email" /></label><label>Пароль<input name="password" type="password" required minLength={12} maxLength={128} autoComplete={authMode === "login" ? "current-password" : "new-password"} /></label><button className="button button--dark" type="submit">{authMode === "login" ? "Войти" : "Зарегистрироваться"}</button></form>{authMessage && <p className="form-message" role="status">{authMessage}</p>}<p className="auth-switch">{authMode === "login" ? "Впервые здесь?" : "Уже есть аккаунт?"} <button onClick={() => { setAuthMessage(null); setAuthMode(authMode === "login" ? "register" : "login"); }}>{authMode === "login" ? "Создать аккаунт" : "Войти"}</button></p></section>
-      </dialog>
-      {authOpen&&<Auth close={closeAuth} onUser={setUser}/>}
+      {authOpen && <Auth close={closeAuth} onUser={(nextUser) => { setUser(nextUser); closeAuth(); setStatusMessage("Вход выполнен."); }} />}
       {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser}/>}
       {user&&editorOpen&&<EventEditor close={()=>setEditorOpen(false)} save={event=>{setEvents(current=>[event,...current]);setEditorOpen(false);setStatusMessage("Событие опубликовано.")}}/>}
       {adminOpen&&<AdminPanel close={()=>setAdminOpen(false)}/>}
