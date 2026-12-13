@@ -1,6 +1,6 @@
 # «Поруч»: платформа локальних подій
 
-**Статус:** проєктна пропозиція. Рішення щодо карти погоджене; мова основного API та локалізація ще потребують вибору.
+**Статус:** цільова продуктова пропозиція, не опис поточного обсягу реалізації. Стек основного API на C#/ASP.NET Core уже обраний; локалізація інтерфейсу ще відкрита.
 
 ## 1. Ідея
 
@@ -122,11 +122,11 @@ Realtime-сервіс володіє даними повідомлень; Core A
 
 ## 8. Дані та зовнішні зв'язки
 
-Основні таблиці Core API: `users`, `profiles`, `interests`, `events`, `event_interests`, `participation_requests`, `invitations`, `event_members`, `reports`, `moderation_actions`, `audit_logs`, `outbox_events`.
+Цільова схема Core API передбачала таблиці `users`, `profiles`, `interests`, `events`, `event_interests`, `participation_requests`, `invitations`, `event_members`, `reports`, `moderation_actions`, `audit_logs`, `outbox_events`. Це не відповідає поточній схемі; реалізовані таблиці й поля описані в [моделі даних](data-model.md).
 
-Таблиці Realtime-сервісу: `messages`, `notifications`, `processed_events` для ідемпотентної обробки повторних повідомлень RabbitMQ. Бізнес-дані в Redis не зберігаються.
+Цільова схема Realtime передбачає `messages`, `notifications`, `processed_events`; зараз реалізовано збереження повідомлень, а таблиці `notifications` і `processed_events` та RabbitMQ consumer відсутні. Бізнес-дані в Redis не зберігаються.
 
-RabbitMQ використовується для міжсервісних подій, а не як база. Подія записується в `outbox_events` у тій самій транзакції, що й зміна основних даних; окремий publisher надсилає її до RabbitMQ та позначає опублікованою. Споживачі ідемпотентні, оскільки доставка може повторитися.
+Цільова схема використовує RabbitMQ для міжсервісних подій з transactional outbox та ідемпотентними споживачами. Наразі брокер присутній у Compose, але Core не має outbox/publisher, а сервіси не обробляють ці події.
 
 ## 9. Безпека та приватність
 
@@ -142,7 +142,7 @@ RabbitMQ використовується для міжсервісних под
 
 OpenAPI є контрактом REST API. Групи маршрутів: автентифікація, профіль та інтереси, події, заявки/запрошення, звіти й адміністративні рішення, рекомендації. Докладна таблиця запитів описується окремо в `docs/api.md` до реалізації.
 
-SignalR hub MVP: методи `JoinEvent`, `SendMessage`; серверні події `NewMessage`, `NotificationReceived`, `EventUpdated`. Сервер авторизує кожну дію; REST endpoint повертає історію повідомлень для повторного підключення.
+Реалізований SignalR hub має методи `JoinEvent`, `LeaveEvent`, `SendMessage`; чат зараз надсилає `NewMessage`. Інші сповіщення та події оновлення залишаються цільовими. REST endpoint повертає історію повідомлень після перевірки членства.
 
 ## 11. Адміністрування та антиспам
 

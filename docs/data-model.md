@@ -1,26 +1,20 @@
 # Модель даних
 
-**Статус:** модель Core API; для реалізованих сутностей перевіряйте EF Core migrations.
+**Статус:** реалізовані сутності наведені за EF Core моделлю/міграціями; окремо позначені проєктні сутності ще не існують у схемі.
 
 ## Core API — PostgreSQL
 
 | Сутність | Основні поля та правила |
 |---|---|
-| `User` | ID, нормалізований email (унікальний), хеш пароля/зовнішній провайдер, статус, дата створення |
-| `RefreshSession` | ID, user ID, хеш refresh token, сімейство ротації, строк дії, відкликання |
-| `Profile` | user ID, ім'я для показу, опис, аватар asset ID, налаштування геоприватності |
-| `Interest` | ID, унікальна назва/slug категорії |
-| `UserInterest` | user ID + interest ID, складений унікальний ключ |
-| `Event` | ID, organizer ID, назва, опис, category, start/end UTC, visibility, status, місткість |
-| `EventLocation` | event ID, публічна округлена точка та захищена точна координата; точне поле повертається лише після policy check |
-| `ParticipationRequest` | ID, event ID, user ID, status, timestamps; унікальна активна заявка на пару event/user |
-| `Invitation` | ID, event ID, invited user ID, inviter ID, status, expiration |
-| `EventMember` | event ID, user ID, role, status; членство має бути схваленим для доступу до приватних даних і чату |
+| `ApplicationUser` | Identity user з ID, email/username, display name, ролями та масивом рядків `Interests`; окремих таблиць профілю чи інтересів немає |
+| `EventRecord` (`events`) | ID, organizer ID, назва, опис, категорія, місце-текст, округлені широта/довгота, час початку/кінця UTC, visibility, status, місткість |
+| `ParticipationRequest` | ID, event ID, user ID, status і timestamps; приватний доступ перевіряється за схваленою заявкою |
 | `SavedEvent` (`saved_events`) | `UserId` + `EventId` — складений первинний ключ; `SavedAt` — час збереження в UTC (у поточній EF-міграції колонка має саме це ім'я, без snake_case); обидва зовнішні ключі каскадно видаляються разом із користувачем або подією; індекс за `UserId` та `SavedAt` |
-| `Report` | ID, reporter ID, target type/ID, reason, status, timestamps |
-| `ModerationAction` | ID, moderator ID, report ID, action, reason, timestamps |
-| `AuditLog` | actor ID, action, target, correlation ID, мінімальні метадані без секретів |
-| `OutboxEvent` | event ID, type/version, мінімальний payload, occurred/published timestamps, retry count |
+| `UserFollow` (`user_follows`) | `FollowerId` + `FollowedId` — складений ключ; самопідписка заборонена, видалення користувача каскадне |
+| `Friendship` (`friendships`) | Упорядкована пара користувачів, ініціатор, статус і timestamps; одна пара має один запис дружби/запиту |
+| `Report` | ID, reporter ID, target type/ID, reason, status, moderator, resolution і timestamps |
+
+`RefreshSession`, `Profile`, `Interest`, `UserInterest`, `Invitation`, `EventMember`, `ModerationAction`, `AuditLog` та `OutboxEvent` — проєктні сутності, яких немає в поточній схемі Core.
 
 ## Realtime service — схема PostgreSQL `realtime`
 
