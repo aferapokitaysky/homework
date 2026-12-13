@@ -122,11 +122,11 @@ Realtime-сервіс володіє даними повідомлень; Core A
 
 ## 8. Дані та зовнішні зв'язки
 
-Цільова схема Core API передбачала таблиці `users`, `profiles`, `interests`, `events`, `event_interests`, `participation_requests`, `invitations`, `event_members`, `reports`, `moderation_actions`, `audit_logs`, `outbox_events`. Це не відповідає поточній схемі; реалізовані таблиці й поля описані в [моделі даних](data-model.md).
+Цільова схема Core API передбачала таблиці `users`, `profiles`, `interests`, `events`, `event_interests`, `participation_requests`, `invitations`, `event_members`, `reports`, `moderation_actions`, `audit_logs`. Реалізовані таблиці й поля описані в [моделі даних](data-model.md); `outbox_events` уже додана для скасування подій.
 
-Цільова схема Realtime передбачає `messages`, `notifications`, `processed_events`; зараз реалізовано збереження повідомлень, а таблиці `notifications` і `processed_events` та RabbitMQ consumer відсутні. Бізнес-дані в Redis не зберігаються.
+Цільова схема Realtime передбачає `messages`, `notifications`, `processed_events`; зараз реалізовано збереження повідомлень і consumer `event.cancelled`, а таблиці `notifications` і `processed_events` відсутні. Бізнес-дані в Redis не зберігаються.
 
-RabbitMQ уже використовується для `event.cancelled`: Core записує подію в transactional outbox, publisher чекає підтвердження брокера, а Realtime видаляє активні з'єднання з кімнат. Інші типи подій і consumer-таблиця `processed_events` поки не реалізовані.
+RabbitMQ уже використовується для `event.cancelled`: Core записує подію в transactional outbox, publisher чекає підтвердження брокера та маршрутизації, а Realtime видаляє активні з'єднання з кімнат. Помилки обробки мають ліміт спроб і переходять до DLQ з обмеженням кількості та строку зберігання. Інші типи подій і consumer-таблиця `processed_events` поки не реалізовані.
 
 ## 9. Безпека та приватність
 

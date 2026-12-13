@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +54,16 @@ public sealed class OutboxPublisherService(
                     publisherConfirmationTrackingEnabled: true);
                 await using var channel = await connection.CreateChannelAsync(channelOptions, stoppingToken);
                 await channel.ExchangeDeclareAsync(Exchange, ExchangeType.Topic, durable: true, cancellationToken: stoppingToken);
+                var returnedMessages = new ConcurrentDictionary<string, string>();
+                channel.BasicReturnAsync += (_, returned) =>
+                {
+                    if (!string.IsNullOrWhiteSpace(returned.BasicProperties.MessageId))
+                    {
+                        returnedMessages[returned.BasicProperties.MessageId] = returned.ReplyText;
+                    }
+
+                    return Task.CompletedTask;
+                };
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
@@ -88,10 +99,16 @@ public sealed class OutboxPublisherService(
                                 properties,
                                 body,
                                 stoppingToken);
+                            if (returnedMessages.TryRemove(properties.MessageId, out var reason))
+                            {
+                                throw new InvalidOperationException($"RabbitMQ could not route the event: {reason}");
+                            }
+
                             await MarkPublishedAsync(item.Id, stoppingToken);
                         }
                         catch (Exception exception) when (exception is not OperationCanceledException)
                         {
+                            returnedMessages.TryRemove(item.Id.ToString("N"), out _);
                             await ScheduleRetryAsync(item.Id, exception, stoppingToken);
                             logger.LogWarning(
                                 "Outbox event {MessageId} could not be published; retry attempt {AttemptCount} is scheduled.",

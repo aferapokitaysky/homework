@@ -23,7 +23,7 @@
 |---|---|
 | `ChatMessage` | ID, event ID, sender ID, content, created UTC, client message ID; унікальний індекс event/sender/client ID |
 | `Notification` | Запланована сутність; не створюється поточною реалізацією Realtime |
-| `ProcessedEvent` | Наразі не використовується: consumer `event.cancelled` повторно застосовує ідемпотентне видалення з SignalR-групи без запису бізнес-стану в цю базу |
+| `ProcessedEvent` | Не використовується: consumer `event.cancelled` повторно застосовує ідемпотентне видалення з SignalR-групи без запису бізнес-стану в цю базу |
 
 У поточному Compose Realtime підключається до окремої бази `poruch_realtime` окремим користувачем; Core та Realtime не мають спільних таблиць або облікових даних. AI-сервіс не має бази даних у MVP. Redis використовується для розподіленого rate limit і SignalR backplane; PostgreSQL лишається джерелом істини для повідомлень.
 
