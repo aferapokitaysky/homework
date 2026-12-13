@@ -1,8 +1,8 @@
-# AI service
+# AI-сервіс
 
-Internal FastAPI service for ranking event candidates. The Core API remains responsible for authentication, candidate visibility, and the final response to the client.
+Внутрішній сервіс на FastAPI для ранжування кандидатів на події. Core API відповідає за автентифікацію, перевірку видимості кандидатів і формування остаточної відповіді клієнту.
 
-## Run locally
+## Локальний запуск
 
 ```bash
 cd services/ai
@@ -12,10 +12,10 @@ pip install -r requirements-dev.txt
 APP_ENV=development uvicorn app.main:app --reload
 ```
 
-The service uses deterministic ranking when `GEMINI_API_KEY` is unset. To enable Gemini, set `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. The service-to-service endpoint requires `X-Service-Token`; set `AI_SERVICE_TOKEN` to a strong value outside development. If `APP_ENV` is missing, the service fails closed.
+Якщо `GEMINI_API_KEY` не задано, сервіс використовує детерміноване локальне ранжування. Щоб увімкнути Gemini, задайте `GEMINI_API_KEY` і за потреби `GEMINI_MODEL`. Для внутрішнього endpoint потрібен заголовок `X-Service-Token`; у режимах поза розробкою задайте `AI_SERVICE_TOKEN` достатньої складності. Якщо `APP_ENV` не задано, сервіс завершує запуск із помилкою конфігурації.
 
-## Endpoint
+## Endpoint-и
 
-`POST /internal/v1/recommendations/rank` accepts up to 50 candidate events and up to 20 slug-form interests. Categories and interests are limited to ASCII letters, digits, `_` and `-`. The local fallback may use the bounded title and description. Gemini receives only event IDs, categories, start times, interests, and distances rounded to 0.5 km. Core API must not send account identifiers, exact coordinates, private messages, or tokens.
+`POST /internal/v1/recommendations/rank` приймає до 50 кандидатів на події та до 20 інтересів у форматі slug. Категорії й інтереси можуть містити лише ASCII-літери, цифри, `_` і `-`. Локальний fallback може використовувати обмежені за довжиною назву й опис події. Gemini отримує лише ID подій, категорії, час початку, інтереси та відстані, округлені до 0,5 км. Core API не повинен надсилати ідентифікатори акаунтів, точні координати, приватні повідомлення чи токени.
 
-`GET /health/live` and `GET /health/ready` provide container health checks.
+`GET /health/live` і `GET /health/ready` використовуються для перевірки стану контейнера.
