@@ -39,7 +39,7 @@ public sealed class AiRecommendationClient(HttpClient client, IConfiguration con
             }
 
             var payload = await response.Content.ReadFromJsonAsync<AiRecommendationResponse>(JsonOptions, cancellationToken);
-            return payload?.Recommendations;
+            return payload?.RankedEvents;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
