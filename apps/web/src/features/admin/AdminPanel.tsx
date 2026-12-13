@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Dialog } from "../Dialog";
 import { listReports, moderateReport, reportError, type Decision, type Report } from "./reports";
 
@@ -11,6 +11,8 @@ export function AdminPanel({ close }: { close: () => void }) {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
+  const [decision, setDecision] = useState<{ id: string; status: Decision } | null>(null);
+  const [resolution, setResolution] = useState("");
   const refresh = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     try {
@@ -23,15 +25,15 @@ export function AdminPanel({ close }: { close: () => void }) {
     finally { if (!signal.aborted) setLoading(false); }
   }, [page]);
   useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort(); }, [refresh]);
-  async function decide(id: string, status: Decision) {
-    const resolution = window.prompt(status === "Resolved" ? "Опишите принятое решение" : "Укажите причину отклонения");
-    if (resolution === null) return;
-    setBusy(id); setMessage("");
+  async function decide(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!decision || busy) return;
+    setBusy(decision.id); setMessage("");
     try {
-      await moderateReport(id, status, resolution);
-      setItems(current => current.map(report => report.id === id
-        ? { ...report, status, resolution, resolvedAt: new Date().toISOString() }
-        : report));
+      const updated = await moderateReport(decision.id, decision.status, resolution);
+      setItems(current => current.map(report => report.id === decision.id ? updated : report));
+      setDecision(null);
+      setResolution("");
     }
     catch (error) { setMessage(reportError(error, "Не удалось сохранить решение.")); }
     finally { setBusy(""); }
@@ -44,7 +46,11 @@ export function AdminPanel({ close }: { close: () => void }) {
       <small>{report.targetType} · {report.targetId} · {new Date(report.createdAt).toLocaleString("ru-RU")}</small>
       <p>Статус: {report.status === "Open" ? "Открыта" : report.status === "Resolved" ? "Решена" : "Отклонена"}</p>
       {report.resolution && <p>Решение: {report.resolution}</p>}
-      {report.status === "Open" && <div className="pair"><button className="primary" disabled={Boolean(busy)} onClick={() => void decide(report.id, "Resolved")}>Решить</button><button className="quiet" disabled={Boolean(busy)} onClick={() => void decide(report.id, "Dismissed")}>Отклонить</button></div>}
+      {report.status === "Open" && (decision?.id === report.id ? <form className="stack" onSubmit={decide}>
+        <label htmlFor={`resolution-${report.id}`}>{decision.status === "Resolved" ? "Принятое решение" : "Причина отклонения"}</label>
+        <textarea id={`resolution-${report.id}`} value={resolution} onChange={event => setResolution(event.target.value)} minLength={3} maxLength={1000} rows={3} required />
+        <div className="pair"><button className="primary" disabled={Boolean(busy)}>{busy ? "Сохраняем…" : "Сохранить решение"}</button><button type="button" className="quiet" disabled={Boolean(busy)} onClick={() => { setDecision(null); setResolution(""); }}>Отмена</button></div>
+      </form> : <div className="pair"><button className="primary" disabled={Boolean(busy)} onClick={() => setDecision({ id: report.id, status: "Resolved" })}>Решить</button><button className="quiet" disabled={Boolean(busy)} onClick={() => setDecision({ id: report.id, status: "Dismissed" })}>Отклонить</button></div>)}
     </article>)}
     {!loading && total > 20 && <nav className="pair" aria-label="Страницы жалоб">
       <button className="quiet" disabled={page <= 1} onClick={() => setPage(current => current - 1)}>Назад</button>
