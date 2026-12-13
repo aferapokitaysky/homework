@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { eventBoundsParams, fetchWithCsrf } from "@/lib/api";
 import { EventChat } from "@/features/events/EventChat";
 import { EventEditor } from "@/features/events/EventEditor";
+import { ReportDialog } from "@/features/admin/ReportDialog";
 import { Auth, Profile } from "@/features/account/Account";
 import { AdminPanel } from "@/features/admin/AdminPanel";
 import { request, type User } from "@/lib/http";
@@ -49,6 +50,7 @@ export function EventExplorer() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [reportEventId, setReportEventId] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const detailOpenerRef = useRef<HTMLElement | null>(null);
   const detailDialogRef = useNativeDialog(Boolean(selectedId), detailOpenerRef);
@@ -274,10 +276,11 @@ export function EventExplorer() {
         onCancel={(event) => { event.preventDefault(); closeDetails(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDetails(); }}
       >
-        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} /></section>}
+        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button><button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(selectedEvent.id); }}>Пожаловаться</button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} /></section>}
       </dialog>
 
       {authOpen && <Auth close={closeAuth} onUser={(nextUser) => { setUser(nextUser); closeAuth(); setStatusMessage("Вход выполнен."); }} />}
+      {reportEventId && <ReportDialog eventId={reportEventId} close={() => setReportEventId(null)} onSubmitted={() => { setReportEventId(null); setStatusMessage("Жалоба отправлена модераторам."); }} />}
       {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser}/>}
       {user&&editorOpen&&<EventEditor close={()=>setEditorOpen(false)} save={event=>{setEvents(current=>[event,...current]);setEditorOpen(false);setStatusMessage("Событие опубликовано.")}}/>}
       {adminOpen&&<AdminPanel close={()=>setAdminOpen(false)}/>}
