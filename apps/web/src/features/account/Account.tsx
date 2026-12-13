@@ -2,6 +2,7 @@ import {useEffect,useState,type FormEvent} from "react";
 import {base,request,errorText,RequestError,type User} from "@/lib/http";
 import {categories} from "@/lib/events";
 import {Dialog} from "../Dialog";
+import {SocialRelationships} from "./SocialRelationships";
 
 type Props={close:()=>void;onUser:(user:User|null)=>void}
 export function Auth({close,onUser,initialError=""}:Props & {initialError?:string}){
@@ -46,5 +47,7 @@ export function Profile({user,close,onUser}:Props&{user:User}){
  {interests&&<fieldset><legend>Интересы для рекомендаций</legend><div className="choices">{Object.entries(categories).map(([code,label])=><label key={code}><input type="checkbox" checked={interests.includes(code)} onChange={e=>setInterests(e.target.checked?[...interests,code]:interests.filter(i=>i!==code))}/>{label}</label>)}</div></fieldset>}
  {error&&<p className="error" role="alert">{error}</p>}
  <button disabled={!interests||busy} className="primary">Сохранить</button></form>
- <button className="quiet" disabled={busy} onClick={()=>void save()}>Выйти из аккаунта</button></Dialog>
+ <button className="quiet" disabled={busy} onClick={()=>void save()}>Выйти из аккаунта</button>
+ <SocialRelationships userId={user.id}/>
+ </Dialog>
 }
