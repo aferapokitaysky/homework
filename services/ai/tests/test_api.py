@@ -5,6 +5,17 @@ from app.main import app
 from app.settings import Settings
 
 
+def test_gemini_model_defaults_to_flash_lite_and_can_be_overridden(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    assert Settings.from_environment().gemini_model == "gemini-3.1-flash-lite"
+
+    monkeypatch.setenv("GEMINI_MODEL", "custom-model")
+    assert Settings.from_environment().gemini_model == "custom-model"
+
+
 def test_production_requires_a_strong_service_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.delenv("AI_SERVICE_TOKEN", raising=False)
