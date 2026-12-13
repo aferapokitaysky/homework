@@ -28,4 +28,4 @@
 
 Google OAuth вимкнений, доки не задано `GOOGLE_CLIENT_ID` і `GOOGLE_CLIENT_SECRET`. У Google Cloud додайте redirect URI `PUBLIC_ORIGIN/api/v1/auth/google/callback`; для локального запуску це `http://localhost:8080/api/v1/auth/google/callback`. Для production задайте HTTPS `PUBLIC_ORIGIN` і збережіть OAuth секрет у менеджері секретів.
 
-Команди перевірки сервісів, налаштування OAuth і роботи з гілками описані в [архітектурі](docs/architecture.md), [безпеці](docs/security.md) та [GitFlow](docs/git-workflow.md).
+Команди перевірки сервісів, налаштування OAuth і роботи з гілками описані в [архітектурі](docs/architecture.md), [безпеці](docs/security.md), [соціальних зв'язках](docs/social-relationships.md) та [GitFlow](docs/git-workflow.md).
