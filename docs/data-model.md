@@ -1,6 +1,6 @@
 # Модель даних
 
-**Статус:** концептуальна модель до створення EF Core migrations.
+**Статус:** модель Core API; для реалізованих сутностей перевіряйте EF Core migrations.
 
 ## Core API — PostgreSQL
 
@@ -16,6 +16,7 @@
 | `ParticipationRequest` | ID, event ID, user ID, status, timestamps; унікальна активна заявка на пару event/user |
 | `Invitation` | ID, event ID, invited user ID, inviter ID, status, expiration |
 | `EventMember` | event ID, user ID, role, status; членство має бути схваленим для доступу до приватних даних і чату |
+| `SavedEvent` (`saved_events`) | `UserId` + `EventId` — складений первинний ключ; `SavedAt` — час збереження в UTC (у поточній EF-міграції колонка має саме це ім'я, без snake_case); обидва зовнішні ключі каскадно видаляються разом із користувачем або подією; індекс за `UserId` та `SavedAt` |
 | `Report` | ID, reporter ID, target type/ID, reason, status, timestamps |
 | `ModerationAction` | ID, moderator ID, report ID, action, reason, timestamps |
 | `AuditLog` | actor ID, action, target, correlation ID, мінімальні метадані без секретів |

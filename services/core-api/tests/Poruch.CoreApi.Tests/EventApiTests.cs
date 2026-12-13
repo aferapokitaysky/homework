@@ -164,7 +164,119 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
-    public async Task PrivateVenueIsHiddenUntilParticipationIsApproved()
+    public async Task SavedEventsRequireAuthenticationAndCsrfAndSupportIdempotentLifecycle()
+    {
+        using var anonymous = factory.CreateClient();
+        var eventId = Guid.NewGuid();
+        using var anonymousSave = await SendSavedEventRequest(anonymous, HttpMethod.Put, eventId);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousSave.StatusCode);
+        using var anonymousRemove = await SendSavedEventRequest(anonymous, HttpMethod.Delete, eventId);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousRemove.StatusCode);
+        using var anonymousSavedList = await anonymous.GetAsync("/api/v1/events?scope=saved");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousSavedList.StatusCode);
+
+        using var owner = CreateClient();
+        await Register(owner, "saved-event-owner");
+        eventId = await CreateEvent(owner, "Saved event lifecycle", "music", "Public", null);
+
+        using var missingCsrf = await SendSavedEventRequest(owner, HttpMethod.Put, eventId);
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+
+        var csrf = await GetCsrfToken(owner);
+        using var save = await SendSavedEventRequest(owner, HttpMethod.Put, eventId, csrf);
+        Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
+
+        csrf = await GetCsrfToken(owner);
+        using var repeatedSave = await SendSavedEventRequest(owner, HttpMethod.Put, eventId, csrf);
+        Assert.Equal(HttpStatusCode.NoContent, repeatedSave.StatusCode);
+
+        using var savedList = await owner.GetAsync("/api/v1/events?scope=saved");
+        Assert.Equal(HttpStatusCode.OK, savedList.StatusCode);
+        using var savedListJson = JsonDocument.Parse(await savedList.Content.ReadAsStringAsync());
+        var savedEvent = Assert.Single(savedListJson.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(eventId, savedEvent.GetProperty("id").GetGuid());
+        Assert.True(savedEvent.GetProperty("isSaved").GetBoolean());
+
+        using var missingDeleteCsrf = await SendSavedEventRequest(owner, HttpMethod.Delete, eventId);
+        Assert.Equal(HttpStatusCode.BadRequest, missingDeleteCsrf.StatusCode);
+
+        csrf = await GetCsrfToken(owner);
+        using var remove = await SendSavedEventRequest(owner, HttpMethod.Delete, eventId, csrf);
+        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+
+        using var emptySavedList = await owner.GetAsync("/api/v1/events?scope=saved");
+        Assert.Equal(HttpStatusCode.OK, emptySavedList.StatusCode);
+        using var emptySavedListJson = JsonDocument.Parse(await emptySavedList.Content.ReadAsStringAsync());
+        Assert.Empty(emptySavedListJson.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task PendingParticipantCannotViewOrSavePrivateEvent()
+    {
+        using var organizer = CreateClient();
+        using var applicant = CreateClient();
+        await Register(organizer, "private-save-owner");
+        await Register(applicant, "private-save-applicant");
+        var eventId = await CreateEvent(organizer, "Private event save access", "gathering", "Private", "Private address");
+
+        using var request = await PostJson(applicant, $"/api/v1/events/{eventId}/participation-requests", new { });
+        Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+
+        using var eventResponse = await applicant.GetAsync($"/api/v1/events/{eventId}");
+        using var saveResponse = await SendSavedEventRequest(
+            applicant, HttpMethod.Put, eventId, await GetCsrfToken(applicant));
+        using var savedList = await applicant.GetAsync("/api/v1/events?scope=saved");
+        Assert.Equal(HttpStatusCode.OK, savedList.StatusCode);
+        using var savedListJson = JsonDocument.Parse(await savedList.Content.ReadAsStringAsync());
+
+        var violations = new List<string>();
+        if (eventResponse.StatusCode != HttpStatusCode.NotFound)
+            violations.Add($"Pending participant GET returned {(int)eventResponse.StatusCode}, expected 404.");
+        if (saveResponse.StatusCode != HttpStatusCode.NotFound)
+            violations.Add($"Pending participant PUT returned {(int)saveResponse.StatusCode}, expected 404.");
+        if (savedListJson.RootElement.GetProperty("items").GetArrayLength() != 0)
+            violations.Add("The private event appeared in scope=saved for a pending participant.");
+
+        Assert.True(violations.Count == 0, string.Join(" ", violations));
+    }
+
+    [Fact]
+    public async Task OrganizerAndApprovedParticipantCanSavePrivateEvent()
+    {
+        using var organizer = CreateClient();
+        using var applicant = CreateClient();
+        await Register(organizer, "private-save-approved-owner");
+        await Register(applicant, "private-save-approved-applicant");
+        var eventId = await CreateEvent(organizer, "Approved private event", "gathering", "Private", null);
+
+        using var request = await PostJson(applicant, $"/api/v1/events/{eventId}/participation-requests", new { });
+        Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+        using var requestJson = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
+        var requestId = requestJson.RootElement.GetProperty("id").GetGuid();
+
+        var csrf = await GetCsrfToken(organizer);
+        using var approval = await PatchJson(organizer,
+            $"/api/v1/participation-requests/{requestId}", new { status = "Approved" }, csrf);
+        Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
+
+        csrf = await GetCsrfToken(applicant);
+        using var approvedSave = await SendSavedEventRequest(applicant, HttpMethod.Put, eventId, csrf);
+        Assert.Equal(HttpStatusCode.NoContent, approvedSave.StatusCode);
+
+        csrf = await GetCsrfToken(organizer);
+        using var organizerSave = await SendSavedEventRequest(organizer, HttpMethod.Put, eventId, csrf);
+        Assert.Equal(HttpStatusCode.NoContent, organizerSave.StatusCode);
+
+        using var applicantSavedList = await applicant.GetAsync("/api/v1/events?scope=saved");
+        Assert.Equal(HttpStatusCode.OK, applicantSavedList.StatusCode);
+        using var applicantSavedJson = JsonDocument.Parse(await applicantSavedList.Content.ReadAsStringAsync());
+        var applicantSavedEvent = Assert.Single(applicantSavedJson.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(eventId, applicantSavedEvent.GetProperty("id").GetGuid());
+        Assert.True(applicantSavedEvent.GetProperty("isSaved").GetBoolean());
+    }
+
+    [Fact]
+    public async Task PrivateEventIsHiddenUntilParticipationIsApproved()
     {
         using var organizer = CreateClient();
         using var applicant = CreateClient();
@@ -184,17 +296,12 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.Created, request.StatusCode);
         using var requestJson = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
         using var applicantEvent = await applicant.GetAsync($"/api/v1/events/{eventId}");
-        Assert.Equal(HttpStatusCode.OK, applicantEvent.StatusCode);
-        using var applicantJson = JsonDocument.Parse(await applicantEvent.Content.ReadAsStringAsync());
-        Assert.Equal(JsonValueKind.Null, applicantJson.RootElement.GetProperty("venue").ValueKind);
-        Assert.Equal("Pending", applicantJson.RootElement.GetProperty("participationStatus").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, applicantEvent.StatusCode);
 
         using var applicantMine = await applicant.GetAsync("/api/v1/events?scope=mine");
         Assert.Equal(HttpStatusCode.OK, applicantMine.StatusCode);
         using var applicantMineJson = JsonDocument.Parse(await applicantMine.Content.ReadAsStringAsync());
-        var privateItem = Assert.Single(applicantMineJson.RootElement.GetProperty("items").EnumerateArray());
-        Assert.Equal(eventId, privateItem.GetProperty("id").GetGuid());
-        Assert.Equal(JsonValueKind.Null, privateItem.GetProperty("venue").ValueKind);
+        Assert.Empty(applicantMineJson.RootElement.GetProperty("items").EnumerateArray());
 
         var csrf = await GetCsrfToken(organizer);
         using var approve = await PatchJson(organizer,
@@ -296,6 +403,17 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     {
         using var request = new HttpRequestMessage(HttpMethod.Patch, path) { Content = JsonContent.Create(body) };
         request.Headers.Add("X-CSRF-TOKEN", token);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task<HttpResponseMessage> SendSavedEventRequest(
+        HttpClient client,
+        HttpMethod method,
+        Guid eventId,
+        string? token = null)
+    {
+        using var request = new HttpRequestMessage(method, $"/api/v1/events/{eventId}/saved");
+        if (token is not null) request.Headers.Add("X-CSRF-TOKEN", token);
         return await client.SendAsync(request);
     }
 

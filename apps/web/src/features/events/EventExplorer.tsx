@@ -41,6 +41,9 @@ export function EventExplorer() {
   const [day, setDay] = useState("");
   const [view, setView] = useState<ViewMode>("map");
   const [mode, setMode] = useState<CatalogMode>("nearby");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savingEventId, setSavingEventId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [recommendedIds, setRecommendedIds] = useState<string[] | null>(null);
   const [recommendationState, setRecommendationState] = useState<"idle" | "loading" | "error">("idle");
   const [authOpen, setAuthOpen] = useState(false);
@@ -66,6 +69,7 @@ export function EventExplorer() {
   const selectEvent = (eventId: string) => {
     detailOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setParticipationMessage(null);
+    setSaveError(null);
     setSelectedId(eventId);
   };
 
@@ -75,6 +79,7 @@ export function EventExplorer() {
   const loadEvents = useCallback(async () => {
     if (!apiBase) {
       setEvents([]);
+      setApiError("Сервис событий пока недоступен.");
       setLoading(false);
       return;
     }
@@ -86,10 +91,11 @@ export function EventExplorer() {
     requestRef.current = controller;
     try {
       const params = new URLSearchParams();
+      if (savedOnly) params.set("scope", "saved");
       if (category !== "Все события") params.set("category", category);
       if (query.trim()) params.set("q", query.trim());
       if (day) params.set("from", new Date(`${day}T00:00:00`).toISOString());
-      if (viewport) {
+      if (viewport && !savedOnly) {
         const bounds = eventBoundsParams(viewport);
         bounds?.forEach((value, key) => params.set(key, value));
       }
@@ -99,6 +105,12 @@ export function EventExplorer() {
         cache: "no-store",
         signal: controller.signal,
       });
+      if (response.status === 401 && savedOnly) {
+        setEvents([]);
+        setApiError("Войдите, чтобы открыть сохранённые события.");
+        setAuthOpen(true);
+        return;
+      }
       if (!response.ok) throw new Error(`Сервер ответил с кодом ${response.status}`);
       setEvents(parseEventResponse(await response.json()));
     } catch {
@@ -108,7 +120,7 @@ export function EventExplorer() {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [category, day, query, viewport]);
+  }, [category, day, query, savedOnly, user?.id, viewport]);
 
   useEffect(() => {
     void loadEvents();
@@ -118,6 +130,60 @@ export function EventExplorer() {
   const updateViewport = useCallback((bbox: string) => {
     setViewport((current) => current === bbox ? current : bbox);
   }, []);
+
+  const showEvents = () => {
+    setSavedOnly(false);
+    setMode("nearby");
+    setView("map");
+    setApiError(null);
+  };
+
+  const showSavedEvents = () => {
+    setSavedOnly(true);
+    setMode("nearby");
+    setCategory("Все события");
+    setView("list");
+    setViewport("");
+    setApiError(user ? null : "Войдите, чтобы открыть сохранённые события.");
+    if (!user) openAuth();
+  };
+
+  const toggleSavedEvent = async (event: LocalEvent) => {
+    setSaveError(null);
+    if (!user) {
+      setSaveError("Войдите, чтобы сохранять события.");
+      openAuth();
+      return;
+    }
+    if (!apiBase) {
+      setSaveError("Сервис сохранения событий пока недоступен.");
+      return;
+    }
+
+    setSavingEventId(event.id);
+    try {
+      const action = event.isSaved ? "DELETE" : "PUT";
+      const response = await fetchWithCsrf(
+        apiBase,
+        `${apiBase}/events/${encodeURIComponent(event.id)}/saved`,
+        { method: action, headers: { Accept: "application/json" } },
+      );
+      if (response.status === 401) {
+        setSaveError("Сессия завершилась. Войдите снова.");
+        openAuth();
+        return;
+      }
+      if (!response.ok) throw new Error(`Сервер ответил с кодом ${response.status}`);
+
+      setEvents((current) => current
+        .map((item) => item.id === event.id ? { ...item, isSaved: !event.isSaved } : item)
+        .filter((item) => !savedOnly || item.id !== event.id || !event.isSaved));
+    } catch {
+      setSaveError("Не удалось изменить сохранение. Попробуйте ещё раз.");
+    } finally {
+      setSavingEventId(null);
+    }
+  };
 
   const loadRecommendations = async () => {
     if (!apiBase) {
@@ -195,8 +261,8 @@ export function EventExplorer() {
     <main className="app-shell">
       <aside className="rail" aria-label="Главная навигация">
         <a className="brand-mark" href="#top" aria-label="Поруч — главная"><span>п</span></a>
-        <button className="rail-button rail-button--active" aria-label="События" title="События"><Icon name="compass" /></button>
-        <button className="rail-button" aria-label="Сохранённое" title="Сохранённое"><Icon name="bookmark" /></button>
+        <button className={`rail-button${!savedOnly ? " rail-button--active" : ""}`} aria-label="События" title="События" aria-current={!savedOnly ? "page" : undefined} onClick={showEvents}><Icon name="compass" /></button>
+        <button className={`rail-button${savedOnly ? " rail-button--active" : ""}`} aria-label="Сохранённое" title="Сохранённое" aria-current={savedOnly ? "page" : undefined} onClick={showSavedEvents}><Icon name="bookmark" /></button>
         <div className="rail-spacer" />
         <button className="avatar-button" onClick={openAuth} aria-label="Войти в аккаунт">Д</button>
       </aside>
@@ -214,8 +280,8 @@ export function EventExplorer() {
         <div className="page-heading">
           <div>
             <p className="eyebrow"><span className="eyebrow-dot" /> ГОРОД НЕ СПИТ</p>
-            <h1>Найди своё <span>событие.</span></h1>
-            <p className="heading-copy">Люди, места и планы — совсем рядом.</p>
+            <h1>{savedOnly ? <>Твои <span>события.</span></> : <>Найди своё <span>событие.</span></>}</h1>
+            <p className="heading-copy">{savedOnly ? "События, к которым удобно вернуться." : "Люди, места и планы — совсем рядом."}</p>
           </div>
           <div className="heading-note"><span className="note-icon">✳</span><span>Хорошие планы<br />начинаются рядом</span></div>
         </div>
@@ -224,26 +290,25 @@ export function EventExplorer() {
           <div className="toolbar">
             <div className="search-wrap"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Событие, место или интерес" aria-label="Поиск событий" /><kbd>⌘ K</kbd></div>
             <label className="date-filter"><Icon name="calendar" /><span className="sr-only">Дата события</span><input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></label>
-            <div className="view-switch" aria-label="Вид каталога">
+            {!savedOnly && <div className="view-switch" aria-label="Вид каталога">
               <button className={view === "map" ? "is-active" : ""} onClick={() => setView("map")} aria-label="Показать карту"><Icon name="map" /></button>
               <button className={view === "list" ? "is-active" : ""} onClick={() => setView("list")} aria-label="Показать список"><Icon name="list" /></button>
-            </div>
+            </div>}
           </div>
 
-          <div className="category-row">
+          {!savedOnly && <div className="category-row">
             <div className="category-scroll">
               {categories.map((item) => <button key={item} className={`category-chip${category === item ? " is-active" : ""}`} onClick={() => setCategory(item)}>{categoryIcon(item)}{item}</button>)}
             </div>
             <button className={`recommend-button${mode === "recommended" ? " is-active" : ""}`} onClick={() => mode === "recommended" ? setMode("nearby") : void loadRecommendations()}><Icon name="spark" /> Для меня</button>
-          </div>
+          </div>}
 
-          {apiError && <div className="inline-notice" role="status"><span>{apiError}</span><button onClick={() => void loadEvents()}>Повторить</button></div>}
           {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации появятся после подключения Core API."}</span><button onClick={() => setMode("nearby")}>К событиям рядом</button></div>}
           {statusMessage && <p className="form-message" role="status">{statusMessage}</p>}
           {user?.roles.some(role=>role.toLowerCase()==="admin"||role.toLowerCase()==="moderator")&&<button className="quiet" onClick={()=>setAdminOpen(true)}>Очередь модерации</button>}
 
-          <div className={`results-layout${view === "list" || !mapAvailable ? " results-layout--list" : ""}`}>
-            {view === "map" && mapAvailable && (
+          <div className={`results-layout${savedOnly || view === "list" || !mapAvailable ? " results-layout--list" : ""}`}>
+            {!savedOnly && view === "map" && mapAvailable && (
               <div className="map-frame">
                 <EventMap events={filteredEvents} selectedId={selectedEvent?.id ?? null} onSelect={selectEvent} onBoundsChange={updateViewport} onUnavailable={() => setMapAvailable(false)} />
                 <div className="map-label"><span className="live-pulse" /> События на карте</div>
@@ -253,9 +318,9 @@ export function EventExplorer() {
             )}
 
             <section className="event-results" aria-label="Список мероприятий">
-              <div className="results-heading"><div><h2>{mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>{filteredEvents.length} {plural(filteredEvents.length, "событие", "события", "событий")} на ближайшее время</p></div><span className="sort-label">Скоро</span></div>
+              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>{filteredEvents.length} {plural(filteredEvents.length, "событие", "события", "событий")}{savedOnly ? " в сохранённом" : " на ближайшее время"}</p></div><span className="sort-label">Скоро</span></div>
 
-              {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Подбираем события…" : "Загружаем события…"}</p></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><span className="empty-spark">✳</span><h3>Пока ничего не нашлось</h3><p>Попробуйте другую категорию или дату.</p><button onClick={() => { setCategory("Все события"); setQuery(""); setDay(""); }}>Сбросить фильтры</button></div> : (
+              {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Подбираем события…" : "Загружаем события…"}</p></div> : apiError ? <div className="state-card state-card--empty" role="alert"><h3>{apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}</h3><p>{apiError}</p><button onClick={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}>{apiError.startsWith("Войдите") ? "Войти" : "Повторить"}</button></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><span className="empty-spark">✳</span><h3>{savedOnly ? "Сохранённых событий пока нет" : "Пока ничего не нашлось"}</h3><p>{savedOnly ? "Отмечайте закладкой события, к которым хотите вернуться." : "Попробуйте другую категорию или дату."}</p><button onClick={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}>{savedOnly ? "К событиям" : "Сбросить фильтры"}</button></div> : (
                 <div className="event-list">
                   {filteredEvents.map((event, index) => <EventCard key={event.id} event={event} selected={selectedId === event.id} index={index} onSelect={() => selectEvent(event.id)} />)}
                 </div>
@@ -276,10 +341,10 @@ export function EventExplorer() {
         onCancel={(event) => { event.preventDefault(); closeDetails(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDetails(); }}
       >
-        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button><button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(selectedEvent.id); }}>Пожаловаться</button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} /></section>}
+        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--quiet detail-action" aria-pressed={selectedEvent.isSaved} disabled={savingEventId === selectedEvent.id} onClick={() => void toggleSavedEvent(selectedEvent)}><Icon name="bookmark" />{savingEventId === selectedEvent.id ? "Сохраняем…" : selectedEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}</button>{saveError && <p className="form-message" role="status">{saveError}</p>}<button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button><button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(selectedEvent.id); }}>Пожаловаться</button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} /></section>}
       </dialog>
 
-      {authOpen && <Auth close={closeAuth} onUser={(nextUser) => { setUser(nextUser); closeAuth(); setStatusMessage("Вход выполнен."); }} />}
+      {authOpen && <Auth close={closeAuth} onUser={(nextUser) => { setUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вход выполнен."); }} />}
       {reportEventId && <ReportDialog eventId={reportEventId} close={() => setReportEventId(null)} onSubmitted={() => { setReportEventId(null); setStatusMessage("Жалоба отправлена модераторам."); }} />}
       {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser}/>}
       {user&&editorOpen&&<EventEditor close={()=>setEditorOpen(false)} save={event=>{setEvents(current=>[event,...current]);setEditorOpen(false);setStatusMessage("Событие опубликовано.")}}/>}

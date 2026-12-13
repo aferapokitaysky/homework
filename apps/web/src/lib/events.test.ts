@@ -12,6 +12,7 @@ const event: LocalEvent = {
   longitude: 30.52,
   attendees: 12,
   visibility: "public",
+  isSaved: false,
 };
 
 describe("event data handling", () => {
@@ -36,6 +37,18 @@ describe("event data handling", () => {
 
   it("never treats event capacity as an attendee count", () => {
     expect(normalizeEvent({ ...event, capacity: 80 })).toMatchObject({ attendees: 0 });
+  });
+
+  it("normalizes saved state from API responses", () => {
+    expect(normalizeEvent({ ...event, isSaved: true })).toMatchObject({ isSaved: true });
+    expect(normalizeEvent({
+      id: event.id,
+      startsAt: event.startsAt,
+      latitude: event.latitude,
+      longitude: event.longitude,
+      IsSaved: true,
+    })).toMatchObject({ isSaved: true });
+    expect(normalizeEvent({ ...event, isSaved: "true" })).toMatchObject({ isSaved: false });
   });
 
   it("filters by category, query, date and future time", () => {

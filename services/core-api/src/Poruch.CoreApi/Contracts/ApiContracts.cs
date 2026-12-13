@@ -56,7 +56,8 @@ public sealed record EventResponse(
     DateTimeOffset CreatedAt,
     int AttendeesCount = 0,
     string? ParticipationStatus = null,
-    string? Venue = null);
+    string? Venue = null,
+    bool IsSaved = false);
 
 public sealed record PageResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
 
