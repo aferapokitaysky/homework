@@ -79,6 +79,48 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
         return Created($"/api/v1/participation-requests/{existing.Id}", ToResponse(existing));
     }
 
+    [HttpDelete("participation-requests/{requestId:guid}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Withdraw(Guid requestId, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+        var eventId = await db.ParticipationRequests.AsNoTracking()
+            .Where(item => item.Id == requestId && item.UserId == userId)
+            .Select(item => (Guid?)item.EventId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (eventId is null) return NotFound();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+        var lockedEvents = await db.Events
+            .FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId.Value} FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        if (lockedEvents.Count == 0) return NotFound();
+
+        var participation = await db.ParticipationRequests
+            .SingleOrDefaultAsync(item => item.Id == requestId && item.UserId == userId, cancellationToken);
+        if (participation is null) return NotFound();
+        if (participation.Status == ParticipationStatus.Approved)
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Approved participation cannot be withdrawn. Contact the event organizer."
+            });
+        if (participation.Status != ParticipationStatus.Pending)
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Only pending participation requests can be withdrawn."
+            });
+
+        participation.Status = ParticipationStatus.Withdrawn;
+        participation.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return NoContent();
+    }
+
     [HttpPatch("participation-requests/{requestId:guid}")]
     [ValidateAntiForgeryToken]
     public async Task<ActionResult<ParticipationResponse>> Moderate(

@@ -118,6 +118,114 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task ParticipantCanWithdrawPendingRequestAndApplyAgain()
+    {
+        using var organizer = CreateClient();
+        using var participant = CreateClient();
+        await Register(organizer, "withdraw-owner");
+        await Register(participant, "withdraw-participant");
+        var eventId = await CreateEvent(organizer, "Withdrawable event", "gathering", "Public", null);
+
+        using var created = await PostJson(participant,
+            $"/api/v1/events/{eventId}/participation-requests", new { });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var requestId = createdJson.RootElement.GetProperty("id").GetGuid();
+
+        var csrf = await GetCsrfToken(participant);
+        using var withdrawal = await Delete(participant, $"/api/v1/participation-requests/{requestId}", csrf);
+        Assert.Equal(HttpStatusCode.NoContent, withdrawal.StatusCode);
+
+        using var requests = await organizer.GetAsync($"/api/v1/events/{eventId}/participation-requests");
+        Assert.Equal(HttpStatusCode.OK, requests.StatusCode);
+        using var requestsJson = JsonDocument.Parse(await requests.Content.ReadAsStringAsync());
+        var withdrawnRequest = Assert.Single(requestsJson.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal("Withdrawn", withdrawnRequest.GetProperty("status").GetString());
+
+        using var retry = await PostJson(participant,
+            $"/api/v1/events/{eventId}/participation-requests", new { });
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        using var retryJson = JsonDocument.Parse(await retry.Content.ReadAsStringAsync());
+        Assert.Equal(requestId, retryJson.RootElement.GetProperty("id").GetGuid());
+        Assert.Equal("Pending", retryJson.RootElement.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task ParticipantCannotDiscoverOrWithdrawAnotherUsersRequest()
+    {
+        using var organizer = CreateClient();
+        using var owner = CreateClient();
+        using var otherUser = CreateClient();
+        await Register(organizer, "foreign-owner");
+        await Register(owner, "foreign-request-owner");
+        await Register(otherUser, "foreign-request-other");
+        var eventId = await CreateEvent(organizer, "Foreign request event", "gathering", "Public", null);
+        using var created = await PostJson(owner,
+            $"/api/v1/events/{eventId}/participation-requests", new { });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var requestId = createdJson.RootElement.GetProperty("id").GetGuid();
+
+        var csrf = await GetCsrfToken(otherUser);
+        using var withdrawal = await Delete(otherUser, $"/api/v1/participation-requests/{requestId}", csrf);
+        Assert.Equal(HttpStatusCode.NotFound, withdrawal.StatusCode);
+
+        using var requests = await organizer.GetAsync($"/api/v1/events/{eventId}/participation-requests");
+        using var requestsJson = JsonDocument.Parse(await requests.Content.ReadAsStringAsync());
+        Assert.Equal("Pending", Assert.Single(requestsJson.RootElement.GetProperty("items").EnumerateArray())
+            .GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task ApprovedParticipationCannotBeWithdrawn()
+    {
+        using var organizer = CreateClient();
+        using var participant = CreateClient();
+        await Register(organizer, "approved-withdraw-owner");
+        await Register(participant, "approved-withdraw-participant");
+        var eventId = await CreateEvent(organizer, "Approved event", "gathering", "Public", null);
+        using var created = await PostJson(participant,
+            $"/api/v1/events/{eventId}/participation-requests", new { });
+        using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var requestId = createdJson.RootElement.GetProperty("id").GetGuid();
+
+        var organizerCsrf = await GetCsrfToken(organizer);
+        using var approval = await PatchJson(organizer,
+            $"/api/v1/participation-requests/{requestId}", new { status = "Approved" }, organizerCsrf);
+        Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
+
+        var participantCsrf = await GetCsrfToken(participant);
+        using var withdrawal = await Delete(participant,
+            $"/api/v1/participation-requests/{requestId}", participantCsrf);
+        Assert.Equal(HttpStatusCode.Conflict, withdrawal.StatusCode);
+        using var problem = JsonDocument.Parse(await withdrawal.Content.ReadAsStringAsync());
+        Assert.Contains("Approved participation cannot be withdrawn",
+            problem.RootElement.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task WithdrawalRequiresAuthenticationAndAntiforgeryToken()
+    {
+        var anonymous = factory.CreateClient();
+        using var anonymousResponse = await Delete(anonymous,
+            $"/api/v1/participation-requests/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+        using var organizer = CreateClient();
+        using var participant = CreateClient();
+        await Register(organizer, "csrf-withdraw-owner");
+        await Register(participant, "csrf-withdraw-participant");
+        var eventId = await CreateEvent(organizer, "CSRF event", "gathering", "Public", null);
+        using var created = await PostJson(participant,
+            $"/api/v1/events/{eventId}/participation-requests", new { });
+        using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var requestId = createdJson.RootElement.GetProperty("id").GetGuid();
+
+        using var missingToken = await Delete(participant, $"/api/v1/participation-requests/{requestId}");
+        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+    }
+
+    [Fact]
     public async Task EventSearchDateRangeFreeOnlyAndMineScopeAreAppliedWithStablePaging()
     {
         using var organizer = CreateClient();
@@ -413,6 +521,13 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         string? token = null)
     {
         using var request = new HttpRequestMessage(method, $"/api/v1/events/{eventId}/saved");
+        if (token is not null) request.Headers.Add("X-CSRF-TOKEN", token);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task<HttpResponseMessage> Delete(HttpClient client, string path, string? token = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, path);
         if (token is not null) request.Headers.Add("X-CSRF-TOKEN", token);
         return await client.SendAsync(request);
     }
