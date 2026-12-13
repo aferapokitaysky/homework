@@ -9,6 +9,7 @@ import { ReportDialog } from "@/features/admin/ReportDialog";
 import { Auth, Profile } from "@/features/account/Account";
 import { AdminPanel } from "@/features/admin/AdminPanel";
 import { request, type User } from "@/lib/http";
+import { ParticipationManagement } from "@/features/events/ParticipationManagement";
 import {
   demoEvents,
   filterEvents,
@@ -17,6 +18,7 @@ import {
   type EventCategory,
   type LocalEvent,
 } from "@/lib/events";
+import { canManageEvent, hasActiveParticipation, parseParticipationStatus, participationStatusLabel } from "./participation";
 
 const EventMap = dynamic(() => import("./EventMap").then((module) => module.EventMap), {
   ssr: false,
@@ -48,6 +50,7 @@ export function EventExplorer() {
   const [recommendationState, setRecommendationState] = useState<"idle" | "loading" | "error">("idle");
   const [authOpen, setAuthOpen] = useState(false);
   const [participationMessage, setParticipationMessage] = useState<string | null>(null);
+  const [participationBusy, setParticipationBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -235,11 +238,13 @@ export function EventExplorer() {
   }, [selectedEvent, selectedId]);
 
   const requestParticipation = async (event: LocalEvent) => {
+    if (hasActiveParticipation(event.participationStatus) || isEventManager(event, user)) return;
     setParticipationMessage(null);
     if (!apiBase) {
       setParticipationMessage("Подключите Core API, чтобы отправить запрос на участие.");
       return;
     }
+    setParticipationBusy(true);
     try {
       const response = await fetchWithCsrf(apiBase, `${apiBase}/events/${encodeURIComponent(event.id)}/participation-requests`, {
         method: "POST",
@@ -251,9 +256,18 @@ export function EventExplorer() {
         return;
       }
       if (!response.ok) throw new Error();
+      const payload: unknown = await response.json();
+      const status = payload && typeof payload === "object"
+        ? parseParticipationStatus((payload as Record<string, unknown>).status ?? (payload as Record<string, unknown>).Status)
+        : null;
+      setEvents((current) => current.map((item) => item.id === event.id
+        ? { ...item, participationStatus: status ?? "Pending" }
+        : item));
       setParticipationMessage("Запрос отправлен организатору.");
     } catch {
       setParticipationMessage("Не удалось отправить запрос. Попробуйте ещё раз.");
+    } finally {
+      setParticipationBusy(false);
     }
   };
 
@@ -341,7 +355,52 @@ export function EventExplorer() {
         onCancel={(event) => { event.preventDefault(); closeDetails(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDetails(); }}
       >
-        {selectedEvent && <section className="detail-sheet"><button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button><span className={`event-category event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}{selectedEvent.category}</span><h2 id="detail-title">{selectedEvent.title}</h2><p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p><div className="detail-meta"><span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span><span><Icon name="pin" />{selectedEvent.venue}</span><span><Icon name="people" />{selectedEvent.attendees} участников</span></div><button className="button button--quiet detail-action" aria-pressed={selectedEvent.isSaved} disabled={savingEventId === selectedEvent.id} onClick={() => void toggleSavedEvent(selectedEvent)}><Icon name="bookmark" />{savingEventId === selectedEvent.id ? "Сохраняем…" : selectedEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}</button>{saveError && <p className="form-message" role="status">{saveError}</p>}<button className="button button--dark detail-action" onClick={() => void requestParticipation(selectedEvent)}>Запросить участие <span>↗</span></button><button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(selectedEvent.id); }}>Пожаловаться</button>{participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}<EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} /></section>}
+        {selectedEvent && (
+          <section className="detail-sheet">
+            <button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button>
+            <span className={`event-category event-category--${slug(selectedEvent.category)}`}>
+              {categoryIcon(selectedEvent.category)}{selectedEvent.category}
+            </span>
+            <h2 id="detail-title">{selectedEvent.title}</h2>
+            <p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p>
+            <div className="detail-meta">
+              <span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span>
+              <span><Icon name="pin" />{selectedEvent.venue}</span>
+              <span><Icon name="people" />{selectedEvent.attendees} участников</span>
+            </div>
+            <button className="button button--quiet detail-action" aria-pressed={selectedEvent.isSaved} disabled={savingEventId === selectedEvent.id} onClick={() => void toggleSavedEvent(selectedEvent)}>
+              <Icon name="bookmark" />{savingEventId === selectedEvent.id ? "Сохраняем…" : selectedEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}
+            </button>
+            {saveError && <p className="form-message" role="status">{saveError}</p>}
+            {!isEventManager(selectedEvent, user) && (
+              <>
+                {participationStatusLabel(selectedEvent.participationStatus) && (
+                  <p className="form-message" role="status">{participationStatusLabel(selectedEvent.participationStatus)}</p>
+                )}
+                <button
+                  className="button button--dark detail-action"
+                  disabled={participationBusy || hasActiveParticipation(selectedEvent.participationStatus)}
+                  onClick={() => void requestParticipation(selectedEvent)}
+                >
+                  {participationBusy ? "Отправляем…" : parseParticipationStatus(selectedEvent.participationStatus) === "Rejected" ? "Подать заявку повторно" : "Запросить участие"}
+                  {!participationBusy && !hasActiveParticipation(selectedEvent.participationStatus) && <span> ↗</span>}
+                </button>
+              </>
+            )}
+            <button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(selectedEvent.id); }}>Пожаловаться</button>
+            {participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}
+            {isEventManager(selectedEvent, user) && (
+              <ParticipationManagement
+                eventId={selectedEvent.id}
+                attendees={selectedEvent.attendees}
+                onApproved={() => setEvents((current) => current.map((item) => item.id === selectedEvent.id
+                  ? { ...item, attendees: item.attendees + 1 }
+                  : item))}
+              />
+            )}
+            <EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} />
+          </section>
+        )}
       </dialog>
 
       {authOpen && <Auth close={closeAuth} onUser={(nextUser) => { setUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вход выполнен."); }} />}
@@ -403,6 +462,10 @@ function categoryIcon(category: string) {
 
 function slug(value: string) {
   return value.toLocaleLowerCase("ru").replaceAll(" ", "-");
+}
+
+function isEventManager(event: LocalEvent, user: User | null): boolean {
+  return canManageEvent(event.organizerId, user?.id, user?.roles);
 }
 
 function plural(value: number, one: string, few: string, many: string) {
