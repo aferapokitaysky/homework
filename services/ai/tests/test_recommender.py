@@ -1,0 +1,151 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+import app.recommender as recommender_module
+from app.models import EventCandidate, RankingRequest
+from app.recommender import Recommender
+from app.settings import Settings
+
+
+def test_rules_rank_interest_match_before_distance() -> None:
+    request = RankingRequest(
+        interests=["спорт"],
+        candidates=[
+            EventCandidate(
+                event_id="near",
+                title="Кава",
+                category="зустрічі",
+                distance_km=1,
+                starts_at="2026-12-14T10:00:00Z",
+            ),
+            EventCandidate(
+                event_id="match",
+                title="Біг у парку",
+                category="спорт",
+                distance_km=20,
+                starts_at="2026-12-14T10:00:00Z",
+            ),
+        ],
+    )
+    recommender = Recommender(Settings("test-token", "", "unused", 1))
+
+    result = recommender.rank(request)
+
+    assert result.source == "rules"
+    assert [item.event_id for item in result.ranked_events] == ["match", "near"]
+
+
+def test_rules_result_is_stable_for_equal_scores() -> None:
+    request = RankingRequest(
+        interests=["музика"],
+        candidates=[
+            EventCandidate(
+                event_id=event_id,
+                title="Концерт",
+                category="музика",
+                distance_km=5,
+                starts_at="2026-12-14T10:00:00Z",
+            )
+            for event_id in ["b", "a"]
+        ],
+    )
+    recommender = Recommender(Settings("test-token", "", "unused", 1))
+
+    result = recommender.rank(request)
+
+    assert [item.event_id for item in result.ranked_events] == ["a", "b"]
+
+
+def test_candidate_distance_is_rounded_to_half_kilometer() -> None:
+    event = EventCandidate(
+        event_id="event",
+        title="Зустріч",
+        category="зустрічі",
+        distance_km=2.37,
+        starts_at="2026-12-14T10:00:00Z",
+    )
+
+    assert event.distance_km == 2.5
+
+
+def test_gemini_result_ignores_unknown_and_duplicate_event_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeInteractions:
+        def create(self, **kwargs: object) -> SimpleNamespace:
+            assert kwargs["store"] is False
+            return SimpleNamespace(
+                output_text=json.dumps(
+                    {
+                        "rankedEvents": [
+                            {"eventId": "unknown", "score": 1, "reason": "unknown"},
+                            {"eventId": "known", "score": 0.8, "reason": "збіг"},
+                            {"eventId": "known", "score": 0.7, "reason": "повтор"},
+                        ]
+                    }
+                )
+            )
+
+    class FakeClient:
+        interactions = FakeInteractions()
+
+        def __init__(self, api_key: str) -> None:
+            assert api_key == "test-key"
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(recommender_module.genai, "Client", FakeClient)
+    request = RankingRequest(
+        interests=["музика"],
+        candidates=[
+            EventCandidate(
+                event_id="known",
+                title="Концерт",
+                category="музика",
+                distance_km=2,
+                starts_at="2026-12-14T10:00:00Z",
+            )
+        ],
+    )
+
+    result = Recommender(Settings("token", "test-key", "model", 1)).rank(request)
+
+    assert result.source == "gemini"
+    assert [item.event_id for item in result.ranked_events] == ["known"]
+
+
+def test_gemini_failure_uses_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeInteractions:
+        def create(self, **_: object) -> None:
+            raise TimeoutError("provider timeout")
+
+    class FakeClient:
+        interactions = FakeInteractions()
+
+        def __init__(self, api_key: str) -> None:
+            assert api_key == "test-key"
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(recommender_module.genai, "Client", FakeClient)
+    request = RankingRequest(
+        interests=["музика"],
+        candidates=[
+            EventCandidate(
+                event_id="known",
+                title="Концерт",
+                category="музика",
+                distance_km=2,
+                starts_at="2026-12-14T10:00:00Z",
+            )
+        ],
+    )
+
+    result = Recommender(Settings("token", "test-key", "model", 1)).rank(request)
+
+    assert result.source == "rules"
+    assert result.ranked_events[0].event_id == "known"
