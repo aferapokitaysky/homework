@@ -19,6 +19,7 @@ public sealed class EventRecord
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
+    public string? Venue { get; set; }
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }
     public EventVisibility Visibility { get; set; }
@@ -30,7 +31,11 @@ public sealed class EventRecord
 
     public bool IsValid(DateTimeOffset now) =>
         !string.IsNullOrWhiteSpace(Title) && Title.Length <= 120 &&
-        Description.Length <= 5000 && !string.IsNullOrWhiteSpace(Category) && Category.Length <= 60 &&
+        Description.Length <= 5000 && ValidCategory(Category) &&
+        (Venue is null || Venue.Length <= 120) &&
         StartsAt > now && EndsAt > StartsAt && Capacity is >= 1 and <= 10000 &&
         PublicLatitude is >= -90 and <= 90 && PublicLongitude is >= -180 and <= 180;
+
+    private static bool ValidCategory(string category) =>
+        category is "music" or "sport" or "it" or "food" or "art" or "gathering" or "party" or "festival" or "social";
 }

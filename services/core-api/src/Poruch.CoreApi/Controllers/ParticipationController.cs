@@ -14,6 +14,44 @@ namespace Poruch.CoreApi.Controllers;
 [Authorize]
 public sealed class ParticipationController(AppDbContext db) : ControllerBase
 {
+    [HttpGet("events/{eventId:guid}/participation-requests")]
+    public async Task<ActionResult<ParticipationRequestPageResponse>> ListForEvent(
+        Guid eventId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || pageSize is < 1 or > 50)
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid pagination" });
+
+        var eventOwnerId = await db.Events.AsNoTracking()
+            .Where(item => item.Id == eventId)
+            .Select(item => (Guid?)item.OrganizerId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (eventOwnerId is null) return NotFound();
+        if (eventOwnerId != CurrentUserId() && !User.IsInRole("admin")) return NotFound();
+
+        var requests = db.ParticipationRequests.AsNoTracking()
+            .Where(item => item.EventId == eventId);
+        var total = await requests.CountAsync(cancellationToken);
+        var items = await requests
+            .Join(db.Users.AsNoTracking(), request => request.UserId, user => user.Id,
+                (request, user) => new { Request = request, User = user })
+            .OrderByDescending(item => item.Request.CreatedAt)
+            .ThenBy(item => item.Request.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(item => new ParticipationRequestItem(
+                item.Request.Id,
+                item.Request.UserId,
+                item.User.DisplayName,
+                item.Request.Status,
+                item.Request.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+        return Ok(new ParticipationRequestPageResponse(items, total));
+    }
+
     [HttpPost("events/{eventId:guid}/participation-requests")]
     [ValidateAntiForgeryToken]
     public async Task<ActionResult<ParticipationResponse>> RequestParticipation(Guid eventId)

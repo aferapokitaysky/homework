@@ -25,7 +25,8 @@ public sealed record CreateEventRequest(
     EventVisibility Visibility,
     [param: Range(1, 10000)] int Capacity,
     [param: Range(-90, 90)] double Latitude,
-    [param: Range(-180, 180)] double Longitude);
+    [param: Range(-180, 180)] double Longitude,
+    [param: MaxLength(120)] string? Venue = null);
 
 public sealed record UpdateEventRequest(
     [param: MinLength(3), MaxLength(120)] string? Title,
@@ -36,7 +37,8 @@ public sealed record UpdateEventRequest(
     EventVisibility? Visibility,
     [param: Range(1, 10000)] int? Capacity,
     [param: Range(-90, 90)] double? Latitude,
-    [param: Range(-180, 180)] double? Longitude);
+    [param: Range(-180, 180)] double? Longitude,
+    [param: MaxLength(120)] string? Venue = null);
 
 public sealed record EventResponse(
     Guid Id,
@@ -51,11 +53,25 @@ public sealed record EventResponse(
     int Capacity,
     double Latitude,
     double Longitude,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    int AttendeesCount = 0,
+    string? ParticipationStatus = null,
+    string? Venue = null);
 
 public sealed record PageResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
 
 public sealed record ParticipationResponse(Guid Id, Guid EventId, Guid UserId, ParticipationStatus Status, DateTimeOffset CreatedAt);
+
+public sealed record ParticipationRequestItem(
+    Guid Id,
+    Guid UserId,
+    string DisplayName,
+    ParticipationStatus Status,
+    DateTimeOffset CreatedAt);
+
+public sealed record ParticipationRequestPageResponse(
+    IReadOnlyList<ParticipationRequestItem> Items,
+    int Total);
 
 public sealed record ModerateParticipationRequest([param: Required] ParticipationStatus Status);
 

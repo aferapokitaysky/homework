@@ -115,6 +115,8 @@ builder.Services.AddAuthentication(options =>
         };
     });
 
+var googleOrigin = builder.Services.AddGoogleLogin(builder.Configuration, builder.Environment);
+
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
@@ -185,6 +187,7 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
+if (googleOrigin is not null) app.UseGoogleOrigin(googleOrigin);
 app.UseHttpsRedirection();
 app.UseCors("frontend");
 app.UseRateLimiter();

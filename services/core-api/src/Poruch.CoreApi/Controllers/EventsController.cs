@@ -18,6 +18,9 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? category = null,
+        [FromQuery] string? q = null,
+        [FromQuery] string? scope = null,
+        [FromQuery] bool freeOnly = false,
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery] double? minLatitude = null,
@@ -25,30 +28,54 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         [FromQuery] double? minLongitude = null,
         [FromQuery] double? maxLongitude = null)
     {
+        var mineOnly = string.Equals(scope, "mine", StringComparison.OrdinalIgnoreCase);
         if (page < 1 || pageSize is < 1 or > 50 || (from.HasValue && to.HasValue && from > to) ||
+            (!string.IsNullOrWhiteSpace(scope) && !mineOnly) || q is { Length: > 120 } ||
             !ValidBounds(minLatitude, maxLatitude, min: -90, max: 90) ||
             !ValidBounds(minLongitude, maxLongitude, min: -180, max: 180))
         {
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid event filters" });
         }
 
-        var query = db.Events.AsNoTracking().Where(item => item.Status == EventStatus.Published);
         var userId = CurrentUserId();
+        if (mineOnly && userId is null) return Unauthorized();
+
+        var query = db.Events.AsNoTracking();
+        query = mineOnly
+            ? query.Where(item => item.Status == EventStatus.Published || item.OrganizerId == userId)
+            : query.Where(item => item.Status == EventStatus.Published);
+        var canViewAllPrivate = User.IsInRole("admin") || User.IsInRole("moderator");
         if (userId is null)
         {
             query = query.Where(item => item.Visibility == EventVisibility.Public);
         }
         else
         {
-            var joinedIds = db.ParticipationRequests
-                .Where(request => request.UserId == userId && request.Status == ParticipationStatus.Approved)
+            var approvedEventIds = db.ParticipationRequests.AsNoTracking()
+                .Where(request => request.UserId == userId &&
+                    (request.Status == ParticipationStatus.Pending || request.Status == ParticipationStatus.Approved))
                 .Select(request => request.EventId);
-            query = query.Where(item => item.Visibility == EventVisibility.Public || item.OrganizerId == userId || joinedIds.Contains(item.Id));
+            query = query.Where(item => item.Visibility == EventVisibility.Public || canViewAllPrivate ||
+                item.OrganizerId == userId || approvedEventIds.Contains(item.Id));
+        }
+
+        if (mineOnly)
+        {
+            var appliedEventIds = db.ParticipationRequests.AsNoTracking()
+                .Where(request => request.UserId == userId &&
+                    (request.Status == ParticipationStatus.Pending || request.Status == ParticipationStatus.Approved))
+                .Select(request => request.EventId);
+            query = query.Where(item => item.OrganizerId == userId || appliedEventIds.Contains(item.Id));
         }
 
         if (!string.IsNullOrWhiteSpace(category))
-        {
             query = query.Where(item => item.Category == category.Trim());
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pattern = $"%{q.Trim()}%";
+            query = query.Where(item => EF.Functions.ILike(item.Title, pattern) ||
+                EF.Functions.ILike(item.Description, pattern) || EF.Functions.ILike(item.Category, pattern));
         }
 
         if (from is not null) query = query.Where(item => item.StartsAt >= from);
@@ -58,10 +85,28 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         if (minLongitude is not null) query = query.Where(item => item.PublicLongitude >= minLongitude);
         if (maxLongitude is not null) query = query.Where(item => item.PublicLongitude <= maxLongitude);
 
+        // В текущей схеме нет платных событий, поэтому все события соответствуют фильтру freeOnly.
+
         var total = await query.CountAsync();
-        var items = (await query.OrderBy(item => item.StartsAt)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync())
-            .Select(ToResponse).ToArray();
+        var events = await query.OrderBy(item => item.StartsAt).ThenBy(item => item.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var eventIds = events.Select(item => item.Id).ToArray();
+        var attendeeCounts = await db.ParticipationRequests.AsNoTracking()
+            .Where(request => eventIds.Contains(request.EventId) && request.Status == ParticipationStatus.Approved)
+            .GroupBy(request => request.EventId)
+            .Select(group => new { EventId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.EventId, group => group.Count);
+        var viewerStatuses = userId is null
+            ? new Dictionary<Guid, string>()
+            : await db.ParticipationRequests.AsNoTracking()
+                .Where(request => eventIds.Contains(request.EventId) && request.UserId == userId &&
+                    (request.Status == ParticipationStatus.Pending || request.Status == ParticipationStatus.Approved ||
+                     request.Status == ParticipationStatus.Rejected))
+                .ToDictionaryAsync(request => request.EventId, request => request.Status.ToString());
+        var items = events.Select(item => ToResponse(
+            item,
+            attendeeCounts.GetValueOrDefault(item.Id),
+            viewerStatuses.GetValueOrDefault(item.Id))).ToArray();
 
         return Ok(new PageResponse<EventResponse>(items, page, pageSize, total));
     }
@@ -77,6 +122,7 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
             Title = request.Title.Trim(),
             Description = request.Description.Trim(),
             Category = request.Category.Trim(),
+            Venue = string.IsNullOrWhiteSpace(request.Venue) ? null : request.Venue.Trim(),
             StartsAt = request.StartsAt.ToUniversalTime(),
             EndsAt = request.EndsAt.ToUniversalTime(),
             Visibility = request.Visibility,
@@ -86,13 +132,11 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         };
 
         if (!item.IsValid(DateTimeOffset.UtcNow))
-        {
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid event data" });
-        }
 
         db.Events.Add(item);
         await db.SaveChangesAsync();
-        return CreatedAtAction(nameof(Get), new { eventId = item.Id }, ToResponse(item));
+        return CreatedAtAction(nameof(Get), new { eventId = item.Id }, await ToResponse(item));
     }
 
     [HttpGet("{eventId:guid}")]
@@ -102,7 +146,7 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(eventRecord => eventRecord.Id == eventId);
         if (item is null) return NotFound();
         if (item.Visibility == EventVisibility.Private && !await CanViewPrivate(item)) return NotFound();
-        return Ok(ToResponse(item));
+        return Ok(await ToResponse(item));
     }
 
     [HttpPatch("{eventId:guid}")]
@@ -117,6 +161,11 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         item.Title = request.Title?.Trim() ?? item.Title;
         item.Description = request.Description?.Trim() ?? item.Description;
         item.Category = request.Category?.Trim() ?? item.Category;
+        if (request.Venue is not null)
+        {
+            var venue = request.Venue.Trim();
+            item.Venue = venue.Length == 0 ? null : venue;
+        }
         item.StartsAt = request.StartsAt?.ToUniversalTime() ?? item.StartsAt;
         item.EndsAt = request.EndsAt?.ToUniversalTime() ?? item.EndsAt;
         item.Visibility = request.Visibility ?? item.Visibility;
@@ -125,12 +174,10 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         item.PublicLongitude = request.Longitude is null ? item.PublicLongitude : Math.Round(request.Longitude.Value, 2);
 
         if (!item.IsValid(DateTimeOffset.UtcNow))
-        {
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid event data" });
-        }
 
         await db.SaveChangesAsync();
-        return Ok(ToResponse(item));
+        return Ok(await ToResponse(item));
     }
 
     [HttpDelete("{eventId:guid}")]
@@ -153,7 +200,9 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         var userId = CurrentUserId();
         if (userId is null) return false;
         if (item.OrganizerId == userId || User.IsInRole("admin") || User.IsInRole("moderator")) return true;
-        return await db.ParticipationRequests.AnyAsync(request => request.EventId == item.Id && request.UserId == userId && request.Status == ParticipationStatus.Approved);
+        return await db.ParticipationRequests.AnyAsync(request => request.EventId == item.Id &&
+            request.UserId == userId &&
+            (request.Status == ParticipationStatus.Pending || request.Status == ParticipationStatus.Approved));
     }
 
     private Task<bool> CanManage(EventRecord item) => Task.FromResult(
@@ -163,8 +212,33 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         (!lower.HasValue || lower >= min) && (!upper.HasValue || upper <= max) &&
         (!lower.HasValue || !upper.HasValue || lower <= upper);
 
-    private static EventResponse ToResponse(EventRecord item) => new(
+    private async Task<EventResponse> ToResponse(EventRecord item)
+    {
+        var attendeesCount = await db.ParticipationRequests.AsNoTracking()
+            .CountAsync(request => request.EventId == item.Id && request.Status == ParticipationStatus.Approved);
+        var userId = CurrentUserId();
+        var status = userId is null
+            ? null
+            : await db.ParticipationRequests.AsNoTracking()
+                .Where(request => request.EventId == item.Id && request.UserId == userId &&
+                    (request.Status == ParticipationStatus.Pending || request.Status == ParticipationStatus.Approved ||
+                     request.Status == ParticipationStatus.Rejected))
+                .Select(request => (ParticipationStatus?)request.Status)
+                .SingleOrDefaultAsync();
+
+        return ToResponse(item, attendeesCount, status?.ToString());
+    }
+
+    private EventResponse ToResponse(EventRecord item, int attendeesCount, string? participationStatus) => new(
         item.Id, item.OrganizerId, item.Title, item.Description, item.Category, item.StartsAt,
         item.EndsAt, item.Visibility, item.Status, item.Capacity, item.PublicLatitude,
-        item.PublicLongitude, item.CreatedAt);
+        item.PublicLongitude, item.CreatedAt, attendeesCount, participationStatus,
+        CanViewPrivateVenue(item, participationStatus) ? item.Venue : null);
+
+    private bool CanViewPrivateVenue(EventRecord item, string? participationStatus) =>
+        item.Visibility != EventVisibility.Private ||
+        item.OrganizerId == CurrentUserId() ||
+        User.IsInRole("admin") ||
+        User.IsInRole("moderator") ||
+        participationStatus == ParticipationStatus.Approved.ToString();
 }
