@@ -1,0 +1,96 @@
+name: Project checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - "apps/**"
+      - "services/**"
+      - "compose.yaml"
+      - ".env.example"
+      - ".gitignore"
+      - ".github/workflows/ci.yml"
+      - "docs/**"
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - "apps/**"
+      - "services/**"
+      - "compose.yaml"
+      - ".env.example"
+      - ".gitignore"
+      - ".github/workflows/ci.yml"
+      - "docs/**"
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Build and test changed project components
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        if: ${{ hashFiles('compose.yaml') != '' }}
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Set up .NET
+        if: ${{ hashFiles('services/**/*.slnx') != '' }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test Core API
+        if: ${{ hashFiles('services/core-api/**/*.slnx') != '' }}
+        run: dotnet test services/core-api/Poruch.CoreApi.slnx --configuration Release
+
+      - name: Test Realtime service
+        if: ${{ hashFiles('services/realtime/**/*.slnx') != '' }}
+        run: dotnet test services/realtime/Poruch.Realtime.slnx --configuration Release
+
+      - name: Set up Python
+        if: ${{ hashFiles('services/ai/requirements-dev.txt') != '' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Check AI service
+        if: ${{ hashFiles('services/ai/requirements-dev.txt') != '' }}
+        run: |
+          python -m pip install -r services/ai/requirements-dev.txt
+          ruff check services/ai/app services/ai/tests
+          ruff format --check services/ai/app services/ai/tests
+          pytest -q services/ai/tests
+
+      - name: Set up Node.js
+        if: ${{ hashFiles('apps/web/package-lock.json') != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install web dependencies
+        if: ${{ hashFiles('apps/web/package-lock.json') != '' }}
+        run: npm ci --prefix apps/web
+
+      - name: Check web application
+        if: ${{ hashFiles('apps/web/package-lock.json') != '' }}
+        run: |
+          npm run lint --prefix apps/web
+          npm run typecheck --prefix apps/web
+          npm test --prefix apps/web
+          npm run build --prefix apps/web
