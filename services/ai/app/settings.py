@@ -2,6 +2,8 @@ import hmac
 import os
 from dataclasses import dataclass
 
+DEVELOPMENT_TOKEN = "local-development-only-token-change-before-deploy"
+
 
 @dataclass(frozen=True, slots=True)
 class Settings:
@@ -12,10 +14,14 @@ class Settings:
 
     @classmethod
     def from_environment(cls) -> "Settings":
-        environment = os.getenv("APP_ENV", "development").strip().casefold()
+        environment = os.getenv("APP_ENV", "").strip().casefold()
         configured_token = os.getenv("AI_SERVICE_TOKEN", "").strip()
-        if environment == "production" and len(configured_token) < 32:
-            raise ValueError("AI_SERVICE_TOKEN must contain at least 32 characters in production")
+        if environment != "development" and (
+            len(configured_token) < 32 or configured_token == DEVELOPMENT_TOKEN
+        ):
+            raise ValueError(
+                "Set a unique AI_SERVICE_TOKEN of at least 32 characters outside development"
+            )
         return cls(
             service_token=configured_token or "local-development-token",
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),

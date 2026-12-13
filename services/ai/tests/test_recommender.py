@@ -11,19 +11,19 @@ from app.settings import Settings
 
 def test_rules_rank_interest_match_before_distance() -> None:
     request = RankingRequest(
-        interests=["спорт"],
+        interests=["sport"],
         candidates=[
             EventCandidate(
                 event_id="near",
                 title="Кава",
-                category="зустрічі",
+                category="meetup",
                 distance_km=1,
                 starts_at="2026-12-14T10:00:00Z",
             ),
             EventCandidate(
                 event_id="match",
                 title="Біг у парку",
-                category="спорт",
+                category="sport",
                 distance_km=20,
                 starts_at="2026-12-14T10:00:00Z",
             ),
@@ -39,12 +39,12 @@ def test_rules_rank_interest_match_before_distance() -> None:
 
 def test_rules_result_is_stable_for_equal_scores() -> None:
     request = RankingRequest(
-        interests=["музика"],
+        interests=["music"],
         candidates=[
             EventCandidate(
                 event_id=event_id,
                 title="Концерт",
-                category="музика",
+                category="music",
                 distance_km=5,
                 starts_at="2026-12-14T10:00:00Z",
             )
@@ -62,7 +62,7 @@ def test_candidate_distance_is_rounded_to_half_kilometer() -> None:
     event = EventCandidate(
         event_id="event",
         title="Зустріч",
-        category="зустрічі",
+        category="meetup",
         distance_km=2.37,
         starts_at="2026-12-14T10:00:00Z",
     )
@@ -76,6 +76,11 @@ def test_gemini_result_ignores_unknown_and_duplicate_event_ids(
     class FakeInteractions:
         def create(self, **kwargs: object) -> SimpleNamespace:
             assert kwargs["store"] is False
+            request_data = str(kwargs["input"])
+            assert "38123456789" not in request_data
+            assert "private@example.org" not in request_data
+            assert "Концерт" not in request_data
+            assert '"category": "music"' in request_data
             return SimpleNamespace(
                 output_text=json.dumps(
                     {
@@ -99,12 +104,13 @@ def test_gemini_result_ignores_unknown_and_duplicate_event_ids(
 
     monkeypatch.setattr(recommender_module.genai, "Client", FakeClient)
     request = RankingRequest(
-        interests=["музика"],
+        interests=["music"],
         candidates=[
             EventCandidate(
                 event_id="known",
-                title="Концерт",
-                category="музика",
+                title="Концерт 38123456789",
+                description="private@example.org",
+                category="music",
                 distance_km=2,
                 starts_at="2026-12-14T10:00:00Z",
             )
@@ -133,12 +139,12 @@ def test_gemini_failure_uses_rules(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(recommender_module.genai, "Client", FakeClient)
     request = RankingRequest(
-        interests=["музика"],
+        interests=["music"],
         candidates=[
             EventCandidate(
                 event_id="known",
                 title="Концерт",
-                category="музика",
+                category="music",
                 distance_km=2,
                 starts_at="2026-12-14T10:00:00Z",
             )

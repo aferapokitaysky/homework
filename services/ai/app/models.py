@@ -18,7 +18,7 @@ class EventCandidate(ApiModel):
     event_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=400)
-    category: str = Field(min_length=1, max_length=48)
+    category: str = Field(min_length=1, max_length=48, pattern=r"^[A-Za-z0-9_-]+$")
     distance_km: float = Field(ge=0, le=500)
     starts_at: datetime
 
@@ -29,7 +29,9 @@ class EventCandidate(ApiModel):
 
 
 class RankingRequest(ApiModel):
-    interests: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+    interests: list[
+        Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+    ] = Field(
         min_length=1,
         max_length=20,
     )
