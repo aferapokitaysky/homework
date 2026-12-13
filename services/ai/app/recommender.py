@@ -88,7 +88,7 @@ class Recommender:
                 or interest in event.description.casefold()
             )
             interest_score = min(matches / max(len(interests), 1), 1.0)
-            distance_score = max(0.0, 1.0 - event.distance_km / 100.0)
+            distance_score = max(0.0, 1.0 - (event.distance_km or 500.0) / 100.0)
             score = round(0.8 * interest_score + 0.2 * distance_score, 4)
             reason = (
                 "Відповідає вашим інтересам і проходить за відстанню"

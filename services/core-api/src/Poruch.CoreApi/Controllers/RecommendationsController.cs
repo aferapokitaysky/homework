@@ -43,20 +43,28 @@ public sealed class RecommendationsController(
             .Where(item => item.Status == EventStatus.Published && item.StartsAt > DateTimeOffset.UtcNow &&
                 (item.Visibility == EventVisibility.Public || item.OrganizerId == userId || approvedEventIds.Contains(item.Id)))
             .OrderBy(item => item.StartsAt)
-            .Take(100)
+            .Take(50)
             .ToListAsync(cancellationToken);
 
         var candidateData = candidates.Select(item => new AiEventCandidate(
             item.Id,
             item.Title,
-            item.Description.Length > 500 ? item.Description[..500] : item.Description,
+            item.Description.Length > 400 ? item.Description[..400] : item.Description,
             item.Category,
             item.StartsAt,
-            latitude.HasValue ? (int)Math.Round(DistanceKm(latitude.Value, longitude!.Value, item.PublicLatitude, item.PublicLongitude)) : null))
+            latitude.HasValue ? Math.Clamp(Math.Round(DistanceKm(latitude.Value, longitude!.Value, item.PublicLatitude, item.PublicLongitude)), 0, 500) : null))
             .ToArray();
         var candidateMap = candidates.ToDictionary(item => item.Id);
 
-        var ranked = await aiClient.RankAsync(user.Interests, candidateData, cancellationToken);
+        var interests = user.Interests
+            .Where(interest => !string.IsNullOrWhiteSpace(interest))
+            .Select(interest => interest.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(20)
+            .ToArray();
+        var ranked = candidateData.Length == 0
+            ? null
+            : await aiClient.RankAsync(interests, candidateData, cancellationToken);
         if (ranked is not null)
         {
             var results = ranked

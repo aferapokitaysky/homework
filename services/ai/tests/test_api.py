@@ -92,3 +92,29 @@ def test_internal_endpoint_returns_camel_case_event_id() -> None:
     assert response.json()["rankedEvents"][0]["eventId"] == "concert-1"
     assert response.json()["rankedEvents"][0]["score"] == 0.995
     assert response.json()["source"] == "rules"
+
+
+@pytest.mark.parametrize("interests", [[], ["спорт"]])
+def test_internal_endpoint_accepts_core_contract_without_location(interests: list[str]) -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/recommendations/rank",
+            headers={"X-Service-Token": "local-development-token"},
+            json={
+                "interests": interests,
+                "candidates": [
+                    {
+                        "eventId": "38123456-7890-1234-5678-901234567890",
+                        "title": "Концерт",
+                        "description": "",
+                        "category": "music",
+                        "startsAt": "2026-12-14T10:00:00Z",
+                        "distanceKm": None,
+                    }
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json()["rankedEvents"][0]["eventId"] == "38123456-7890-1234-5678-901234567890"
+    assert response.json()["source"] == "rules"

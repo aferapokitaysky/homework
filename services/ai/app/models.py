@@ -19,21 +19,18 @@ class EventCandidate(ApiModel):
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=400)
     category: str = Field(min_length=1, max_length=48, pattern=r"^[A-Za-z0-9_-]+$")
-    distance_km: float = Field(ge=0, le=500)
+    distance_km: float | None = Field(default=None, ge=0, le=500)
     starts_at: datetime
 
     @field_validator("distance_km")
     @classmethod
-    def round_distance(cls, value: float) -> float:
-        return round(value * 2) / 2
+    def round_distance(cls, value: float | None) -> float | None:
+        return round(value * 2) / 2 if value is not None else None
 
 
 class RankingRequest(ApiModel):
-    interests: list[
-        Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
-    ] = Field(
-        min_length=1,
-        max_length=20,
+    interests: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=20
     )
     candidates: list[EventCandidate] = Field(min_length=1, max_length=50)
 

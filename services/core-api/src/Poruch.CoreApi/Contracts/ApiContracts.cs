@@ -101,12 +101,12 @@ public sealed record UpdateProfileRequest(
     [param: Required, MinLength(2), MaxLength(80)] string DisplayName,
     [param: Required, MaxLength(20)] IReadOnlyList<string> Interests);
 
-public sealed record AiEventCandidate(Guid EventId, string Title, string Description, string Category, DateTimeOffset StartsAt, int? ApproximateDistanceKm);
+public sealed record AiEventCandidate(Guid EventId, string Title, string Description, string Category, DateTimeOffset StartsAt, double? DistanceKm);
 
-public sealed record AiRecommendationRequest(IReadOnlyList<string> Interests, IReadOnlyList<AiEventCandidate> Events);
+public sealed record AiRecommendationRequest(IReadOnlyList<string> Interests, IReadOnlyList<AiEventCandidate> Candidates);
 
 public sealed record AiRecommendationItem(Guid EventId, double Score, string? Reason);
 
-public sealed record AiRecommendationResponse(IReadOnlyList<AiRecommendationItem> Recommendations);
+public sealed record AiRecommendationResponse(IReadOnlyList<AiRecommendationItem> RankedEvents, string Source);
 
 public sealed record RecommendationResult(EventResponse Event, double Score, string Reason);
