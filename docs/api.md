@@ -32,6 +32,7 @@
 | `DELETE /events/{eventId}/saved` | Видалити подію зі збереженого | Авторизований; CSRF-токен; видаляється лише власний запис |
 | `POST /events/{eventId}/participation-requests` | Запит на участь | Авторизований |
 | `PATCH /participation-requests/{requestId}` | Схвалення або відхилення заявки зі статусом `Pending` | Організатор події або адміністратор |
+| `DELETE /participation-requests/{requestId}` | Відкликання власного запиту зі статусом `Pending`; повторне подання після `Withdrawn` дозволене. Для `Approved` повертається `409 Conflict`; чужий або відсутній ID повертає `404`. Потрібен antiforgery token у `X-CSRF-TOKEN`. | Авторизований власник запиту |
 | `POST /events/{eventId}/invitations` | Запрошення користувача | Організатор |
 | `POST /invitations/{invitationId}/accept` | Прийняття запрошення | Запрошений користувач |
 | `POST /reports` | Скарга на подію або профіль | Авторизований, із rate limit |
