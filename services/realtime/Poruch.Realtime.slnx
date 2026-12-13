@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Poruch.Realtime/Poruch.Realtime.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Poruch.Realtime.Tests/Poruch.Realtime.Tests.csproj" />
+  </Folder>
+</Solution>
