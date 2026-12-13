@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,11 +11,18 @@ namespace Poruch.CoreApi.Controllers;
 [Authorize]
 public sealed class ProfileController(UserManager<ApplicationUser> users) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> Get()
+    {
+        var user = await users.GetUserAsync(User);
+        return user is null ? Unauthorized() : Ok(new { user.Id, user.DisplayName, user.Interests });
+    }
+
     [HttpPatch]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Update(UpdateProfileRequest request)
     {
-        var user = await users.FindByIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var user = await users.GetUserAsync(User);
         if (user is null) return Unauthorized();
 
         var interests = request.Interests

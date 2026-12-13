@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +19,42 @@ public sealed class AuthController(
     IAntiforgery antiforgery,
     IJwtTokenService tokenService) : ControllerBase
 {
+    [HttpGet("auth/providers")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Providers([FromServices] IAuthenticationSchemeProvider schemes)
+    {
+        var google = await schemes.GetSchemeAsync(GoogleDefaults.AuthenticationScheme) is not null;
+        return Ok(new { google });
+    }
+
+    [HttpGet("auth/google")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> Google([FromServices] IAuthenticationSchemeProvider schemes)
+    {
+        if (await schemes.GetSchemeAsync(GoogleDefaults.AuthenticationScheme) is null)
+            return LocalRedirect(GoogleLogin.ErrorPath);
+
+        return Challenge(new AuthenticationProperties { RedirectUri = "/" }, GoogleDefaults.AuthenticationScheme);
+    }
+
+    [HttpGet("auth/google/callback")]
+    [AllowAnonymous]
+    public IActionResult GoogleUnavailable() => LocalRedirect(GoogleLogin.ErrorPath);
+
+    [HttpPost("auth/realtime-token")]
+    [Authorize(AuthenticationSchemes = "Identity.Application")]
+    [ValidateAntiForgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> RealtimeToken()
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null || await users.IsLockedOutAsync(user)) return Unauthorized();
+
+        var token = await tokenService.CreateAsync(user);
+        return Ok(new { accessToken = token.Token, token.ExpiresAt });
+    }
+
     [HttpGet("auth/csrf")]
     [AllowAnonymous]
     public IActionResult GetCsrfToken()
