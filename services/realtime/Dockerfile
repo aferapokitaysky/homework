@@ -7,7 +7,7 @@ RUN dotnet publish src/Poruch.Realtime/Poruch.Realtime.csproj \
     --configuration Release \
     --output /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8081
 EXPOSE 8081
