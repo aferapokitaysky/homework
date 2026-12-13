@@ -1,0 +1,83 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.settings import Settings
+
+
+def test_production_requires_a_strong_service_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("AI_SERVICE_TOKEN", raising=False)
+
+    with pytest.raises(ValueError, match="AI_SERVICE_TOKEN"):
+        Settings.from_environment()
+
+
+def test_missing_environment_does_not_enable_development_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("AI_SERVICE_TOKEN", raising=False)
+
+    with pytest.raises(ValueError, match="AI_SERVICE_TOKEN"):
+        Settings.from_environment()
+
+
+def test_production_rejects_the_example_development_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv(
+        "AI_SERVICE_TOKEN",
+        "local-development-only-token-change-before-deploy",
+    )
+
+    with pytest.raises(ValueError, match="unique AI_SERVICE_TOKEN"):
+        Settings.from_environment()
+
+
+def test_internal_endpoint_requires_service_token() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/recommendations/rank",
+            json={"interests": ["music"], "candidates": []},
+        )
+
+    assert response.status_code == 401
+
+
+def test_internal_endpoint_validates_candidate_count() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/recommendations/rank",
+            headers={"X-Service-Token": "local-development-token"},
+            json={"interests": ["music"], "candidates": []},
+        )
+
+    assert response.status_code == 422
+
+
+def test_internal_endpoint_returns_camel_case_event_id() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/recommendations/rank",
+            headers={"X-Service-Token": "local-development-token"},
+            json={
+                "interests": ["music"],
+                "candidates": [
+                    {
+                        "eventId": "concert-1",
+                        "title": "Концерт",
+                        "description": "",
+                        "category": "music",
+                        "distanceKm": 2.37,
+                        "startsAt": "2026-12-14T10:00:00Z",
+                    }
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json()["rankedEvents"][0]["eventId"] == "concert-1"
+    assert response.json()["rankedEvents"][0]["score"] == 0.995
+    assert response.json()["source"] == "rules"
