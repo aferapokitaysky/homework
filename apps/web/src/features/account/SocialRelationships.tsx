@@ -6,17 +6,18 @@ import {
   friendRequestPath,
   friendRequestsPath,
   followPath,
+  mergeSocialPageResults,
   parseSocialPage,
   socialListPath,
-  type FriendRequestDirection,
-  type SocialList,
+  type SocialPages,
   type SocialPage,
+  type SocialSection,
   type SocialUser,
 } from "./social";
 import styles from "./SocialRelationships.module.css";
 
-type Section = SocialList | FriendRequestDirection;
-type Pages = Record<Section, SocialPage>;
+type Section = SocialSection;
+type Pages = SocialPages;
 const emptyPage: SocialPage = { items: [], page: 1, pageSize: 50, total: 0 };
 const emptyPages: Pages = {
   followers: emptyPage,
@@ -46,10 +47,17 @@ export function SocialRelationships({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [failedSections, setFailedSections] = useState<Section[]>([]);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
-    const entries = await Promise.all(sections.map(async ({ id }) => [id, await loadSection(userId, id, 1, signal)] as const));
-    setPages(Object.fromEntries(entries) as Pages);
+    const results = await Promise.allSettled(sections.map(({ id }) => loadSection(userId, id, 1, signal)));
+    if (signal?.aborted) return;
+
+    const sectionResults = results.map((result, index) => [sections[index].id, result] as const);
+    const settled = mergeSocialPageResults(emptyPages, sectionResults);
+    setPages(current => mergeSocialPageResults(current, sectionResults).pages);
+    setFailedSections(settled.failed);
+    setError(settled.failed.length ? "Не удалось загрузить некоторые списки связей." : "");
   }, [userId]);
 
   useEffect(() => {
@@ -130,7 +138,9 @@ export function SocialRelationships({ userId }: { userId: string }) {
       >{section.label}<span>{pages[section.id].total}</span></button>)}
     </nav>
     {error && <div className={styles.error} role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => void perform(() => refresh())}>Повторить</button></div>}
-    {loading ? <p className={styles.message}>Загружаем связи…</p> : people.length === 0
+    {loading ? <p className={styles.message}>Загружаем связи…</p> : failedSections.includes(active)
+      ? <p className={styles.message}>Список не загружен. Повторите попытку.</p>
+      : people.length === 0
       ? <p className={styles.message}>{active === "incoming" || active === "outgoing" ? "Заявок пока нет." : "В этом списке пока никого нет."}</p>
       : <ul className={styles.people}>{people.map(person => <li key={person.id}>
         <span className={styles.name}>{person.displayName}</span>

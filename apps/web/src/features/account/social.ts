@@ -2,6 +2,21 @@ export type SocialUser = { id: string; displayName: string; connectedAt: string 
 export type SocialPage = { items: SocialUser[]; page: number; pageSize: number; total: number };
 export type SocialList = "followers" | "following" | "friends";
 export type FriendRequestDirection = "incoming" | "outgoing";
+export type SocialSection = SocialList | FriendRequestDirection;
+export type SocialPages = Record<SocialSection, SocialPage>;
+
+export function mergeSocialPageResults(
+  current: SocialPages,
+  results: ReadonlyArray<readonly [SocialSection, PromiseSettledResult<SocialPage>]>,
+): { pages: SocialPages; failed: SocialSection[] } {
+  const pages = { ...current };
+  const failed: SocialSection[] = [];
+  for (const [section, result] of results) {
+    if (result.status === "fulfilled") pages[section] = result.value;
+    else failed.push(section);
+  }
+  return { pages, failed };
+}
 
 export function socialListPath(userId: string, list: SocialList, page = 1) {
   return `/users/${encodeURIComponent(userId)}/${list}?page=${page}&pageSize=50`;

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   friendPath,
+  mergeSocialPageResults,
   friendRequestDecisionPath,
   friendRequestPath,
   friendRequestsPath,
   followPath,
   parseSocialPage,
   socialListPath,
+  type SocialPages,
 } from "./social";
 
 describe("social relationship API paths", () => {
@@ -28,6 +30,26 @@ describe("social relationship API paths", () => {
 });
 
 describe("social connection page parsing", () => {
+  it("keeps successful sections available when another request fails", () => {
+    const emptyPage = { items: [], page: 1, pageSize: 50, total: 0 };
+    const page = { ...emptyPage, items: [{ id: "user-1", displayName: "Анна", connectedAt: "2026-12-14T10:00:00Z" }], total: 1 };
+    const current: SocialPages = {
+      followers: emptyPage,
+      following: emptyPage,
+      friends: emptyPage,
+      incoming: emptyPage,
+      outgoing: emptyPage,
+    };
+
+    const result = mergeSocialPageResults(current, [
+      ["followers", { status: "fulfilled", value: page }],
+      ["following", { status: "rejected", reason: new Error("offline") }],
+    ]);
+
+    expect(result.pages.followers).toEqual(page);
+    expect(result.failed).toEqual(["following"]);
+  });
+
   it("reads API DTO fields and drops malformed records", () => {
     expect(parseSocialPage({
       items: [
