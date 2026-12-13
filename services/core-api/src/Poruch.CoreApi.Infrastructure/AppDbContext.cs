@@ -12,6 +12,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ParticipationRequest> ParticipationRequests => Set<ParticipationRequest>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<SavedEvent> SavedEvents => Set<SavedEvent>();
+    public DbSet<UserFollow> UserFollows => Set<UserFollow>();
+    public DbSet<Friendship> Friendships => Set<Friendship>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -65,6 +67,37 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne<EventRecord>()
                 .WithMany()
                 .HasForeignKey(item => item.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<UserFollow>(entity =>
+        {
+            entity.ToTable("user_follows", table => table.HasCheckConstraint(
+                "CK_user_follows_no_self_follow", "\"FollowerId\" <> \"FollowedId\""));
+            entity.HasKey(item => new { item.FollowerId, item.FollowedId });
+            entity.HasIndex(item => new { item.FollowedId, item.CreatedAt });
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.FollowerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.FollowedId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Friendship>(entity =>
+        {
+            entity.ToTable("friendships", table =>
+            {
+                table.HasCheckConstraint("CK_friendships_ordered_pair", "\"UserIdA\" < \"UserIdB\"");
+                table.HasCheckConstraint("CK_friendships_requester_in_pair",
+                    "\"RequestedByUserId\" = \"UserIdA\" OR \"RequestedByUserId\" = \"UserIdB\"");
+            });
+            entity.HasKey(item => new { item.UserIdA, item.UserIdB });
+            entity.HasIndex(item => new { item.UserIdA, item.Status, item.UpdatedAt });
+            entity.HasIndex(item => new { item.UserIdB, item.Status, item.UpdatedAt });
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserIdA)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserIdB)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.RequestedByUserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

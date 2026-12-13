@@ -214,6 +214,42 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.ToTable("events", (string)null);
                 });
 
+            modelBuilder.Entity("Poruch.CoreApi.Domain.Friendship", b =>
+                {
+                    b.Property<Guid>("UserIdA")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserIdB")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserIdA", "UserIdB");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("UserIdA", "Status", "UpdatedAt");
+
+                    b.HasIndex("UserIdB", "Status", "UpdatedAt");
+
+                    b.ToTable("friendships", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_friendships_ordered_pair", "\"UserIdA\" < \"UserIdB\"");
+
+                            t.HasCheckConstraint("CK_friendships_requester_in_pair", "\"RequestedByUserId\" = \"UserIdA\" OR \"RequestedByUserId\" = \"UserIdB\"");
+                        });
+                });
+
             modelBuilder.Entity("Poruch.CoreApi.Domain.ParticipationRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -306,6 +342,27 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.HasIndex("UserId", "SavedAt");
 
                     b.ToTable("saved_events", (string)null);
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.UserFollow", b =>
+                {
+                    b.Property<Guid>("FollowerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FollowedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("FollowerId", "FollowedId");
+
+                    b.HasIndex("FollowedId", "CreatedAt");
+
+                    b.ToTable("user_follows", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_user_follows_no_self_follow", "\"FollowerId\" <> \"FollowedId\"");
+                        });
                 });
 
             modelBuilder.Entity("Poruch.CoreApi.Infrastructure.ApplicationUser", b =>
@@ -437,6 +494,27 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Poruch.CoreApi.Domain.Friendship", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserIdA")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserIdB")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Poruch.CoreApi.Domain.SavedEvent", b =>
                 {
                     b.HasOne("Poruch.CoreApi.Domain.EventRecord", null)
@@ -448,6 +526,21 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.UserFollow", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("FollowedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("FollowerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
