@@ -55,6 +55,9 @@ export function EventExplorer() {
   const [user, setUser] = useState<User | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<LocalEvent | undefined>();
+  const [cancelConfirmId, setCancelConfirmId] = useState<string | null>(null);
+  const [cancellingEvent, setCancellingEvent] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [reportEventId, setReportEventId] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -271,6 +274,36 @@ export function EventExplorer() {
     }
   };
 
+  const cancelEvent = async (event: LocalEvent) => {
+    if (!apiBase || cancellingEvent) return;
+    setCancellingEvent(true);
+    try {
+      const response = await fetchWithCsrf(apiBase, `${apiBase}/events/${encodeURIComponent(event.id)}`, {
+        method: "DELETE",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error();
+      setEvents((current) => current.filter((item) => item.id !== event.id));
+      setSelectedId(null);
+      setCancelConfirmId(null);
+      setStatusMessage("Событие отменено.");
+    } catch {
+      setStatusMessage("Не удалось отменить событие. Попробуйте ещё раз.");
+    } finally {
+      setCancellingEvent(false);
+    }
+  };
+
+  const openEventEditor = (event?: LocalEvent) => {
+    if (!user) {
+      openAuth();
+      return;
+    }
+    setEditingEvent(event);
+    setEditorOpen(true);
+    if (event) closeDetails();
+  };
+
   return (
     <main className="app-shell">
       <aside className="rail" aria-label="Главная навигация">
@@ -287,7 +320,7 @@ export function EventExplorer() {
           <div className="topbar-actions">
             <span className="location-pill"><Icon name="pin" /> Киев, Украина <span className="chevron">⌄</span></span>
             <button className="button button--quiet" onClick={() => user ? setProfileOpen(true) : openAuth()}>{user?.displayName ?? "Войти"}</button>
-            <button className="button button--dark" onClick={() => user ? setEditorOpen(true) : openAuth()}><span>＋</span> Создать событие</button>
+            <button className="button button--dark" onClick={() => openEventEditor()}><span>＋</span> Создать событие</button>
           </div>
         </header>
 
@@ -390,6 +423,20 @@ export function EventExplorer() {
             <button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(selectedEvent.id); }}>Пожаловаться</button>
             {participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}
             {isEventManager(selectedEvent, user) && (
+              <>
+                <button className="button button--quiet detail-action" onClick={() => openEventEditor(selectedEvent)}>Изменить событие</button>
+                {cancelConfirmId === selectedEvent.id ? (
+                  <div className="stack">
+                    <p role="alert">Отменить событие? Оно исчезнет из каталога.</p>
+                    <button className="button button--dark detail-action" disabled={cancellingEvent} onClick={() => void cancelEvent(selectedEvent)}>{cancellingEvent ? "Отменяем…" : "Подтвердить отмену"}</button>
+                    <button className="button button--quiet detail-action" disabled={cancellingEvent} onClick={() => setCancelConfirmId(null)}>Оставить событие</button>
+                  </div>
+                ) : (
+                  <button className="quiet" onClick={() => setCancelConfirmId(selectedEvent.id)}>Отменить событие</button>
+                )}
+              </>
+            )}
+            {isEventManager(selectedEvent, user) && (
               <ParticipationManagement
                 eventId={selectedEvent.id}
                 attendees={selectedEvent.attendees}
@@ -406,7 +453,7 @@ export function EventExplorer() {
       {authOpen && <Auth close={closeAuth} onUser={(nextUser) => { setUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вход выполнен."); }} />}
       {reportEventId && <ReportDialog eventId={reportEventId} close={() => setReportEventId(null)} onSubmitted={() => { setReportEventId(null); setStatusMessage("Жалоба отправлена модераторам."); }} />}
       {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser}/>}
-      {user&&editorOpen&&<EventEditor close={()=>setEditorOpen(false)} save={event=>{setEvents(current=>[event,...current]);setEditorOpen(false);setStatusMessage("Событие опубликовано.")}}/>}
+      {user&&editorOpen&&<EventEditor event={editingEvent} close={()=>{setEditorOpen(false);setEditingEvent(undefined)}} save={event=>{setEvents(current=>editingEvent?current.map(item=>item.id===event.id?event:item):[event,...current]);setEditorOpen(false);setEditingEvent(undefined);setStatusMessage(editingEvent?"Событие обновлено.":"Событие опубликовано.")}}/>}
       {adminOpen&&<AdminPanel close={()=>setAdminOpen(false)}/>}
     </main>
   );
