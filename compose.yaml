@@ -66,6 +66,11 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
+      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      Google__Origin: ${PUBLIC_ORIGIN:-http://localhost:${GATEWAY_PORT:-8080}}
+      BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       Jwt__SigningPrivateKeyPem: ${JWT_SIGNING_PRIVATE_KEY_PEM:-}
       ForwardedHeaders__KnownProxies__0: ${GATEWAY_BACKEND_IP:-172.30.0.10}
       Internal__ServiceToken: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
@@ -96,8 +101,8 @@ services:
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD},abortConnect=false
       Core__ServiceToken: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
       Core__BaseUrl: http://core-api:8080
-      AllowedOrigins__0: http://localhost:${GATEWAY_PORT:-8080}
-      AllowedOrigins__1: http://localhost:3000
+      AllowedOrigins__0: ${PUBLIC_ORIGIN:-http://localhost:${GATEWAY_PORT:-8080}}
+      AllowedOrigins__1: ${PUBLIC_ORIGIN:-http://localhost:3000}
       Auth__JwksPath: /api/v1/.well-known/jwks.json
       RabbitMQ__Host: rabbitmq
       RabbitMQ__Username: ${RABBITMQ_USER}
