@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SavedEvent> SavedEvents => Set<SavedEvent>();
     public DbSet<UserFollow> UserFollows => Set<UserFollow>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -99,6 +100,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.RequestedByUserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<OutboxEvent>(entity =>
+        {
+            entity.ToTable("outbox_events");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.EventType).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.LastError).HasMaxLength(200);
+            entity.HasIndex(item => new { item.PublishedAt, item.NextAttemptAt, item.LockedUntil });
         });
     }
 }

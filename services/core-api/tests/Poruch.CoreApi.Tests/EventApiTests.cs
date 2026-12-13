@@ -2,9 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Poruch.CoreApi.Domain;
+using Poruch.CoreApi.Infrastructure;
 
 namespace Poruch.CoreApi.Tests;
 
@@ -25,6 +27,64 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
                     ["Internal:ServiceToken"] = "test-service-token"
                 }));
         });
+    }
+
+    [Fact]
+    public async Task CancellingEventCreatesOneOutboxMessageEvenWhenRequestRepeats()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "outbox-owner");
+        var eventId = await CreateEvent(organizer, "Outbox event", "music", "Public", "Private venue");
+        var csrf = await GetCsrfToken(organizer);
+
+        using var firstCancellation = await Delete(organizer, $"/api/v1/events/{eventId}", csrf);
+        Assert.Equal(HttpStatusCode.NoContent, firstCancellation.StatusCode);
+        using var repeatedCancellation = await Delete(organizer, $"/api/v1/events/{eventId}", csrf);
+        Assert.Equal(HttpStatusCode.NoContent, repeatedCancellation.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var item = await db.Events.SingleAsync(eventRecord => eventRecord.Id == eventId);
+        var message = await db.OutboxEvents.SingleAsync(outboxEvent => outboxEvent.AggregateId == eventId);
+
+        Assert.Equal(EventStatus.Cancelled, item.Status);
+        Assert.Equal("event.cancelled", message.EventType);
+        Assert.NotEqual(Guid.Empty, message.Id);
+        Assert.Null(message.PublishedAt);
+    }
+
+    [Fact]
+    public async Task FailedOutboxInsertRollsBackEventCancellation()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "outbox-rollback-owner");
+        var eventId = await CreateEvent(organizer, "Rollback event", "music", "Public", null);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE OR REPLACE FUNCTION reject_outbox_insert() RETURNS trigger
+            LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'outbox insert rejected'; END; $$
+            """);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_outbox_insert BEFORE INSERT ON outbox_events
+            FOR EACH ROW EXECUTE FUNCTION reject_outbox_insert()
+            """);
+
+        try
+        {
+            var csrf = await GetCsrfToken(organizer);
+            using var response = await Delete(organizer, $"/api/v1/events/{eventId}", csrf);
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP TRIGGER IF EXISTS reject_outbox_insert ON outbox_events");
+            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION IF EXISTS reject_outbox_insert()");
+        }
+
+        var item = await db.Events.AsNoTracking().SingleAsync(eventRecord => eventRecord.Id == eventId);
+        Assert.Equal(EventStatus.Published, item.Status);
+        Assert.False(await db.OutboxEvents.AnyAsync(outboxEvent => outboxEvent.AggregateId == eventId));
     }
 
     [Fact]

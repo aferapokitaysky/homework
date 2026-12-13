@@ -13,8 +13,9 @@
 | `UserFollow` (`user_follows`) | `FollowerId` + `FollowedId` — складений ключ; самопідписка заборонена, видалення користувача каскадне |
 | `Friendship` (`friendships`) | Упорядкована пара користувачів, ініціатор, статус і timestamps; одна пара має один запис дружби/запиту |
 | `Report` | ID, reporter ID, target type/ID, reason, status, moderator, resolution і timestamps |
+| `OutboxEvent` (`outbox_events`) | ID повідомлення, тип події, ID агрегату, timestamps, кількість спроб, lease, статус публікації та тип останньої помилки; атомарно створюється під час скасування події |
 
-`RefreshSession`, `Profile`, `Interest`, `UserInterest`, `Invitation`, `EventMember`, `ModerationAction`, `AuditLog` та `OutboxEvent` — проєктні сутності, яких немає в поточній схемі Core.
+`RefreshSession`, `Profile`, `Interest`, `UserInterest`, `Invitation`, `EventMember`, `ModerationAction` та `AuditLog` — проєктні сутності, яких немає в поточній схемі Core.
 
 ## Realtime service — схема PostgreSQL `realtime`
 
@@ -22,7 +23,7 @@
 |---|---|
 | `ChatMessage` | ID, event ID, sender ID, content, created UTC, client message ID; унікальний індекс event/sender/client ID |
 | `Notification` | Запланована сутність; не створюється поточною реалізацією Realtime |
-| `ProcessedEvent` | Запланована сутність для майбутнього consumer; RabbitMQ consumer у Realtime поки відсутній |
+| `ProcessedEvent` | Наразі не використовується: consumer `event.cancelled` повторно застосовує ідемпотентне видалення з SignalR-групи без запису бізнес-стану в цю базу |
 
 У поточному Compose Realtime підключається до окремої бази `poruch_realtime` окремим користувачем; Core та Realtime не мають спільних таблиць або облікових даних. AI-сервіс не має бази даних у MVP. Redis використовується для розподіленого rate limit і SignalR backplane; PostgreSQL лишається джерелом істини для повідомлень.
 

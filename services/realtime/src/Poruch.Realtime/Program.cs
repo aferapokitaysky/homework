@@ -74,6 +74,10 @@ if (cookieEnabled)
 var redisConnection = await ConnectionMultiplexer.ConnectAsync(redis);
 builder.Services.AddSingleton<IConnectionMultiplexer>(redisConnection);
 builder.Services.AddDbContext<RealtimeDbContext>(options => options.UseNpgsql(postgres));
+builder.Services.AddMemoryCache();
+builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
+builder.Services.AddSingleton<RoomConnectionRegistry>();
+builder.Services.AddHostedService<EventCancellationConsumerService>();
 builder.Services.AddHttpClient("core", client =>
 {
     client.BaseAddress = coreUri;
