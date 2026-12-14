@@ -65,6 +65,22 @@ namespace Poruch.Realtime.Data.Migrations
 
                     b.ToTable("chat_messages", "realtime");
                 });
+
+            modelBuilder.Entity("Poruch.Realtime.Data.ProcessedDomainEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("processed_domain_events", "realtime");
+                });
 #pragma warning restore 612, 618
         }
     }

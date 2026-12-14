@@ -13,7 +13,7 @@
 | `UserFollow` (`user_follows`) | `FollowerId` + `FollowedId` — складений ключ; самопідписка заборонена, видалення користувача каскадне |
 | `Friendship` (`friendships`) | Упорядкована пара користувачів, ініціатор, статус і timestamps; одна пара має один запис дружби/запиту |
 | `Report` | ID, reporter ID, target type/ID, reason, status, moderator, resolution і timestamps |
-| `OutboxEvent` (`outbox_events`) | ID повідомлення, тип події, ID агрегату, timestamps, кількість спроб, lease, статус публікації та тип останньої помилки; атомарно створюється під час скасування події |
+| `OutboxEvent` (`outbox_events`) | ID повідомлення, тип події, ID агрегату, необов'язковий ID адресата, timestamps, кількість спроб, lease, статус публікації та тип останньої помилки; атомарно створюється під час скасування події або рішення за заявкою |
 
 `RefreshSession`, `Profile`, `Interest`, `UserInterest`, `Invitation`, `EventMember`, `ModerationAction` та `AuditLog` — проєктні сутності, яких немає в поточній схемі Core.
 
@@ -23,7 +23,7 @@
 |---|---|
 | `ChatMessage` | ID, event ID, sender ID, content, created UTC, client message ID; унікальний індекс event/sender/client ID |
 | `Notification` | Запланована сутність; не створюється поточною реалізацією Realtime |
-| `ProcessedEvent` | Не використовується: consumer `event.cancelled` повторно застосовує ідемпотентне видалення з SignalR-групи без запису бізнес-стану в цю базу |
+| `ProcessedDomainEvent` (`processed_domain_events`) | ID повідомлення та час обробки; унікальний ID запобігає повторному надсиланню рішення за заявкою після успішного commit; не містить payload або історії сповіщень |
 
 У поточному Compose Realtime підключається до окремої бази `poruch_realtime` окремим користувачем; Core та Realtime не мають спільних таблиць або облікових даних. AI-сервіс не має бази даних у MVP. Redis використовується для розподіленого rate limit і SignalR backplane; PostgreSQL лишається джерелом істини для повідомлень.
 

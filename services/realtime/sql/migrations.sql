@@ -51,4 +51,17 @@ BEGIN
     VALUES ('20261213205058_InitialRealtime', '10.0.16');
     END IF;
 END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214005327_AddProcessedDomainEvents') THEN
+    CREATE TABLE realtime.processed_domain_events (
+        id uuid NOT NULL,
+        processed_at timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_processed_domain_events" PRIMARY KEY (id)
+    );
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261214005327_AddProcessedDomainEvents', '10.0.16');
+    END IF;
+END $EF$;
 COMMIT;

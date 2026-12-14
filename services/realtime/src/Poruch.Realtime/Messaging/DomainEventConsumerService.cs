@@ -10,18 +10,18 @@ using RabbitMQ.Client.Events;
 
 namespace Poruch.Realtime.Messaging;
 
-public sealed class EventCancellationConsumerService(
+public sealed class DomainEventConsumerService(
     IOptions<RabbitMqOptions> options,
     IHubContext<EventsHub> hubContext,
     RoomConnectionRegistry registry,
-    ILogger<EventCancellationConsumerService> logger) : BackgroundService
+    IServiceScopeFactory scopeFactory,
+    ILogger<DomainEventConsumerService> logger) : BackgroundService
 {
     private const string Exchange = "poruch.domain-events";
     private const string DeadLetterExchange = "poruch.domain-events.dead";
     private const string DeadLetterQueue = "poruch.realtime.dead-letter.v4";
     private const string RetryExchange = "poruch.domain-events.retry";
     private const string RetryDeliveryExchange = "poruch.domain-events.retry-delivery";
-    private const string EventType = "event.cancelled";
     private const string OverflowPolicy = "reject-publish";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -80,7 +80,11 @@ public sealed class EventCancellationConsumerService(
                         ["x-overflow"] = OverflowPolicy
                     },
                     cancellationToken: stoppingToken);
-                await channel.QueueBindAsync(DeadLetterQueue, DeadLetterExchange, EventType, cancellationToken: stoppingToken);
+                foreach (var eventType in DomainEventTypes.Supported)
+                {
+                    await channel.QueueBindAsync(DeadLetterQueue, DeadLetterExchange, eventType, cancellationToken: stoppingToken);
+                }
+                await channel.QueueBindAsync(DeadLetterQueue, DeadLetterExchange, "event.invalid", cancellationToken: stoppingToken);
                 await DeclareRetryQueueAsync(channel, retryQueue, queueName, stoppingToken);
 
                 await channel.QueueDeclareAsync(
@@ -96,7 +100,10 @@ public sealed class EventCancellationConsumerService(
                         ["x-overflow"] = OverflowPolicy
                     },
                     cancellationToken: stoppingToken);
-                await channel.QueueBindAsync(queueName, Exchange, EventType, cancellationToken: stoppingToken);
+                foreach (var eventType in DomainEventTypes.Supported)
+                {
+                    await channel.QueueBindAsync(queueName, Exchange, eventType, cancellationToken: stoppingToken);
+                }
                 await channel.QueueBindAsync(queueName, RetryDeliveryExchange, queueName, cancellationToken: stoppingToken);
 
                 var consumer = new AsyncEventingBasicConsumer(channel);
@@ -105,22 +112,36 @@ public sealed class EventCancellationConsumerService(
                     var body = delivery.Body.ToArray();
                     try
                     {
-                        var message = JsonSerializer.Deserialize<EventEnvelope>(body);
+                        var message = JsonSerializer.Deserialize<DomainEventEnvelope>(body);
                         var hasMessageId = Guid.TryParse(delivery.BasicProperties.MessageId, out var messageId);
+                        var hasRecipient = message?.RecipientUserId is Guid recipientUserId && recipientUserId != Guid.Empty;
                         if (message is null || message.EventId == Guid.Empty ||
                             message.AggregateId == Guid.Empty || !hasMessageId || message.EventId != messageId ||
-                            message.EventType != EventType || message.SchemaVersion != 1)
+                            message.EventType != delivery.BasicProperties.Type || message.SchemaVersion != 1 ||
+                            !DomainEventTypes.Supported.Contains(message.EventType) ||
+                            (DomainEventTypes.IsMembershipDecision(message.EventType)
+                                ? !hasRecipient
+                                : message.RecipientUserId is not null))
                         {
                             await SendToDeadLetterAsync(channel, delivery, body, "Invalid event envelope.", returnedMessages, stoppingToken);
                             return;
                         }
 
-                        await registry.RevokeEventAsync(message.AggregateId, hubContext.Groups, stoppingToken);
+                        if (message.EventType == DomainEventTypes.EventCancelled)
+                        {
+                            await registry.RevokeEventAsync(message.AggregateId, hubContext.Groups, stoppingToken);
+                        }
+                        else
+                        {
+                            await using var scope = scopeFactory.CreateAsyncScope();
+                            var handler = scope.ServiceProvider.GetRequiredService<ParticipationDecisionNotificationHandler>();
+                            await handler.HandleAsync(message, stoppingToken);
+                        }
                         await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
                     }
                     catch (JsonException exception)
                     {
-                        logger.LogWarning(exception, "Invalid event cancellation message was sent to the dead-letter queue.");
+                        logger.LogWarning(exception, "Invalid domain event was sent to the dead-letter queue.");
                         await SendToDeadLetterAsync(channel, delivery, body, "Invalid JSON.", returnedMessages, stoppingToken);
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException)
@@ -175,7 +196,7 @@ public sealed class EventCancellationConsumerService(
             }
             catch (Exception exception)
             {
-                logger.LogError(exception, "RabbitMQ event cancellation consumer is unavailable.");
+                logger.LogError(exception, "RabbitMQ domain event consumer is unavailable.");
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
@@ -239,10 +260,13 @@ public sealed class EventCancellationConsumerService(
     {
         var properties = EventRetryPolicy.CreateRetryProperties(delivery.BasicProperties, EventRetryPolicy.GetAttemptCount(delivery.BasicProperties));
         properties.Headers!["poruch-dead-letter-reason"] = reason;
+        var routingKey = DomainEventTypes.Supported.Contains(delivery.BasicProperties.Type ?? string.Empty)
+            ? delivery.BasicProperties.Type!
+            : "event.invalid";
 
         try
         {
-            await channel.BasicPublishAsync(DeadLetterExchange, EventType, mandatory: true, properties, body, cancellationToken);
+            await channel.BasicPublishAsync(DeadLetterExchange, routingKey, mandatory: true, properties, body, cancellationToken);
             if (returnedMessages.TryRemove(properties.MessageId ?? string.Empty, out var routeError))
             {
                 throw new InvalidOperationException($"RabbitMQ could not route the dead-letter event: {routeError}");
@@ -259,12 +283,6 @@ public sealed class EventCancellationConsumerService(
         }
     }
 
-    private sealed record EventEnvelope(
-        Guid EventId,
-        string EventType,
-        int SchemaVersion,
-        DateTimeOffset OccurredAt,
-        Guid AggregateId);
 }
 
 internal static class EventRetryPolicy

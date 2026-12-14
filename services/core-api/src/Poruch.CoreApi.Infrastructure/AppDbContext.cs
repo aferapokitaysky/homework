@@ -107,6 +107,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.ToTable("outbox_events");
             entity.HasKey(item => item.Id);
             entity.Property(item => item.EventType).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.RecipientUserId);
             entity.Property(item => item.LastError).HasMaxLength(200);
             entity.HasIndex(item => new { item.PublishedAt, item.NextAttemptAt, item.LockedUntil });
         });

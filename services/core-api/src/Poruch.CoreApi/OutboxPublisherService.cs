@@ -83,7 +83,8 @@ public sealed class OutboxPublisherService(
                                 item.EventType,
                                 1,
                                 item.CreatedAt,
-                                item.AggregateId));
+                                item.AggregateId,
+                                item.RecipientUserId));
                             var properties = new BasicProperties
                             {
                                 MessageId = item.Id.ToString("N"),
@@ -192,5 +193,6 @@ public sealed class OutboxPublisherService(
         string EventType,
         int SchemaVersion,
         DateTimeOffset OccurredAt,
-        Guid AggregateId);
+        Guid AggregateId,
+        Guid? RecipientUserId);
 }

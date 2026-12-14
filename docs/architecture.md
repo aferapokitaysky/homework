@@ -1,6 +1,6 @@
 # Архітектура «Поруч»
 
-**Статус:** описує поточний runtime і позначає цільові частини окремо. RabbitMQ обробляє скасування подій через transactional outbox; BullMQ не використовується.
+**Статус:** описує поточний runtime і позначає цільові частини окремо. RabbitMQ обробляє скасування подій і рішення за заявками через transactional outbox; BullMQ не використовується.
 
 ## Контекст
 
@@ -12,11 +12,11 @@
 |---|---|
 | Web client | React, TypeScript, Tailwind; карта, події, профілі, чат та адмінка |
 | Core API | ASP.NET Core; користувачі, профілі, події, участь, приватність і модерація |
-| Realtime service | SignalR-чат, перевірка членства, збереження та розсилка повідомлень |
+| Realtime service | SignalR-чат, перевірка членства, збереження та розсилка повідомлень; точкове сповіщення адресата про рішення за заявкою |
 | AI service | Python/FastAPI, інтеграція Gemini та локальний fallback; stateless, без доступу до БД |
 | PostgreSQL Core | Дані Identity, інтереси користувачів, події, заявки на участь і скарги |
 | PostgreSQL Realtime | Окрема база `poruch_realtime`, схема `realtime`, обліковий запис `POSTGRES_REALTIME_USER` |
-| RabbitMQ | Доставка `event.cancelled` із Core API до всіх екземплярів Realtime; інші доменні події ще не підключені |
+| RabbitMQ | Доставка `event.cancelled`, `membership.approved` і `membership.rejected` із Core API до всіх екземплярів Realtime |
 | Redis | кеш, rate limit і SignalR backplane; не джерело бізнес-даних |
 | MinIO (пізніше) | Приватне S3-сумісне сховище зображень |
 | Nginx | Reverse proxy/API gateway та межа TLS у production |
@@ -27,7 +27,7 @@
 
 - REST controllers містять маршрути й частину прикладної логіки; DTO визначені в Core API.
 - Доменна модель подій і заявок та EF Core контекст/міграції розділені на проєкти Domain та Infrastructure.
-- Окремого Application/use-case шару немає. Transactional outbox реалізований для скасування події.
+- Окремого Application/use-case шару немає. Transactional outbox реалізований для скасування події та рішень за заявками.
 
 У межах Core API ідентичність, профілі, події, участь і модерація — модулі, а не окремі мікросервіси. Realtime та AI мають окремі процеси, конфігурацію і відповідальність.
 
@@ -41,7 +41,9 @@
 
 Під час `DELETE /api/v1/events/{eventId}` Core блокує рядок події, атомарно змінює її статус і записує `event.cancelled` у `outbox_events`. Background publisher відправляє повідомлення в durable topic exchange з publisher confirms, повторними спробами та стабільним ID повідомлення. Гарантія доставки — at-least-once.
 
-RabbitMQ доставляє скасування до окремої черги кожного екземпляра Realtime. Consumer прибирає локальні з'єднання скасованої події з SignalR-групи; Redis backplane розсилає операцію групи між екземплярами. Повторна доставка і видалення є безпечними. Для помилки передбачено до п'яти відкладених повторних доставок; quorum retry-черга з at-least-once dead lettering маршрутизує повідомлення лише до основної черги конкретної репліки. Після них повідомлення публікується до `poruch.realtime.dead-letter.v4` з підтвердженням і лише тоді підтверджується початкове. Переповнені черги відхиляють нові публікації, щоб зберегти наявний backlog і поширити backpressure до outbox. Повідомлення чату й надалі зберігаються та розсилаються напряму через SignalR. Подія `membership.revoked` ще не реалізована. Redis забезпечує розподілений rate limit і SignalR backplane.
+Під час `PATCH /api/v1/participation-requests/{requestId}` Core у тій самій транзакції змінює статус `Pending` на `Approved` або `Rejected` та додає `membership.approved` або `membership.rejected` в outbox. Envelope містить ID заявки й ID адресата; назва, локація та профіль до Realtime не передаються.
+
+RabbitMQ доставляє події до окремої черги кожного екземпляра Realtime. Consumer видаляє з'єднання скасованої події або надсилає `ParticipationRequestDecision` лише адресату через `Clients.User`; Redis backplane поширює SignalR-повідомлення між екземплярами. Receipt у `realtime.processed_domain_events` записується після успішного SignalR виклику й перед Rabbit ack. PostgreSQL advisory lock та унікальний ID receipt усувають повторну обробку вже зафіксованого повідомлення між репліками й після перезапуску. Семантика лишається at-least-once: збій після відправлення, але перед commit може дати дубль; клієнт дедуплікує за `notificationId`. Це не історія сповіщень: офлайн-повідомлення не відновлюються. Для помилки передбачено до п'яти відкладених повторних доставок; quorum retry-черга з at-least-once dead lettering маршрутизує повідомлення лише до основної черги конкретної репліки. Після них повідомлення публікується до `poruch.realtime.dead-letter.v4` з підтвердженням і лише тоді підтверджується початкове. Переповнені черги відхиляють нові публікації, щоб зберегти наявний backlog і поширити backpressure до outbox. Повідомлення чату й надалі зберігаються та розсилаються напряму через SignalR. Подія `membership.revoked` ще не реалізована. Redis забезпечує розподілений rate limit і SignalR backplane.
 
 ## Потік чату
 
@@ -68,7 +70,7 @@ MapLibre GL JS завантажує vector tiles тільки для видим�
 
 ## Технології черги
 
-- **RabbitMQ (частково реалізований потік):** `event.cancelled` записується в transactional outbox, публікується з підтвердженням брокера та обробляється кожним екземпляром Realtime. `event.created`, `event.updated`, `membership.approved`, `membership.revoked` і `report.created` залишаються майбутніми подіями.
+- **RabbitMQ (частково реалізований потік):** `event.cancelled`, `membership.approved` і `membership.rejected` записуються в transactional outbox та публікуються з підтвердженням брокера. `event.created`, `event.updated`, `membership.revoked` і `report.created` залишаються майбутніми подіями.
 - **Redis (поточна реалізація):** розподілений rate limit і SignalR backplane. Повідомлення чату не передаються через RabbitMQ.
 - Один бізнес-ефект має один механізм постановки. Не створювати той самий job одночасно в обох брокерах.
 
