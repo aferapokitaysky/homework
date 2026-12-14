@@ -178,6 +178,44 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task EventCapacityCannotBeReducedBelowApprovedParticipants()
+    {
+        using var organizer = CreateClient();
+        using var firstParticipant = CreateClient();
+        using var secondParticipant = CreateClient();
+        await Register(organizer, "capacity-update-owner");
+        await Register(firstParticipant, "capacity-update-first");
+        await Register(secondParticipant, "capacity-update-second");
+        var eventId = await CreateEvent(
+            organizer, "Capacity update event", "gathering", "Public", null, capacity: 2);
+
+        foreach (var participant in new[] { firstParticipant, secondParticipant })
+        {
+            using var created = await PostJson(participant,
+                $"/api/v1/events/{eventId}/participation-requests", new { });
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+            var requestId = createdJson.RootElement.GetProperty("id").GetGuid();
+            using var approval = await PatchJson(organizer,
+                $"/api/v1/participation-requests/{requestId}",
+                new { status = "Approved" }, await GetCsrfToken(organizer));
+            Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
+        }
+
+        using var update = await PatchJson(organizer,
+            $"/api/v1/events/{eventId}", new { capacity = 1 }, await GetCsrfToken(organizer));
+        Assert.Equal(HttpStatusCode.Conflict, update.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var item = await db.Events.AsNoTracking().SingleAsync(eventRecord => eventRecord.Id == eventId);
+        var approvedCount = await db.ParticipationRequests.CountAsync(participation =>
+            participation.EventId == eventId && participation.Status == ParticipationStatus.Approved);
+        Assert.Equal(2, item.Capacity);
+        Assert.Equal(2, approvedCount);
+    }
+
+    [Fact]
     public async Task ParticipantCanWithdrawPendingRequestAndApplyAgain()
     {
         using var organizer = CreateClient();
@@ -521,30 +559,37 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         string category,
         string visibility,
         string? venue,
-        DateTimeOffset? startsAt = null)
+        DateTimeOffset? startsAt = null,
+        int capacity = 20)
     {
         var csrf = await GetCsrfToken(client);
         using var response = await PostJson(client, "/api/v1/events",
-            EventBody(title, category, visibility, venue, startsAt ?? DateTimeOffset.UtcNow.AddDays(2)), csrf);
+            EventBody(title, category, visibility, venue, startsAt ?? DateTimeOffset.UtcNow.AddDays(2), capacity), csrf);
         Assert.True(response.StatusCode == HttpStatusCode.Created,
             $"Event creation failed: {response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("id").GetGuid();
     }
 
-    private static object EventBody(string title, string category, string visibility, string? venue, DateTimeOffset startsAt) => new
-    {
-        title,
-        description = "Event API integration test",
-        category,
-        startsAt,
-        endsAt = startsAt.AddHours(2),
-        visibility,
-        capacity = 20,
-        latitude = 50.45,
-        longitude = 30.52,
-        venue
-    };
+    private static object EventBody(
+        string title,
+        string category,
+        string visibility,
+        string? venue,
+        DateTimeOffset startsAt,
+        int capacity = 20) => new
+        {
+            title,
+            description = "Event API integration test",
+            category,
+            startsAt,
+            endsAt = startsAt.AddHours(2),
+            visibility,
+            capacity,
+            latitude = 50.45,
+            longitude = 30.52,
+            venue
+        };
 
     private static async Task<string> GetCsrfToken(HttpClient client)
     {

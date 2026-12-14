@@ -167,10 +167,17 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
     [HttpPatch("{eventId:guid}")]
     [Authorize]
     [ValidateAntiForgeryToken]
-    public async Task<ActionResult<EventResponse>> Update(Guid eventId, UpdateEventRequest request)
+    public async Task<ActionResult<EventResponse>> Update(
+        Guid eventId,
+        UpdateEventRequest request,
+        CancellationToken cancellationToken)
     {
-        var item = await db.Events.SingleOrDefaultAsync(eventRecord => eventRecord.Id == eventId);
-        if (item is null) return NotFound();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var lockedEvents = await db.Events
+            .FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId} FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        if (lockedEvents.Count == 0) return NotFound();
+        var item = lockedEvents[0];
         if (!await CanManage(item)) return Forbid();
 
         item.Title = request.Title?.Trim() ?? item.Title;
@@ -191,7 +198,22 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         if (!item.IsValid(DateTimeOffset.UtcNow))
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid event data" });
 
-        await db.SaveChangesAsync();
+        if (request.Capacity is not null)
+        {
+            var approvedCount = await db.ParticipationRequests.CountAsync(
+                participation => participation.EventId == item.Id &&
+                    participation.Status == ParticipationStatus.Approved,
+                cancellationToken);
+            if (item.Capacity < approvedCount)
+                return Conflict(new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = "Capacity cannot be lower than the number of approved participants"
+                });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Ok(await ToResponse(item));
     }
 
