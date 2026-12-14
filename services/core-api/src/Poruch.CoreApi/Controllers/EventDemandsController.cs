@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Poruch.CoreApi.Contracts;
@@ -59,9 +60,20 @@ public sealed class EventDemandsController(
         return Ok(new EventDemandPageResponse(items, page, pageSize, total));
     }
 
+    [HttpGet("{demandId:guid}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<EventDemandResponse>> Get(Guid demandId, CancellationToken cancellationToken)
+    {
+        var demand = await db.EventDemands.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == demandId, cancellationToken);
+        if (demand is null) return NotFound();
+        return Ok(await ToResponse(demand, cancellationToken));
+    }
+
     [HttpPost]
     [Authorize]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("event-demand-creation")]
     public async Task<ActionResult<EventDemandResponse>> Create(
         CreateEventDemandRequest request,
         CancellationToken cancellationToken)
@@ -110,6 +122,7 @@ public sealed class EventDemandsController(
     [HttpPut("{demandId:guid}/vote")]
     [Authorize]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("event-demand-voting")]
     public async Task<IActionResult> Vote(Guid demandId, CancellationToken cancellationToken)
     {
         var userId = CurrentUserId();
@@ -157,6 +170,7 @@ public sealed class EventDemandsController(
     [HttpDelete("{demandId:guid}/vote")]
     [Authorize]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("event-demand-voting")]
     public async Task<IActionResult> Unvote(Guid demandId, CancellationToken cancellationToken)
     {
         var userId = CurrentUserId();
