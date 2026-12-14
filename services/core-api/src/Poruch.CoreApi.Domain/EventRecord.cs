@@ -28,6 +28,7 @@ public sealed class EventRecord
     public double PublicLatitude { get; set; }
     public double PublicLongitude { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? CompletionRecordedAt { get; set; }
 
     public bool IsValid(DateTimeOffset now) =>
         !string.IsNullOrWhiteSpace(Title) && Title.Length <= 120 &&

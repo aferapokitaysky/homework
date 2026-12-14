@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Poruch.CoreApi.Infrastructure;
 using Poruch.CoreApi.Recommendations;
+using Poruch.CoreApi.Services;
 using Poruch.CoreApi.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +25,8 @@ builder.Services.AddDataProtection()
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 builder.Services.AddHostedService<OutboxPublisherService>();
+builder.Services.AddScoped<EventCompletionProcessor>();
+builder.Services.AddHostedService<EventCompletionWorker>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;

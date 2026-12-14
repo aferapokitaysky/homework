@@ -59,6 +59,28 @@ public sealed record EventResponse(
     string? Venue = null,
     bool IsSaved = false);
 
+public sealed record PublicEventDetailResponse(
+    Guid Id,
+    Guid OrganizerId,
+    string Title,
+    string Description,
+    string Category,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    EventVisibility Visibility,
+    EventStatus Status,
+    int Capacity,
+    double Latitude,
+    double Longitude,
+    DateTimeOffset CreatedAt,
+    int AttendeesCount,
+    string? ParticipationStatus,
+    string? Venue,
+    bool IsSaved,
+    string OrganizerDisplayName,
+    double? OrganizerRatingAverage,
+    int OrganizerRatingCount);
+
 public sealed record PageResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
 
 public sealed record ParticipationResponse(Guid Id, Guid EventId, Guid UserId, ParticipationStatus Status, DateTimeOffset CreatedAt);
@@ -117,7 +139,9 @@ public sealed record PublicProfileResponse(
     string DisplayName,
     IReadOnlyList<string>? Interests,
     bool IsFollowing,
-    string FriendshipStatus);
+    string FriendshipStatus,
+    double? OrganizerRatingAverage,
+    int OrganizerRatingCount);
 
 public sealed record AiEventCandidate(Guid EventId, string Title, string Description, string Category, DateTimeOffset StartsAt, double? DistanceKm);
 

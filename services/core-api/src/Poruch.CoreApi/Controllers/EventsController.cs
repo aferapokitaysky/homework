@@ -167,12 +167,54 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
 
     [HttpGet("{eventId:guid}")]
     [AllowAnonymous]
-    public async Task<ActionResult<EventResponse>> Get(Guid eventId)
+    public async Task<IActionResult> Get(Guid eventId)
     {
         var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(eventRecord => eventRecord.Id == eventId);
         if (item is null) return NotFound();
         if (item.Visibility == EventVisibility.Private && !await CanViewPrivate(item)) return NotFound();
-        return Ok(await ToResponse(item));
+        var response = await ToResponse(item);
+        if (item.Visibility == EventVisibility.Public && item.Status == EventStatus.Published)
+        {
+            var organizerDisplayName = await db.Users.AsNoTracking()
+                .Where(user => user.Id == item.OrganizerId)
+                .Select(user => user.DisplayName)
+                .SingleAsync();
+            var organizerRatings = db.EventReviews.AsNoTracking()
+                .Where(review => review.Visibility == EventReviewVisibility.Public &&
+                    review.ModerationStatus == EventReviewModerationStatus.Approved &&
+                    db.Events.Any(reviewEvent => reviewEvent.Id == review.EventId &&
+                        reviewEvent.OrganizerId == item.OrganizerId));
+            var organizerAggregate = await organizerRatings.GroupBy(_ => 1)
+                .Select(group => new
+                {
+                    Count = group.Count(),
+                    Average = group.Average(review => (double)review.OrganizerRating)
+                })
+                .SingleOrDefaultAsync();
+            return Ok(new PublicEventDetailResponse(
+                response.Id,
+                response.OrganizerId,
+                response.Title,
+                response.Description,
+                response.Category,
+                response.StartsAt,
+                response.EndsAt,
+                response.Visibility,
+                response.Status,
+                response.Capacity,
+                response.Latitude,
+                response.Longitude,
+                response.CreatedAt,
+                response.AttendeesCount,
+                response.ParticipationStatus,
+                response.Venue,
+                response.IsSaved,
+                organizerDisplayName,
+                organizerAggregate?.Average,
+                organizerAggregate?.Count ?? 0));
+        }
+
+        return Ok(response);
     }
 
     [HttpPatch("{eventId:guid}")]
