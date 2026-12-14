@@ -154,6 +154,9 @@ jobs:
           python -m pip install -r services/ai/requirements-dev.txt
           ruff check services/ai/app services/ai/tests
           ruff format --check services/ai/app services/ai/tests
+          cd services/ai
+          mypy
+          cd ../..
           pytest -q services/ai/tests
 
       - name: Set up Node.js

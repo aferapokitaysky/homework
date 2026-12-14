@@ -1,9 +1,25 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["integration: requires external PostgreSQL infrastructure"]
 
 [tool.ruff]
 line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
+
+[tool.mypy]
+python_version = "3.14"
+files = [
+    "app/event_embedder.py",
+    "app/event_indexing.py",
+    "app/indexing_messages.py",
+    "app/indexing_settings.py",
+    "app/indexing_store.py",
+    "app/indexing_worker.py",
+]
+
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*"]
+ignore_missing_imports = true

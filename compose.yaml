@@ -2,7 +2,7 @@ name: poruch
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
@@ -10,9 +10,13 @@ services:
       POSTGRES_REALTIME_USER: ${POSTGRES_REALTIME_USER:?Set POSTGRES_REALTIME_USER in .env}
       POSTGRES_REALTIME_PASSWORD: ${POSTGRES_REALTIME_PASSWORD:?Set POSTGRES_REALTIME_PASSWORD in .env}
       POSTGRES_REALTIME_DB: ${POSTGRES_REALTIME_DB:?Set POSTGRES_REALTIME_DB in .env}
+      AI_INDEX_DB_USER: ${AI_INDEX_DB_USER:?Set AI_INDEX_DB_USER in .env}
+      AI_INDEX_DB_PASSWORD: ${AI_INDEX_DB_PASSWORD:?Set AI_INDEX_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./services/ai/sql:/opt/ai-indexer:ro
+      - ./services/ai/sql/init-index.sh:/docker-entrypoint-initdb.d/02-ai-indexing.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
@@ -155,6 +159,37 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    networks:
+      - backend
+    restart: unless-stopped
+
+  ai-indexer:
+    build:
+      context: ./services/ai
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.indexing_worker"]
+    environment:
+      AI_INDEX_DB_HOST: postgres
+      AI_INDEX_DB_PORT: "5432"
+      AI_INDEX_DB_NAME: ${POSTGRES_DB}
+      AI_INDEX_DB_USER: ${AI_INDEX_DB_USER:?Set AI_INDEX_DB_USER in .env}
+      AI_INDEX_DB_PASSWORD: ${AI_INDEX_DB_PASSWORD:?Set AI_INDEX_DB_PASSWORD in .env}
+      AI_INDEX_RABBITMQ_HOST: rabbitmq
+      AI_INDEX_RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-2}
+      AI_INDEX_EMBEDDING_DIMENSIONS: ${AI_INDEX_EMBEDDING_DIMENSIONS:-768}
+      AI_INDEX_GEMINI_TIMEOUT_SECONDS: ${AI_INDEX_GEMINI_TIMEOUT_SECONDS:-15}
+      AI_INDEX_MAX_RETRIES: ${AI_INDEX_MAX_RETRIES:-5}
+      AI_INDEX_RETRY_DELAY_MS: ${AI_INDEX_RETRY_DELAY_MS:-10000}
+      AI_INDEX_PREFETCH_COUNT: ${AI_INDEX_PREFETCH_COUNT:-1}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - backend
     restart: unless-stopped
