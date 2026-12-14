@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Poruch.CoreApi.Contracts;
 using Poruch.CoreApi.Domain;
@@ -138,6 +139,7 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
     [HttpPost]
     [Authorize]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("event-creation")]
     public async Task<ActionResult<EventResponse>> Create(CreateEventRequest request)
     {
         var item = new EventRecord

@@ -628,6 +628,39 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(JsonValueKind.Null, validJson.RootElement.GetProperty("venue").ValueKind);
     }
 
+    [Fact]
+    public async Task EventCreationRateLimitDoesNotBlockEventReadsOrUpdates()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "event-rate-limit-owner");
+        var csrf = await GetCsrfToken(organizer);
+        var startsAt = DateTimeOffset.UtcNow.AddDays(2);
+        Guid firstEventId = Guid.Empty;
+
+        for (var index = 0; index < 5; index++)
+        {
+            using var response = await PostJson(organizer, "/api/v1/events", EventBody(
+                $"Rate limited event {index}", "gathering", "Public", null, startsAt.AddDays(index)), csrf);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            if (index == 0)
+            {
+                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                firstEventId = json.RootElement.GetProperty("id").GetGuid();
+            }
+        }
+
+        using var rejectedCreation = await PostJson(organizer, "/api/v1/events", EventBody(
+            "Rate limited event overflow", "gathering", "Public", null, startsAt.AddDays(5)), csrf);
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejectedCreation.StatusCode);
+
+        using var eventList = await organizer.GetAsync("/api/v1/events");
+        Assert.Equal(HttpStatusCode.OK, eventList.StatusCode);
+
+        using var eventUpdate = await PatchJson(organizer, $"/api/v1/events/{firstEventId}",
+            new { title = "Updated after creation limit" }, csrf);
+        Assert.Equal(HttpStatusCode.OK, eventUpdate.StatusCode);
+    }
+
     private HttpClient CreateClient() => factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
 
     private static async Task<Guid> Register(HttpClient client, string prefix)
