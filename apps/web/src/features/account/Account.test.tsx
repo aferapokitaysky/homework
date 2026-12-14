@@ -16,7 +16,7 @@ describe("экран входа и регистрации", () => {
     );
 
     expect(html).toContain('type="email"');
-    expect(html).toContain('autocomplete="current-password"');
+    expect(html).toContain('autoComplete="current-password"');
     expect(html).toContain("Проверяем способы входа…");
     expect(html).toContain('role="alert"');
     expect(html).toContain("Сессия завершилась. Войдите снова.");
