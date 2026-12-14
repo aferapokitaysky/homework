@@ -153,6 +153,42 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InviteeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InviterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InviterId");
+
+                    b.HasIndex("EventId", "InviteeId")
+                        .IsUnique();
+
+                    b.HasIndex("InviteeId", "Status", "CreatedAt");
+
+                    b.ToTable("event_invitations", (string)null);
+                });
+
             modelBuilder.Entity("Poruch.CoreApi.Domain.EventRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -533,6 +569,27 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventInvitation", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Domain.EventRecord", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("InviteeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("InviterId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -55,8 +55,17 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
             var approvedEventIds = db.ParticipationRequests.AsNoTracking()
                 .Where(request => request.UserId == userId && request.Status == ParticipationStatus.Approved)
                 .Select(request => request.EventId);
+            var invitedEventIds = db.EventInvitations.AsNoTracking()
+                .Join(db.Events.AsNoTracking(), invitation => invitation.EventId, eventRecord => eventRecord.Id,
+                    (invitation, eventRecord) => new { Invitation = invitation, Event = eventRecord })
+                .Where(item => item.Invitation.InviteeId == userId &&
+                    item.Invitation.Status == EventInvitationStatus.Pending &&
+                    db.Friendships.Any(friendship => friendship.Status == FriendshipStatus.Accepted &&
+                        ((friendship.UserIdA == item.Event.OrganizerId && friendship.UserIdB == userId) ||
+                         (friendship.UserIdB == item.Event.OrganizerId && friendship.UserIdA == userId))))
+                .Select(item => item.Invitation.EventId);
             query = query.Where(item => item.Visibility == EventVisibility.Public || canViewAllPrivate ||
-                item.OrganizerId == userId || approvedEventIds.Contains(item.Id));
+                item.OrganizerId == userId || approvedEventIds.Contains(item.Id) || invitedEventIds.Contains(item.Id));
         }
 
         if (mineOnly)
@@ -255,9 +264,15 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         var userId = CurrentUserId();
         if (userId is null) return false;
         if (item.OrganizerId == userId || User.IsInRole("admin") || User.IsInRole("moderator")) return true;
-        return await db.ParticipationRequests.AnyAsync(request => request.EventId == item.Id &&
+        if (await db.ParticipationRequests.AnyAsync(request => request.EventId == item.Id &&
             request.UserId == userId &&
-            request.Status == ParticipationStatus.Approved);
+            request.Status == ParticipationStatus.Approved)) return true;
+
+        return await db.EventInvitations.AnyAsync(invitation => invitation.EventId == item.Id &&
+            invitation.InviteeId == userId && invitation.Status == EventInvitationStatus.Pending &&
+            db.Friendships.Any(friendship => friendship.Status == FriendshipStatus.Accepted &&
+                ((friendship.UserIdA == item.OrganizerId && friendship.UserIdB == userId) ||
+                 (friendship.UserIdB == item.OrganizerId && friendship.UserIdA == userId))));
     }
 
     private Task<bool> CanManage(EventRecord item) => Task.FromResult(

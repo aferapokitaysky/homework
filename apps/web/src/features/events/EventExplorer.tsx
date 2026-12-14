@@ -10,6 +10,7 @@ import { Auth, Profile } from "@/features/account/Account";
 import { AdminPanel } from "@/features/admin/AdminPanel";
 import { request, type User } from "@/lib/http";
 import { ParticipationManagement } from "@/features/events/ParticipationManagement";
+import { EventInvitationInbox, EventInvitations } from "@/features/events/EventInvitations";
 import {
   demoEvents,
   filterEvents,
@@ -364,6 +365,12 @@ export function EventExplorer() {
           <div className="topbar-context"><span>АФИША ГОРОДА</span><strong>Киев</strong></div>
           <div className="topbar-actions">
             <span className="location-pill"><Icon name="pin" /> Киев, Украина</span>
+            {user && <EventInvitationInbox onAccepted={(eventId) => {
+              setEvents((current) => current.map((item) => item.id === eventId
+                ? { ...item, attendees: item.attendees + 1, participationStatus: "Approved" }
+                : item));
+              void loadEvents(1, false);
+            }} />}
             <button className="button button--dark" onClick={() => openEventEditor()}><Icon name="plus" /> Создать событие</button>
           </div>
         </header>
@@ -478,6 +485,9 @@ export function EventExplorer() {
                   <button className="quiet" onClick={() => setCancelConfirmId(selectedEvent.id)}>Отменить событие</button>
                 )}
               </>
+            )}
+            {isEventManager(selectedEvent, user) && (
+              <EventInvitations eventId={selectedEvent.id} canInvite />
             )}
             {isEventManager(selectedEvent, user) && (
               <ParticipationManagement
