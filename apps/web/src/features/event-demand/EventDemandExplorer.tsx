@@ -1,0 +1,292 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { errorText, RequestError, request, type User } from "@/lib/http";
+import styles from "./EventDemandExplorer.module.css";
+import {
+  buildDemandQuery,
+  demandCategories,
+  parseDemandPage,
+  toggleDemandVote,
+  validateDemandDraft,
+  type DemandCategory,
+  type EventDemand,
+} from "./eventDemand";
+
+const endpoint = "/event-demands";
+
+type EventDemandExplorerProps = {
+  user: User | null;
+  onRequestAuth: () => void;
+};
+
+export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorerProps) {
+  const [demands, setDemands] = useState<EventDemand[]>([]);
+  const [cityFilter, setCityFilter] = useState("");
+  const [settledCity, setSettledCity] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<DemandCategory | "all">("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState("");
+  const [loadMoreError, setLoadMoreError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+  const [cityDraft, setCityDraft] = useState("");
+  const [titleDraft, setTitleDraft] = useState("");
+  const [categoryDraft, setCategoryDraft] = useState<DemandCategory>("gathering");
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [votingId, setVotingId] = useState<string | null>(null);
+  const [voteError, setVoteError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const pageControllers = useRef(new Set<AbortController>());
+
+  const loadPage = useCallback(async (requestedPage: number, append: boolean, controller: AbortController) => {
+    const { signal } = controller;
+    if (append) {
+      setLoadingMore(true);
+      setLoadMoreError("");
+    }
+    else {
+      setLoading(true);
+      setLoadingMore(false);
+      setLoadMoreError("");
+      setError("");
+    }
+    try {
+      const query = buildDemandQuery(settledCity, categoryFilter, requestedPage);
+      const result = parseDemandPage(await request<unknown>(`${endpoint}?${query}`, "GET", undefined, signal));
+      setDemands((current) => append ? [...current, ...result.items] : result.items);
+      setPage(result.page);
+      setPageSize(result.pageSize);
+      setTotal(result.total);
+    } catch (cause) {
+      if (signal.aborted) return;
+      if (append) setLoadMoreError(errorText(cause));
+      else {
+        setDemands([]);
+        setError(errorText(cause));
+      }
+    } finally {
+      if (!signal.aborted) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+      pageControllers.current.delete(controller);
+    }
+  }, [categoryFilter, settledCity]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const activeController of pageControllers.current) activeController.abort();
+    pageControllers.current.clear();
+    pageControllers.current.add(controller);
+    void loadPage(1, false, controller);
+    return () => {
+      for (const activeController of pageControllers.current) activeController.abort();
+      pageControllers.current.clear();
+    };
+  }, [loadPage, refreshKey, user?.id]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledCity(cityFilter.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [cityFilter]);
+
+  async function createDemand(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    if (!user) {
+      setFormError("Войдите, чтобы предложить идею.");
+      onRequestAuth();
+      return;
+    }
+    const validation = validateDemandDraft({ title: titleDraft, city: cityDraft });
+    if (validation) {
+      setFormError(validation);
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError("");
+    setActionMessage("");
+    try {
+      await request(endpoint, "POST", {
+        title: titleDraft.trim(),
+        category: categoryDraft,
+        city: cityDraft.trim(),
+      });
+      setCityFilter(cityDraft.trim());
+      setCategoryFilter(categoryDraft);
+      setTitleDraft("");
+      setPage(1);
+      setActionMessage("Идея добавлена.");
+      setRefreshKey((value) => value + 1);
+    } catch (cause) {
+      if (cause instanceof RequestError && cause.status === 401) {
+        onRequestAuth();
+      }
+      setFormError(errorText(cause));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function toggleVote(demand: EventDemand) {
+    if (!user) {
+      setVoteError("Войдите, чтобы поддержать идею.");
+      onRequestAuth();
+      return;
+    }
+    if (votingId) return;
+
+    const previous = demand;
+    const next = toggleDemandVote(previous);
+    setVotingId(demand.id);
+    setVoteError("");
+    setDemands((current) => current.map((item) => item.id === demand.id ? next : item));
+    try {
+      await request<void>(`${endpoint}/${encodeURIComponent(demand.id)}/vote`, next.hasVoted ? "PUT" : "DELETE");
+    } catch (cause) {
+      setDemands((current) => current.map((item) => item.id === previous.id ? previous : item));
+      if (cause instanceof RequestError && cause.status === 401) {
+        onRequestAuth();
+      }
+      setVoteError(errorText(cause));
+    } finally {
+      setVotingId(null);
+    }
+  }
+
+  function loadMore() {
+    if (loadingMore || loading) return;
+    const controller = new AbortController();
+    pageControllers.current.add(controller);
+    void loadPage(page + 1, true, controller);
+  }
+
+  return (
+    <section className={styles.explorer} aria-labelledby="event-demand-title">
+      <header className={styles.header}>
+        <div>
+          <p className={styles.eyebrow}>Идеи для города</p>
+          <h1 id="event-demand-title">Чего не хватает рядом?</h1>
+          <p className={styles.intro}>Предложите встречу или поддержите ту, на которую сами бы пришли.</p>
+          {!user && <p className={styles.authNotice}>Чтобы предложить идею или проголосовать, <button type="button" onClick={onRequestAuth}>войдите в аккаунт</button>.</p>}
+        </div>
+      </header>
+
+      <div className={styles.layout} aria-busy={loading}>
+        <div className={styles.results}>
+          <div className={styles.filters}>
+            <label className={styles.cityFilter} htmlFor="demand-city-filter">
+              <span>Город</span>
+              <input id="demand-city-filter" value={cityFilter} maxLength={80} placeholder="Например, Кременчуг" onChange={(event) => setCityFilter(event.target.value)} />
+            </label>
+            <label className={styles.categoryFilter} htmlFor="demand-category-filter">
+              <span>Категория</span>
+              <select id="demand-category-filter" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as DemandCategory | "all")}>
+                <option value="all">Все категории</option>
+                {Object.entries(demandCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <div className={styles.listHeading}>
+            <h2>{cityFilter.trim() || "Все города"}</h2>
+            {!loading && !error && <span>{total} {pluralize(total, "идея", "идеи", "идей")}</span>}
+          </div>
+
+          {actionMessage && <p className={styles.success} role="status">{actionMessage}</p>}
+          {voteError && <p className={styles.error} role="alert">{voteError}</p>}
+
+          {loading ? (
+            <div className={styles.state} role="status">Загружаем идеи…</div>
+          ) : error ? (
+            <div className={styles.state}>
+              <p role="alert">{error}</p>
+              <button type="button" className={styles.secondaryButton} onClick={() => setRefreshKey((value) => value + 1)}>Повторить</button>
+            </div>
+          ) : demands.length === 0 ? (
+            <div className={styles.state}>
+              <h3>Пока таких идей нет</h3>
+              <p>Добавьте свою — возможно, её тоже ждут.</p>
+            </div>
+          ) : (
+            <>
+              <ul className={styles.demandList}>
+                {demands.map((demand) => (
+                  <li className={styles.demandCard} key={demand.id}>
+                    <div className={styles.demandCopy}>
+                      <span className={styles.category}>{demandCategories[demand.category]}</span>
+                      <h3>{demand.title}</h3>
+                      <p>{demand.city}</p>
+                    </div>
+                    <div className={styles.voteArea}>
+                      <span className={styles.voteCount}>{demand.voteCount} {pluralize(demand.voteCount, "человек", "человека", "человек")}</span>
+                      <button
+                        type="button"
+                        className={demand.hasVoted ? styles.votedButton : styles.voteButton}
+                        aria-pressed={demand.hasVoted}
+                        disabled={votingId === demand.id}
+                        onClick={() => void toggleVote(demand)}
+                      >
+                        {votingId === demand.id ? "Сохраняем…" : !user ? "Войти, чтобы голосовать" : demand.hasVoted ? "Убрать голос" : "Я бы пришёл"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {loadMoreError && <div className={styles.loadMoreError} role="alert">
+                <span>{loadMoreError}</span>
+                <button type="button" onClick={loadMore}>Повторить</button>
+              </div>}
+              {page * pageSize < total && (
+                <button type="button" className={styles.moreButton} disabled={loadingMore} onClick={loadMore}>
+                  {loadingMore ? "Загружаем…" : "Показать ещё"}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        <aside className={styles.createPanel} aria-labelledby="demand-create-title">
+          <h2 id="demand-create-title">Предложить идею</h2>
+          <p>Коротко напишите, что хотелось бы устроить и в каком городе.</p>
+          <form className={styles.form} onSubmit={createDemand}>
+            <label htmlFor="demand-title">Что устроить?
+              <input id="demand-title" value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} maxLength={120} minLength={3} placeholder="Например, вечер настольных игр" required />
+            </label>
+            <label htmlFor="demand-category">Категория
+              <select id="demand-category" value={categoryDraft} onChange={(event) => setCategoryDraft(event.target.value as DemandCategory)}>
+                {Object.entries(demandCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label htmlFor="demand-city">Город
+              <input id="demand-city" value={cityDraft} onChange={(event) => setCityDraft(event.target.value)} maxLength={80} minLength={2} placeholder="Например, Кременчуг" required />
+            </label>
+            {formError && <p className={styles.error} role="alert">{formError}</p>}
+            <button className={styles.primaryButton} type="submit" disabled={submitting}>
+              {submitting ? "Добавляем…" : "Добавить идею"}
+            </button>
+          </form>
+        </aside>
+      </div>
+
+    </section>
+  );
+}
+
+function pluralize(value: number, one: string, few: string, many: string): string {
+  const remainder = value % 100;
+  if (remainder >= 11 && remainder <= 14) return many;
+  switch (value % 10) {
+    case 1: return one;
+    case 2:
+    case 3:
+    case 4: return few;
+    default: return many;
+  }
+}
