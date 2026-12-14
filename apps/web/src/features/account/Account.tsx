@@ -102,7 +102,7 @@ export function Auth({ close, onUser, initialError = "" }: Props & { initialErro
   );
 }
 
-export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { user: User; onOpenPublicProfile: (userId: string) => void }) {
+export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefreshKey }: Props & { user: User; onOpenPublicProfile: (userId: string) => void; reviewRefreshKey: number }) {
   const [interests, setInterests] = useState<string[] | null>(null);
   const [showInterestsOnProfile, setShowInterestsOnProfile] = useState(false);
   const [error, setError] = useState("");
@@ -164,7 +164,7 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
         <div><strong>{user.displayName}</strong><span>{user.email}</span></div>
       </div>
 
-      <PendingEventReviews />
+      <PendingEventReviews refreshKey={reviewRefreshKey} />
 
       <form className="stack profile-form" onSubmit={saveProfile}>
         <label htmlFor="profile-display-name">Имя в профиле
