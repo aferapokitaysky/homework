@@ -14,7 +14,7 @@ public sealed record LoginRequest(
 
 public sealed record UserResponse(Guid Id, string Email, string DisplayName, IReadOnlyList<string> Roles);
 
-public sealed record AuthResponse(UserResponse User, string AccessToken, DateTimeOffset ExpiresAt);
+public sealed record AuthResponse(UserResponse User);
 
 public sealed record CreateEventRequest(
     [param: Required, MinLength(3), MaxLength(120)] string Title,

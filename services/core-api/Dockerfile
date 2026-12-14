@@ -16,5 +16,7 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 COPY --from=build /app/publish ./
+RUN mkdir -p /var/lib/poruch/data-protection \
+    && chown -R $APP_UID:$APP_UID /var/lib/poruch
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Poruch.CoreApi.dll"]

@@ -1,0 +1,73 @@
+export type EventFormValues = {
+  title: string;
+  description: string;
+  category: string;
+  visibility: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: string;
+  venue: string;
+};
+
+export type EventPayload = {
+  title: string;
+  description: string;
+  category: string;
+  visibility: "Public" | "Private";
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  venue: string;
+  latitude: number;
+  longitude: number;
+};
+
+export type EventPayloadResult = { payload: EventPayload; error: null } | { payload: null; error: string };
+
+export function prepareEventPayload(
+  values: EventFormValues,
+  point: [number, number] | null,
+  manualCoordinates: { latitude: string; longitude: string },
+  manual: boolean,
+  now = Date.now(),
+): EventPayloadResult {
+  const title = values.title.trim();
+  const startsAt = new Date(values.startsAt);
+  const endsAt = new Date(values.endsAt);
+  const latitude = manual ? Number(manualCoordinates.latitude) : point?.[1];
+  const longitude = manual ? Number(manualCoordinates.longitude) : point?.[0];
+
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt.getTime() <= now || endsAt <= startsAt) {
+    return { payload: null, error: "Укажите будущее время начала и окончание позже начала." };
+  }
+  if (title.length < 3 || title.length > 120) {
+    return { payload: null, error: "Название должно содержать от 3 до 120 символов." };
+  }
+  if (manual && (!manualCoordinates.latitude.trim() || !manualCoordinates.longitude.trim())) {
+    return { payload: null, error: "Укажите широту и долготу." };
+  }
+  if (latitude === undefined || longitude === undefined || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    return { payload: null, error: "Отметьте место на карте или укажите корректные координаты." };
+  }
+
+  const capacity = Number(values.capacity);
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10_000) {
+    return { payload: null, error: "Количество мест должно быть от 1 до 10 000." };
+  }
+
+  return {
+    payload: {
+      title,
+      description: values.description.trim(),
+      category: values.category,
+      visibility: values.visibility === "Private" ? "Private" : "Public",
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      capacity,
+      venue: values.venue.trim(),
+      latitude,
+      longitude,
+    },
+    error: null,
+  };
+}
