@@ -119,9 +119,28 @@ jobs:
         if: ${{ needs.changes.outputs.core == 'true' }}
         run: dotnet test services/core-api/Poruch.CoreApi.slnx --configuration Release
 
+      - name: Start Redis for Realtime tests
+        if: ${{ needs.changes.outputs.realtime == 'true' }}
+        run: |
+          docker run --detach --rm --name poruch-realtime-test-redis -p 6379:6379 redis:7-alpine
+          for attempt in $(seq 1 30); do
+            if docker exec poruch-realtime-test-redis redis-cli ping | grep -q PONG; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs poruch-realtime-test-redis
+          exit 1
+
       - name: Test Realtime service
         if: ${{ needs.changes.outputs.realtime == 'true' }}
+        env:
+          PORUCH_REDIS_TEST_CONNECTION: 127.0.0.1:6379
         run: dotnet test services/realtime/Poruch.Realtime.slnx --configuration Release
+
+      - name: Stop Redis for Realtime tests
+        if: ${{ always() && needs.changes.outputs.realtime == 'true' }}
+        run: docker rm --force poruch-realtime-test-redis || true
 
       - name: Set up Python
         if: ${{ needs.changes.outputs.ai == 'true' }}

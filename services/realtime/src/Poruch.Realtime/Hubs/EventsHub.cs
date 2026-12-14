@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 using Poruch.Realtime.Authentication;
 using Poruch.Realtime.Data;
 using Poruch.Realtime.Messaging;
+using Poruch.Realtime.Security;
 
 namespace Poruch.Realtime.Hubs;
 
@@ -12,8 +13,28 @@ namespace Poruch.Realtime.Hubs;
 public sealed class EventsHub(
     ChatMessageService messageService,
     RoomConnectionRegistry roomConnections,
+    IConnectionSlotService connectionSlots,
     ILogger<EventsHub> logger) : Hub
 {
+    public override async Task OnConnectedAsync()
+    {
+        var principal = Context.User;
+        if (principal is null || !await connectionSlots.TryAcquireAsync(principal, Context.ConnectionId))
+        {
+            throw new HubException("The connection limit was reached or realtime capacity is unavailable.");
+        }
+
+        try
+        {
+            await base.OnConnectedAsync();
+        }
+        catch
+        {
+            await connectionSlots.ReleaseAsync(principal, Context.ConnectionId);
+            throw;
+        }
+    }
+
     public async Task JoinEvent(Guid eventId)
     {
         if (eventId == Guid.Empty)
@@ -72,12 +93,22 @@ public sealed class EventsHub(
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        foreach (var eventId in roomConnections.GetEvents(Context.ConnectionId))
+        try
         {
-            roomConnections.Untrack(eventId, Context.ConnectionId);
+            if (Context.User is { } principal)
+            {
+                await connectionSlots.ReleaseAsync(principal, Context.ConnectionId);
+            }
         }
+        finally
+        {
+            foreach (var eventId in roomConnections.GetEvents(Context.ConnectionId))
+            {
+                roomConnections.Untrack(eventId, Context.ConnectionId);
+            }
 
-        await base.OnDisconnectedAsync(exception);
+            await base.OnDisconnectedAsync(exception);
+        }
     }
 
     public async Task<ChatMessageView> SendMessage(Guid eventId, string content, Guid clientMessageId)

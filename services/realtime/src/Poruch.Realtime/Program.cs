@@ -26,6 +26,7 @@ var coreBaseUrl = builder.Configuration["Core:BaseUrl"]
     ?? throw new InvalidOperationException("Core:BaseUrl is required.");
 var serviceToken = builder.Configuration["Core:ServiceToken"]
     ?? throw new InvalidOperationException("Core:ServiceToken is required.");
+var connectionLimitKey = builder.Configuration["Realtime:ConnectionLimitKey"] ?? serviceToken;
 var cookieEnabled = builder.Configuration.GetValue<bool>("Auth:Cookie:Enabled");
 var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
 
@@ -39,6 +40,11 @@ if (builder.Environment.IsProduction())
     if (serviceToken.Length < 32)
     {
         throw new InvalidOperationException("Core:ServiceToken must contain at least 32 characters in production.");
+    }
+
+    if (connectionLimitKey.Length < 32)
+    {
+        throw new InvalidOperationException("Realtime:ConnectionLimitKey must contain at least 32 characters in production.");
     }
 
     if (postgres.Contains("poruch-local-password", StringComparison.Ordinal))
@@ -73,6 +79,8 @@ if (cookieEnabled)
 
 var redisConnection = await ConnectionMultiplexer.ConnectAsync(redis);
 builder.Services.AddSingleton<IConnectionMultiplexer>(redisConnection);
+builder.Services.AddSingleton<IConnectionSlotStore, RedisConnectionSlotStore>();
+builder.Services.AddSingleton<IConnectionSlotService, ConnectionSlotService>();
 builder.Services.AddDbContext<RealtimeDbContext>(options => options.UseNpgsql(postgres));
 builder.Services.AddMemoryCache();
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
