@@ -7,6 +7,7 @@ import { EventChat } from "@/features/events/EventChat";
 import { EventEditor } from "@/features/events/EventEditor";
 import { ReportDialog } from "@/features/admin/ReportDialog";
 import { Auth, Profile } from "@/features/account/Account";
+import { PublicProfileDialog } from "@/features/public-profile/PublicProfileDialog";
 import { AdminPanel } from "@/features/admin/AdminPanel";
 import { request, type User } from "@/lib/http";
 import { ParticipationManagement } from "@/features/events/ParticipationManagement";
@@ -64,6 +65,7 @@ export function EventExplorer() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [publicProfileId, setPublicProfileId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<LocalEvent | undefined>();
   const [cancelConfirmId, setCancelConfirmId] = useState<string | null>(null);
@@ -530,7 +532,8 @@ export function EventExplorer() {
 
       {authOpen && <Auth initialError={authError} close={closeAuth} onUser={(nextUser) => { setUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вы вошли в аккаунт."); }} />}
       {reportEventId && <ReportDialog eventId={reportEventId} close={() => setReportEventId(null)} onSubmitted={() => { setReportEventId(null); setStatusMessage("Жалоба отправлена модераторам."); }} />}
-      {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser}/>}
+      {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser} onOpenPublicProfile={(userId)=>{setProfileOpen(false);setPublicProfileId(userId)}}/>}
+      {publicProfileId&&<PublicProfileDialog userId={publicProfileId} close={()=>setPublicProfileId(null)}/>}
       {user&&editorOpen&&<EventEditor event={editingEvent} close={()=>{setEditorOpen(false);setEditingEvent(undefined)}} save={event=>{setEvents(current=>editingEvent?current.map(item=>item.id===event.id?event:item):[event,...current]);setEditorOpen(false);setEditingEvent(undefined);setStatusMessage(editingEvent?"Событие обновлено.":"Событие опубликовано.")}}/>}
       {adminOpen&&<AdminPanel close={()=>setAdminOpen(false)}/>}
     </main>

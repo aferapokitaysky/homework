@@ -1,0 +1,24 @@
+.profile { display: grid; gap: 20px; min-width: min(100%, 360px); }
+.identity { display: flex; align-items: center; gap: 14px; }
+.identity h3 { margin: 0; color: #263d37; font-size: 18px; letter-spacing: -.35px; }
+.identity p { margin: 5px 0 0; color: #718583; font-size: 12px; }
+.avatar { display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; border-radius: 50%; background: #e8f0e3; color: #46644e; font-size: 20px; font-weight: 700; }
+.interests { display: grid; gap: 10px; padding-top: 17px; border-top: 1px solid #e9eeea; }
+.interests h4 { margin: 0; color: #395759; font-size: 13px; }
+.interests p { margin: 0; color: #718583; font-size: 12px; }
+.interests ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.interests li { padding: 7px 10px; border: 1px solid #e4ead9; border-radius: 999px; background: #f6f8ef; color: #51654d; font-size: 11px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button, .secondary, .primary, .retry { min-height: 39px; padding: 0 13px; border: 1px solid #dfe6ca; border-radius: 9px; background: #f6fadf; color: #4c5d25; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.actions .secondary, .secondary, .retry { border-color: #dce5df; background: white; color: #4d655e; }
+.actions button:disabled, .secondary:disabled, .primary:disabled, .retry:disabled { cursor: wait; opacity: .58; }
+.state { display: grid; gap: 10px; color: #718583; font-size: 12px; }
+.state p { margin: 0; }
+.error { margin: 0; color: #a33d31; font-size: 12px; }
+.retry { justify-self: start; }
+
+@media (max-width: 480px) {
+  .profile { min-width: 0; }
+  .actions { display: grid; grid-template-columns: 1fr; }
+  .actions button { width: 100%; }
+}

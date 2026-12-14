@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useState } from "react";
+import { Dialog } from "../Dialog";
+import { errorText, request } from "../../lib/http";
+import { categories } from "../../lib/events";
+import { parsePublicProfile, publicProfileActions, publicProfilePath, type PublicProfile } from "./publicProfile";
+import styles from "./PublicProfileDialog.module.css";
+
+function interestLabel(interest: string) {
+  return Object.entries(categories).find(([code]) => code === interest)?.[1] ?? interest;
+}
+
+export function PublicProfileDialog({ userId, close }: { userId: string; close: () => void }) {
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadProfile = useCallback(async (signal?: AbortSignal) => {
+    if (!signal?.aborted) setLoading(true);
+    setError("");
+    try {
+      const result = parsePublicProfile(await request<unknown>(publicProfilePath(userId), "GET", undefined, signal));
+      if (!signal?.aborted) setProfile(result);
+    } catch (cause) {
+      if (!signal?.aborted) setError(errorText(cause));
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadProfile(controller.signal);
+    return () => controller.abort();
+  }, [loadProfile]);
+
+  async function performAction(action: ReturnType<typeof publicProfileActions>[number]) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await request(action.path, action.method, action.body);
+      await loadProfile();
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog close={close} title="Профиль пользователя">
+      {loading && !profile ? (
+        <p className={styles.state} role="status">Загружаем профиль…</p>
+      ) : error && !profile ? (
+        <div className={styles.state}>
+          <p role="alert">{error}</p>
+          <button className={styles.secondary} type="button" onClick={() => void loadProfile()}>Повторить</button>
+        </div>
+      ) : profile ? (
+        <>
+          <PublicProfileCard profile={profile} busy={busy || loading} error={error} onAction={performAction} />
+          {loading && <p className={styles.state} role="status">Обновляем профиль…</p>}
+          {error && <button className={styles.retry} type="button" disabled={busy} onClick={() => void loadProfile()}>Обновить профиль</button>}
+        </>
+      ) : (
+        <p className={styles.state}>Профиль недоступен.</p>
+      )}
+    </Dialog>
+  );
+}
+
+export function PublicProfileCard({
+  profile,
+  busy,
+  error,
+  onAction,
+}: {
+  profile: PublicProfile;
+  busy: boolean;
+  error: string;
+  onAction: (action: ReturnType<typeof publicProfileActions>[number]) => void;
+}) {
+  const visibleInterests = profile.interests?.filter((interest) => interest.trim().length > 0) ?? [];
+
+  return (
+    <div className={styles.profile} aria-busy={busy}>
+      <header className={styles.identity}>
+        <span className={styles.avatar} aria-hidden="true">{profile.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
+        <div><h3>{profile.displayName}</h3><p>Профиль участника Poruch</p></div>
+      </header>
+
+      <section className={styles.interests} aria-labelledby="public-profile-interests">
+        <h4 id="public-profile-interests">Интересы</h4>
+        {visibleInterests.length > 0 ? (
+          <ul>{visibleInterests.map((interest) => <li key={interest}>{interestLabel(interest)}</li>)}</ul>
+        ) : (
+          <p>Интересы не указаны.</p>
+        )}
+      </section>
+
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <div className={styles.actions}>
+        {publicProfileActions(profile).map((action) => (
+          <button
+            key={action.id}
+            className={action.id === "follow" || action.id === "request" || action.id === "accept" ? styles.primary : styles.secondary}
+            type="button"
+            disabled={busy}
+            onClick={() => onAction(action)}
+          >{busy ? "Сохраняем…" : action.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}

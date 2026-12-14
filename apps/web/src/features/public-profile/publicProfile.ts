@@ -1,0 +1,93 @@
+export const friendshipStatuses = ["None", "PendingIncoming", "PendingOutgoing", "Accepted"] as const;
+
+export type FriendshipStatus = typeof friendshipStatuses[number];
+export type PublicProfile = {
+  id: string;
+  displayName: string;
+  interests: string[] | null;
+  isFollowing: boolean;
+  friendshipStatus: FriendshipStatus;
+};
+
+export type PublicProfileAction = {
+  id: "follow" | "unfollow" | "request" | "accept" | "reject" | "cancel" | "remove-friend";
+  label: string;
+  method: "PUT" | "DELETE" | "POST" | "PATCH";
+  path: string;
+  body?: { decision: "Accept" | "Reject" };
+};
+
+export function profileUpdatePayload(displayName: string, interests: string[], showInterestsOnProfile: boolean) {
+  return { displayName, interests, showInterestsOnProfile };
+}
+
+const statusSet = new Set<string>(friendshipStatuses);
+
+export function publicProfilePath(userId: string) {
+  return `/users/${encodeURIComponent(userId)}/profile`;
+}
+
+export function parsePublicProfile(value: unknown): PublicProfile {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Некорректный профиль.");
+
+  const profile = value as Record<string, unknown>;
+  if (
+    typeof profile.id !== "string" || !profile.id.trim() ||
+    typeof profile.displayName !== "string" || !profile.displayName.trim() ||
+    (profile.interests !== null && (!Array.isArray(profile.interests) || !profile.interests.every((item) => typeof item === "string"))) ||
+    typeof profile.isFollowing !== "boolean" ||
+    typeof profile.friendshipStatus !== "string" || !statusSet.has(profile.friendshipStatus)
+  ) {
+    throw new Error("Некорректный профиль.");
+  }
+
+  return {
+    id: profile.id,
+    displayName: profile.displayName,
+    interests: profile.interests as string[] | null,
+    isFollowing: profile.isFollowing,
+    friendshipStatus: profile.friendshipStatus as FriendshipStatus,
+  };
+}
+
+export function publicProfileActions(profile: PublicProfile): PublicProfileAction[] {
+  const actions: PublicProfileAction[] = [profile.isFollowing
+    ? { id: "unfollow", label: "Отписаться", method: "DELETE", path: followPath(profile.id) }
+    : { id: "follow", label: "Подписаться", method: "PUT", path: followPath(profile.id) }];
+
+  switch (profile.friendshipStatus) {
+    case "None":
+      actions.push({ id: "request", label: "Добавить в друзья", method: "POST", path: friendRequestPath(profile.id) });
+      break;
+    case "PendingIncoming":
+      actions.push(
+        { id: "accept", label: "Принять заявку", method: "PATCH", path: friendRequestDecisionPath(profile.id), body: { decision: "Accept" } },
+        { id: "reject", label: "Отклонить", method: "PATCH", path: friendRequestDecisionPath(profile.id), body: { decision: "Reject" } },
+      );
+      break;
+    case "PendingOutgoing":
+      actions.push({ id: "cancel", label: "Отменить заявку", method: "DELETE", path: friendRequestDecisionPath(profile.id) });
+      break;
+    case "Accepted":
+      actions.push({ id: "remove-friend", label: "Удалить из друзей", method: "DELETE", path: friendPath(profile.id) });
+      break;
+  }
+
+  return actions;
+}
+
+function followPath(userId: string) {
+  return `/users/${encodeURIComponent(userId)}/follow`;
+}
+
+function friendRequestPath(userId: string) {
+  return `/users/${encodeURIComponent(userId)}/friend-requests`;
+}
+
+function friendRequestDecisionPath(userId: string) {
+  return `/friend-requests/${encodeURIComponent(userId)}`;
+}
+
+function friendPath(userId: string) {
+  return `/users/${encodeURIComponent(userId)}/friend`;
+}

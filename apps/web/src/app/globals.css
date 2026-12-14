@@ -81,6 +81,11 @@ dialog:not(.detail-backdrop):not(.modal-backdrop):has(.panel) { width: min(860px
 .profile-summary > div span { overflow: hidden; color: #718583; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .profile-form { margin-top: 3px; }
 .profile-interests-state { display: grid; gap: 6px; color: #718583; font-size: 11px; }
+.profile-visibility-setting { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px; border: 1px solid #e5ece7; border-radius: 10px; background: #f8faf8; }
+.profile-visibility-setting input { margin-top: 2px; }
+.profile-visibility-setting span { display: grid; gap: 4px; }
+.profile-visibility-setting strong { color: #304b44; font-size: 12px; }
+.profile-visibility-setting small { color: #718583; font-size: 11px; font-weight: 450; line-height: 1.45; }
 .profile-signout { min-height: 38px; justify-self: start; padding: 0 3px; border: 0; background: transparent; color: #8c5950; font-size: 11px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .profile-signout:disabled { opacity: .55; cursor: wait; }
 

@@ -50,7 +50,7 @@ function formattedDate(value: string, section: Section) {
   return `Подписка с ${day}`;
 }
 
-export function SocialRelationships({ userId }: { userId: string }) {
+export function SocialRelationships({ userId, onOpenProfile }: { userId: string; onOpenProfile: (userId: string) => void }) {
   const [pages, setPages] = useState<Pages>(emptyPages);
   const [active, setActive] = useState<Section>("followers");
   const [loading, setLoading] = useState(true);
@@ -157,7 +157,9 @@ export function SocialRelationships({ userId }: { userId: string }) {
             <div className={styles.person}>
               <span className={styles.avatar} aria-hidden="true">{person.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
               <div className={styles.identity}>
-                <span className={styles.name}>{person.displayName}</span>
+                <button className={styles.profileLink} type="button" onClick={() => onOpenProfile(person.id)} aria-label={`Открыть профиль: ${person.displayName}`}>
+                  {person.displayName}
+                </button>
                 {date && <time className={styles.date} dateTime={person.connectedAt}>{date}</time>}
               </div>
             </div>
