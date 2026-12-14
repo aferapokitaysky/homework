@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventIdFromSlug, eventSlug, parsePublicEvent } from "./publicEvent";
+import { eventIdFromSlug, eventSlug, parsePublicEvent, parsePublicEventRating } from "./publicEvent";
 
 const event = {
   id: "46b72b3a-42d7-49fa-86e9-72ee742f09ba",
@@ -34,6 +34,29 @@ describe("public event pages", () => {
     expect(slug).toBe(`нічна-музика-${event.id}`);
     expect(eventIdFromSlug(slug)).toBe(event.id);
     expect(eventIdFromSlug("not-an-event-id")).toBeNull();
+  });
+
+  it("parses public organizer details and keeps ratings independent", () => {
+    const parsed = parsePublicEvent({
+      ...event,
+      organizerDisplayName: "Организатор",
+      organizerRatingAverage: 4.6,
+      organizerRatingCount: 8,
+    });
+
+    expect(parsed).toMatchObject({
+      organizerDisplayName: "Организатор",
+      organizerRatingAverage: 4.6,
+      organizerRatingCount: 8,
+      eventRatingAverage: null,
+      eventRatingCount: 0,
+    });
+  });
+
+  it("reads event review aggregates without accepting invalid values", () => {
+    expect(parsePublicEventRating({ eventRatingAverage: 4.25, eventRatingCount: 4 })).toEqual({ average: 4.25, count: 4 });
+    expect(parsePublicEventRating({ eventRatingAverage: 8, eventRatingCount: 3 })).toEqual({ average: null, count: 3 });
+    expect(parsePublicEventRating({ eventRatingAverage: 5, eventRatingCount: -1 })).toEqual({ average: null, count: 0 });
   });
 
 });

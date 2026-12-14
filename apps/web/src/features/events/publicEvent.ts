@@ -3,7 +3,17 @@ import { normalizeEvent, type LocalEvent } from "../../lib/events";
 export type PublicEvent = LocalEvent & {
   status: "Published";
   organizerId: string;
+  organizerDisplayName?: string;
+  organizerRatingAverage: number | null;
+  organizerRatingCount: number;
+  eventRatingAverage: number | null;
+  eventRatingCount: number;
   capacity: number;
+};
+
+export type PublicEventRatingSummary = {
+  average: number | null;
+  count: number;
 };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -18,7 +28,38 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
   if (typeof record.capacity !== "number" || !Number.isSafeInteger(record.capacity) || record.capacity < 1) return null;
   if (!event.endsAt || !Number.isFinite(Date.parse(event.endsAt)) || Date.parse(event.endsAt) <= Date.parse(event.startsAt)) return null;
 
-  return { ...event, visibility: "public", status: "Published", organizerId: record.organizerId, capacity: record.capacity };
+  const organizerRating = parseRatingSummary(record.organizerRatingAverage, record.organizerRatingCount);
+  const organizerDisplayName = typeof record.organizerDisplayName === "string" && record.organizerDisplayName.trim()
+    ? record.organizerDisplayName.trim()
+    : undefined;
+
+  return {
+    ...event,
+    visibility: "public",
+    status: "Published",
+    organizerId: record.organizerId,
+    organizerDisplayName,
+    organizerRatingAverage: organizerRating.average,
+    organizerRatingCount: organizerRating.count,
+    eventRatingAverage: null,
+    eventRatingCount: 0,
+    capacity: record.capacity,
+  };
+}
+
+export function parsePublicEventRating(value: unknown): PublicEventRatingSummary | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  return parseRatingSummary(record.eventRatingAverage, record.eventRatingCount);
+}
+
+function parseRatingSummary(averageValue: unknown, countValue: unknown): PublicEventRatingSummary {
+  const count = typeof countValue === "number" && Number.isSafeInteger(countValue) && countValue >= 0 ? countValue : 0;
+  const average = typeof averageValue === "number" && Number.isFinite(averageValue) && averageValue >= 1 && averageValue <= 5
+    ? averageValue
+    : null;
+
+  return { average: count > 0 ? average : null, count };
 }
 
 export function eventSlug(title: string, id: string): string {

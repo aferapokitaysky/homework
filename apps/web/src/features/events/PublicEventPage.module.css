@@ -177,6 +177,53 @@
   font-size: 15px;
 }
 
+.organizerName {
+  display: block;
+  font-size: 14px;
+}
+
+.ratings {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.ratingRow,
+.ratingValue {
+  display: flex;
+  align-items: center;
+}
+
+.ratingRow {
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ratingValue {
+  gap: 6px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.stars {
+  background: linear-gradient(90deg, #e8a619 var(--rating), #d9dde5 var(--rating));
+  background-clip: text;
+  color: transparent;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.ratingCount,
+.noRating {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .capacity {
   display: flex;
   justify-content: space-between;

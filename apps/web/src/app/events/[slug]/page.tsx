@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import type { CSSProperties } from "react";
 import { PublicEventMap } from "@/features/events/PublicEventMap";
 import { PublicEventShare } from "@/features/events/PublicEventShare";
-import { eventIdFromSlug, eventSlug, parsePublicEvent } from "@/features/events/publicEvent";
+import { eventIdFromSlug, eventSlug, parsePublicEvent, parsePublicEventRating } from "@/features/events/publicEvent";
 import { getDirectionsUrl, getEventStatus } from "@/features/events/eventPresentation";
 import { formatEventDate } from "@/lib/events";
 import { serverSiteUrl } from "@/lib/siteUrl";
@@ -11,7 +12,7 @@ import styles from "@/features/events/PublicEventPage.module.css";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
-async function loadEvent(slug: string) {
+async function loadEvent(slug: string, includeRating = false) {
   const eventId = eventIdFromSlug(slug);
   if (!eventId) return null;
 
@@ -24,12 +25,45 @@ async function loadEvent(slug: string) {
   if (!response || response.status === 404) return null;
   if (!response.ok) throw new Error(`Core API event request failed with ${response.status}`);
 
-  return parsePublicEvent(await response.json().catch(() => null));
+  const event = parsePublicEvent(await response.json().catch(() => null));
+  if (!event || !includeRating) return event;
+
+  const ratingResponse = await fetch(`${apiBase}/events/${encodeURIComponent(eventId)}/reviews?page=1&pageSize=1`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  const rating = ratingResponse?.ok
+    ? parsePublicEventRating(await ratingResponse.json().catch(() => null))
+    : null;
+
+  return {
+    ...event,
+    eventRatingAverage: rating?.average ?? null,
+    eventRatingCount: rating?.count ?? 0,
+  };
+}
+
+function RatingRow({ label, average, count }: { label: string; average: number | null; count: number }) {
+  const formattedAverage = average?.toLocaleString("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  return (
+    <div className={styles.ratingRow}>
+      <span>{label}</span>
+      {formattedAverage ? (
+        <span className={styles.ratingValue} aria-label={`${label}: ${formattedAverage} из 5, ${count} оценок`}>
+          <span className={styles.stars} style={{ "--rating": `${(average ?? 0) * 20}%` } as CSSProperties} aria-hidden="true">★★★★★</span>
+          <strong>{formattedAverage}</strong>
+          <span className={styles.ratingCount}>{count} оценок</span>
+        </span>
+      ) : <span className={styles.noRating}>Пока нет оценок</span>}
+    </div>
+  );
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const event = await loadEvent(slug);
+  const event = await loadEvent(slug, true);
   if (!event) return { robots: { index: false, follow: false } };
 
   const canonical = `/events/${eventSlug(event.title, event.id)}`;
@@ -99,6 +133,11 @@ export default async function PublicEventPage({ params }: PageProps) {
           <PublicEventMap event={event} />
           <section className={styles.organizer}>
             <h2>Организатор</h2>
+            <strong className={styles.organizerName}>{event.organizerDisplayName || "Профиль организатора"}</strong>
+            <div className={styles.ratings} aria-label="Оценки участников">
+              <RatingRow label="Событие" average={event.eventRatingAverage} count={event.eventRatingCount} />
+              <RatingRow label="Организатор" average={event.organizerRatingAverage} count={event.organizerRatingCount} />
+            </div>
             <div className={styles.capacity}><span>Свободные места</span><strong>{Math.max(0, event.capacity - event.attendees)}</strong></div>
           </section>
         </aside>
