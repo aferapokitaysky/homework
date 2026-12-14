@@ -2,6 +2,7 @@ import "@fontsource-variable/manrope";
 import type { Metadata } from "next";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
+import { SiteFooter } from "@/features/legal/SiteFooter";
 
 export const metadata: Metadata = {
   title: "Поруч — события рядом",
@@ -11,7 +12,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ru">
-      <body>{children}</body>
+      <body>
+        {children}
+        <SiteFooter />
+      </body>
     </html>
   );
 }

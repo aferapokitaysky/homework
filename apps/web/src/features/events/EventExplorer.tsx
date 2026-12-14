@@ -560,7 +560,6 @@ export function EventExplorer() {
           </div>
         </section>
 
-        <footer className="page-footer"><span>Поруч · события рядом</span><span>© {new Date().getFullYear()}</span></footer>
       </section>
 
       {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} />}
