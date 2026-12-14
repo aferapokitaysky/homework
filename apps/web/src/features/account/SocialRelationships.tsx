@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorText, request } from "@/lib/http";
 import {
-  friendPath,
-  friendRequestDecisionPath,
-  friendRequestPath,
   friendRequestsPath,
-  followPath,
   mergeSocialPageResults,
   parseSocialPage,
+  relationshipActions,
+  relationshipState,
+  relationshipStatus,
   socialListPath,
   type SocialPages,
   type SocialPage,
@@ -39,6 +38,16 @@ async function loadSection(userId: string, section: Section, page: number, signa
     ? friendRequestsPath(section, page)
     : socialListPath(userId, section, page);
   return parseSocialPage(await request<unknown>(path, "GET", undefined, signal));
+}
+
+function formattedDate(value: string, section: Section) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const day = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" }).format(date);
+  if (section === "incoming") return `Получена ${day}`;
+  if (section === "outgoing") return `Отправлена ${day}`;
+  if (section === "friends") return `Друзья с ${day}`;
+  return `Подписка с ${day}`;
 }
 
 export function SocialRelationships({ userId }: { userId: string }) {
@@ -103,49 +112,59 @@ export function SocialRelationships({ userId }: { userId: string }) {
     }
   }
 
-  const followingIds = new Set(pages.following.items.map(person => person.id));
-  const friendIds = new Set(pages.friends.items.map(person => person.id));
-  const outgoingIds = new Set(pages.outgoing.items.map(person => person.id));
-  const incomingIds = new Set(pages.incoming.items.map(person => person.id));
   const people = pages[active].items;
 
   function actions(person: SocialUser) {
-    if (active === "incoming") return <>
-      <button type="button" disabled={busy} onClick={() => void perform(() => request(friendRequestDecisionPath(person.id), "PATCH", { decision: "Accept" }))}>Принять</button>
-      <button type="button" className={styles.secondary} disabled={busy} onClick={() => void perform(() => request(friendRequestDecisionPath(person.id), "PATCH", { decision: "Reject" }))}>Отклонить</button>
-    </>;
-    if (active === "outgoing") return <button type="button" className={styles.secondary} disabled={busy} onClick={() => void perform(() => request(friendRequestDecisionPath(person.id), "DELETE"))}>Отменить заявку</button>;
-    if (active === "friends") return <button type="button" className={styles.secondary} disabled={busy} onClick={() => void perform(() => request(friendPath(person.id), "DELETE"))}>Удалить из друзей</button>;
+    const state = relationshipState(person.id, pages);
+    const availableActions = relationshipActions(active, person.id, person.displayName, state);
+    const status = relationshipStatus(state);
     return <>
-      {active === "followers" && !followingIds.has(person.id) && <button type="button" disabled={busy} onClick={() => void perform(() => request(followPath(person.id), "PUT"))}>Подписаться</button>}
-      {active === "following" && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void perform(() => request(followPath(person.id), "DELETE"))}>Отписаться</button>}
-      {!friendIds.has(person.id) && !outgoingIds.has(person.id) && !incomingIds.has(person.id) && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void perform(() => request(friendRequestPath(person.id), "POST"))}>Добавить в друзья</button>}
-      {outgoingIds.has(person.id) && <span className={styles.pending}>Заявка отправлена</span>}
-      {incomingIds.has(person.id) && <span className={styles.pending}>Есть входящая заявка</span>}
-      {friendIds.has(person.id) && <span className={styles.pending}>Вы друзья</span>}
+      {status && <span className={styles.pending}>{status}</span>}
+      {availableActions.map(action => <button
+        key={action.id}
+        type="button"
+        className={action.style === "secondary" ? styles.secondary : styles.primary}
+        aria-label={action.accessibleLabel}
+        disabled={busy}
+        onClick={() => void perform(() => request(action.path, action.method, action.body))}
+      >{action.label}</button>)}
     </>;
   }
 
   return <section className={styles.section} aria-label="Подписки и дружба">
-    <h3>Связи</h3>
+    <header className={styles.heading}>
+      <div><h3>Связи</h3><p>Подписки и заявки в друзья</p></div>
+    </header>
     <nav className={styles.tabs} aria-label="Списки связей">
       {sections.map(section => <button
         key={section.id}
         type="button"
         className={active === section.id ? styles.activeTab : ""}
         aria-pressed={active === section.id}
+        aria-label={`${section.label}: ${pages[section.id].total}`}
         onClick={() => setActive(section.id)}
       >{section.label}<span>{pages[section.id].total}</span></button>)}
     </nav>
     {error && <div className={styles.error} role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => void perform(() => refresh())}>Повторить</button></div>}
-    {loading ? <p className={styles.message}>Загружаем связи…</p> : failedSections.includes(active)
-      ? <p className={styles.message}>Список не загружен. Повторите попытку.</p>
-      : people.length === 0
-      ? <p className={styles.message}>{active === "incoming" || active === "outgoing" ? "Заявок пока нет." : "В этом списке пока никого нет."}</p>
-      : <ul className={styles.people}>{people.map(person => <li key={person.id}>
-        <span className={styles.name}>{person.displayName}</span>
-        <div className={styles.actions}>{actions(person)}</div>
-      </li>)}</ul>}
+    <div className={styles.content} aria-busy={loading || busy} aria-live="polite">
+      {loading ? <p className={styles.message}>Загружаем связи…</p> : failedSections.includes(active)
+        ? <p className={styles.message}>Список не загружен. Повторите попытку.</p>
+        : people.length === 0
+        ? <p className={styles.message}>{active === "incoming" || active === "outgoing" ? "Заявок пока нет." : "В этом списке пока никого нет."}</p>
+        : <ul className={styles.people}>{people.map(person => {
+          const date = formattedDate(person.connectedAt, active);
+          return <li key={person.id}>
+            <div className={styles.person}>
+              <span className={styles.avatar} aria-hidden="true">{person.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
+              <div className={styles.identity}>
+                <span className={styles.name}>{person.displayName}</span>
+                {date && <time className={styles.date} dateTime={person.connectedAt}>{date}</time>}
+              </div>
+            </div>
+            <div className={styles.actions}>{actions(person)}</div>
+          </li>;
+        })}</ul>}
+    </div>
     {!loading && pages[active].items.length < pages[active].total && <button className={styles.more} type="button" disabled={busy} onClick={() => void loadMore()}>{busy ? "Загружаем…" : "Показать ещё"}</button>}
   </section>;
 }

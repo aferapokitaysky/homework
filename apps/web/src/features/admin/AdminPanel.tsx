@@ -1,61 +1,244 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock3, RefreshCw, X } from "lucide-react";
 import { Dialog } from "../Dialog";
 import { listReports, moderateReport, reportError, type Decision, type Report } from "./reports";
+import { reportCountWord, reportStatusLabel, reportTargetLabel } from "./moderationPresentation";
+import styles from "./AdminPanel.module.css";
+
+const pageSize = 20;
 
 export function AdminPanel({ close }: { close: () => void }) {
   const [items, setItems] = useState<Report[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busyId, setBusyId] = useState("");
   const [decision, setDecision] = useState<{ id: string; status: Decision } | null>(null);
   const [resolution, setResolution] = useState("");
-  const refresh = useCallback(async (signal: AbortSignal) => {
+  const resolutionRef = useRef<HTMLTextAreaElement>(null);
+  const reportRefs = useRef(new Map<string, HTMLLIElement>());
+  const returnFocusId = useRef("");
+  const requestRef = useRef<AbortController | null>(null);
+
+  const refresh = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoading(true);
+    setLoadError("");
     try {
-      const result = await listReports(page, signal);
+      const result = await listReports(page, controller.signal);
       setItems(result.items);
       setTotal(result.total);
-      setMessage("");
+    } catch (error) {
+      if (!controller.signal.aborted) setLoadError(reportError(error, "Не удалось загрузить жалобы."));
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
     }
-    catch (error) { if (!signal.aborted) setMessage(reportError(error, "Не удалось загрузить жалобы.")); }
-    finally { if (!signal.aborted) setLoading(false); }
   }, [page]);
-  useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort(); }, [refresh]);
+
+  useEffect(() => {
+    void refresh();
+    return () => requestRef.current?.abort();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (decision) resolutionRef.current?.focus();
+    else if (returnFocusId.current) {
+      reportRefs.current.get(returnFocusId.current)?.focus();
+      returnFocusId.current = "";
+    }
+  }, [decision]);
+
   async function decide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!decision || busy) return;
-    setBusy(decision.id); setMessage("");
+    if (!decision || busyId) return;
+    setBusyId(decision.id);
+    setActionError("");
     try {
       const updated = await moderateReport(decision.id, decision.status, resolution);
-      setItems(current => current.map(report => report.id === decision.id ? updated : report));
+      setItems(current => current.map(report => report.id === updated.id ? updated : report));
       setDecision(null);
       setResolution("");
+    } catch (error) {
+      setActionError(reportError(error, "Не удалось сохранить решение."));
+    } finally {
+      setBusyId("");
     }
-    catch (error) { setMessage(reportError(error, "Не удалось сохранить решение.")); }
-    finally { setBusy(""); }
   }
-  return <Dialog close={close} title="Очередь модерации"><div className="stack">
-    <button className="quiet" disabled={loading} onClick={() => { const controller = new AbortController(); void refresh(controller.signal); }}>Обновить список</button>
-    {message && <p className="error" role="alert">{message}</p>}
-    {loading ? <p>Загружаем жалобы…</p> : items.length === 0 ? <p>Жалоб пока нет.</p> : items.map(report => <article className="moderation-card" key={report.id}>
-      <p>{report.reason}</p>
-      <small>{report.targetType} · {report.targetId} · {new Date(report.createdAt).toLocaleString("ru-RU")}</small>
-      <p>Статус: {report.status === "Open" ? "Открыта" : report.status === "Resolved" ? "Решена" : "Отклонена"}</p>
-      {report.resolution && <p>Решение: {report.resolution}</p>}
-      {report.status === "Open" && (decision?.id === report.id ? <form className="stack" onSubmit={decide}>
-        <label htmlFor={`resolution-${report.id}`}>{decision.status === "Resolved" ? "Принятое решение" : "Причина отклонения"}</label>
-        <textarea id={`resolution-${report.id}`} value={resolution} onChange={event => setResolution(event.target.value)} minLength={3} maxLength={1000} rows={3} required />
-        <div className="pair"><button className="primary" disabled={Boolean(busy)}>{busy ? "Сохраняем…" : "Сохранить решение"}</button><button type="button" className="quiet" disabled={Boolean(busy)} onClick={() => { setDecision(null); setResolution(""); }}>Отмена</button></div>
-      </form> : <div className="pair"><button className="primary" disabled={Boolean(busy)} onClick={() => setDecision({ id: report.id, status: "Resolved" })}>Решить</button><button className="quiet" disabled={Boolean(busy)} onClick={() => setDecision({ id: report.id, status: "Dismissed" })}>Отклонить</button></div>)}
-    </article>)}
-    {!loading && total > 20 && <nav className="pair" aria-label="Страницы жалоб">
-      <button className="quiet" disabled={page <= 1} onClick={() => setPage(current => current - 1)}>Назад</button>
-      <span>Страница {page} из {Math.ceil(total / 20)}</span>
-      <button className="quiet" disabled={page >= Math.ceil(total / 20)} onClick={() => setPage(current => current + 1)}>Дальше</button>
-    </nav>}
-  </div></Dialog>;
+
+  function cancelDecision() {
+    returnFocusId.current = decision?.id ?? "";
+    setDecision(null);
+    setResolution("");
+    setActionError("");
+  }
+
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const firstItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastItem = Math.min(page * pageSize, total);
+
+  return (
+    <Dialog close={close} title="Модерация жалоб">
+      <section className={styles.panel} aria-label="Очередь жалоб">
+        <header className={styles.heading}>
+          <div>
+            <p className={styles.eyebrow}>РАБОЧЕЕ ПРОСТРАНСТВО</p>
+            <h2>Жалобы</h2>
+            <p className={styles.description}>Проверьте контекст и зафиксируйте решение по каждой жалобе.</p>
+          </div>
+          <button className={styles.refresh} type="button" onClick={() => void refresh()} disabled={loading}>
+            <RefreshCw aria-hidden="true" size={16} className={loading ? styles.spinning : undefined} />
+            <span>{loading ? "Обновляем" : "Обновить"}</span>
+          </button>
+        </header>
+
+        <div className={styles.listHeader}>
+          <h3>Очередь рассмотрения</h3>
+          <span className={styles.total}>{total} {reportCountWord(total)}</span>
+        </div>
+
+        {actionError && (
+          <div className={styles.alert} role="alert">
+            <AlertCircle aria-hidden="true" size={18} />
+            <span>{actionError}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className={styles.state} role="status" aria-live="polite">
+            <span className={styles.spinner} aria-hidden="true" />
+            <span>Загружаем жалобы…</span>
+          </div>
+        ) : loadError ? (
+          <div className={styles.state}>
+            <span className={styles.stateIcon}><AlertCircle aria-hidden="true" size={21} /></span>
+            <h3>Не удалось загрузить очередь</h3>
+            <p>{loadError}</p>
+            <button className={styles.retry} type="button" onClick={() => void refresh()}>
+              <RefreshCw aria-hidden="true" size={15} /> Повторить
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className={styles.state}>
+            <span className={styles.stateIcon}><Check aria-hidden="true" size={21} /></span>
+            <h3>Жалоб пока нет</h3>
+            <p>Когда появятся обращения, они будут показаны здесь.</p>
+          </div>
+        ) : (
+          <>
+            <ol className={styles.reportList} aria-label="Список жалоб">
+              {items.map(report => {
+                const isEditing = decision?.id === report.id;
+                const isBusy = busyId === report.id;
+                return (
+                  <li
+                    className={styles.report}
+                    key={report.id}
+                    ref={element => {
+                      if (element) reportRefs.current.set(report.id, element);
+                      else reportRefs.current.delete(report.id);
+                    }}
+                    tabIndex={-1}
+                  >
+                    <div className={styles.reportTop}>
+                      <span className={`${styles.status} ${report.status === "Open" ? styles.open : styles.closed}`}>
+                        {report.status === "Open" ? <Clock3 aria-hidden="true" size={13} /> : <Check aria-hidden="true" size={13} />}
+                        {reportStatusLabel(report.status)}
+                      </span>
+                      <time className={styles.date} dateTime={report.createdAt}>
+                        {new Date(report.createdAt).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" })}
+                      </time>
+                    </div>
+                    <div className={styles.reportMeta}>
+                      <span>{reportTargetLabel(report.targetType)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className={styles.targetId}>ID {report.targetId}</span>
+                    </div>
+                    <p className={styles.reason}>{report.reason}</p>
+
+                    {report.resolution && (
+                      <div className={styles.resolution}>
+                        <strong>Решение модератора</strong>
+                        <p>{report.resolution}</p>
+                      </div>
+                    )}
+
+                    {report.status === "Open" && (isEditing ? (
+                      <form className={styles.decisionForm} onSubmit={decide}>
+                        <label htmlFor={`resolution-${report.id}`}>
+                          {decision.status === "Resolved" ? "Решение" : "Причина отклонения"}
+                        </label>
+                        <textarea
+                          ref={resolutionRef}
+                          id={`resolution-${report.id}`}
+                          value={resolution}
+                          onChange={event => setResolution(event.target.value)}
+                          minLength={3}
+                          maxLength={1000}
+                          rows={3}
+                          required
+                          aria-describedby={`resolution-help-${report.id}`}
+                          disabled={isBusy}
+                        />
+                        <p className={styles.fieldHint} id={`resolution-help-${report.id}`}>
+                          Укажите обоснование от 3 до 1000 символов.
+                        </p>
+                        <div className={styles.formActions}>
+                          <button className={styles.submit} type="submit" disabled={isBusy || resolution.trim().length < 3}>
+                            {isBusy ? "Сохраняем…" : "Сохранить решение"}
+                          </button>
+                          <button className={styles.cancel} type="button" onClick={cancelDecision} disabled={Boolean(busyId)}>
+                            Отмена
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className={styles.actions}>
+                        <button
+                          className={styles.resolve}
+                          type="button"
+                          disabled={Boolean(busyId)}
+                        onClick={() => { returnFocusId.current = report.id; setActionError(""); setResolution(""); setDecision({ id: report.id, status: "Resolved" }); }}
+                        >
+                          <Check aria-hidden="true" size={16} /> Решить
+                        </button>
+                        <button
+                          className={styles.dismiss}
+                          type="button"
+                          disabled={Boolean(busyId)}
+                          onClick={() => { returnFocusId.current = report.id; setActionError(""); setResolution(""); setDecision({ id: report.id, status: "Dismissed" }); }}
+                        >
+                          <X aria-hidden="true" size={16} /> Отклонить
+                        </button>
+                      </div>
+                    ))}
+                  </li>
+                );
+              })}
+            </ol>
+
+            {total > pageSize && (
+              <nav className={styles.pagination} aria-label="Страницы очереди жалоб">
+                <p aria-live="polite">Показаны {firstItem}–{lastItem} из {total}</p>
+                <div>
+                  <button type="button" aria-label="Предыдущая страница" disabled={page <= 1 || loading} onClick={() => setPage(current => current - 1)}>
+                    <ChevronLeft aria-hidden="true" size={18} />
+                  </button>
+                  <span>Страница {page} из {pageCount}</span>
+                  <button type="button" aria-label="Следующая страница" disabled={page >= pageCount || loading} onClick={() => setPage(current => current + 1)}>
+                    <ChevronRight aria-hidden="true" size={18} />
+                  </button>
+                </div>
+              </nav>
+            )}
+          </>
+        )}
+      </section>
+    </Dialog>
+  );
 }

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   friendPath,
   mergeSocialPageResults,
+  relationshipActions,
+  relationshipState,
+  relationshipStatus,
   friendRequestDecisionPath,
   friendRequestPath,
   friendRequestsPath,
@@ -71,5 +74,67 @@ describe("social connection page parsing", () => {
   it("falls back to an empty page for malformed top-level data", () => {
     expect(parseSocialPage(null)).toEqual({ items: [], page: 1, pageSize: 50, total: 0 });
     expect(parseSocialPage({ items: [], total: -1 })).toEqual({ items: [], page: 1, pageSize: 50, total: 0 });
+  });
+});
+
+describe("social relationship actions", () => {
+  const clearState = { following: false, friend: false, incomingRequest: false, outgoingRequest: false };
+
+  it("offers accept and reject for an incoming request using the recipient route", () => {
+    const actions = relationshipActions("incoming", "user/one", "Анна", clearState);
+
+    expect(actions.map(action => action.id)).toEqual(["accept-request", "reject-request"]);
+    expect(actions.map(action => [action.method, action.path, action.body])).toEqual([
+      ["PATCH", "/friend-requests/user%2Fone", { decision: "Accept" }],
+      ["PATCH", "/friend-requests/user%2Fone", { decision: "Reject" }],
+    ]);
+    expect(actions.map(action => action.accessibleLabel)).toEqual([
+      "Принять заявку от Анна",
+      "Отклонить заявку от Анна",
+    ]);
+  });
+
+  it("only offers cancellation for an outgoing request", () => {
+    const actions = relationshipActions("outgoing", "user-2", "Илья", clearState);
+
+    expect(actions).toEqual([expect.objectContaining({
+      id: "cancel-request",
+      method: "DELETE",
+      path: "/friend-requests/user-2",
+      accessibleLabel: "Отменить заявку для Илья",
+    })]);
+  });
+
+  it("keeps follow and friendship requests distinct and prevents duplicate requests", () => {
+    const followerActions = relationshipActions("followers", "user-3", "Оля", clearState);
+    expect(followerActions.map(action => action.id)).toEqual(["follow", "request-friendship"]);
+
+    const pendingActions = relationshipActions("followers", "user-3", "Оля", {
+      ...clearState,
+      following: true,
+      outgoingRequest: true,
+    });
+    expect(pendingActions).toEqual([]);
+    expect(relationshipStatus({ ...clearState, outgoingRequest: true })).toBe("Заявка отправлена");
+  });
+
+  it("derives relationship state from the corresponding paged lists", () => {
+    const emptyPage = { items: [], page: 1, pageSize: 50, total: 0 };
+    const pages: SocialPages = {
+      followers: emptyPage,
+      following: { ...emptyPage, items: [{ id: "user-4", displayName: "Вера", connectedAt: "2026-12-12T10:00:00Z" }] },
+      friends: emptyPage,
+      incoming: emptyPage,
+      outgoing: emptyPage,
+    };
+
+    expect(relationshipState("user-4", pages)).toEqual({
+      following: true,
+      friend: false,
+      incomingRequest: false,
+      outgoingRequest: false,
+    });
+    expect(relationshipActions("following", "user-4", "Вера", relationshipState("user-4", pages)).map(action => action.id))
+      .toEqual(["unfollow", "request-friendship"]);
   });
 });

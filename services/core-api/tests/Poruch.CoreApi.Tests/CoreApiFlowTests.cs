@@ -23,9 +23,10 @@ using Poruch.CoreApi.Security;
 
 namespace Poruch.CoreApi.Tests;
 
-public sealed class CoreApiFlowTests : IClassFixture<PostgresFixture>
+public sealed class CoreApiFlowTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private readonly WebApplicationFactory<Program> factory;
+    private readonly string dataProtectionKeysPath = Path.Combine(Path.GetTempPath(), "poruch-tests", Guid.NewGuid().ToString("N"));
 
     public CoreApiFlowTests(PostgresFixture fixture)
     {
@@ -38,9 +39,58 @@ public sealed class CoreApiFlowTests : IClassFixture<PostgresFixture>
                 {
                     ["ConnectionStrings:Postgres"] = fixture.ConnectionString,
                     ["Cors:AllowedOrigins:0"] = "http://localhost",
-                    ["Internal:ServiceToken"] = "test-service-token"
+                    ["Internal:ServiceToken"] = "test-service-token",
+                    ["DataProtection:KeysPath"] = dataProtectionKeysPath
                 }));
         });
+    }
+
+    [Fact]
+    public async Task AuthResponsesUseCookieSessionAndRealtimeTokenSurvivesApiRestart()
+    {
+        var email = $"session-{Guid.NewGuid():N}@example.test";
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var csrfToken = await GetCsrfToken(client);
+
+        using var registerResponse = await PostJson(client, "/api/v1/auth/register", new
+        {
+            email,
+            password = "MvpPassword2026",
+            displayName = "Session test"
+        }, csrfToken);
+        Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
+        await AssertAuthResponseHasNoJwt(registerResponse);
+        var sessionCookie = registerResponse.Headers.GetValues("Set-Cookie")
+            .Select(value => value.Split(';', 2)[0])
+            .Single(value => value.StartsWith("poruch.session=", StringComparison.Ordinal));
+
+        csrfToken = await GetCsrfToken(client);
+        using var loginResponse = await PostJson(client, "/api/v1/auth/login", new
+        {
+            email,
+            password = "MvpPassword2026"
+        }, csrfToken);
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        await AssertAuthResponseHasNoJwt(loginResponse);
+
+        csrfToken = await GetCsrfToken(client);
+        using var realtimeResponse = await PostJson(client, "/api/v1/auth/realtime-token", new { }, csrfToken);
+        Assert.Equal(HttpStatusCode.OK, realtimeResponse.StatusCode);
+        using var realtimeJson = JsonDocument.Parse(await realtimeResponse.Content.ReadAsStringAsync());
+        Assert.False(string.IsNullOrWhiteSpace(realtimeJson.RootElement.GetProperty("accessToken").GetString()));
+        Assert.True(realtimeJson.RootElement.TryGetProperty("expiresAt", out _));
+
+        using var restartedFactory = factory.WithWebHostBuilder(_ => { });
+        using var restartedClient = restartedFactory.CreateClient();
+        restartedClient.DefaultRequestHeaders.Add("Cookie", sessionCookie);
+        using var sessionResponse = await restartedClient.GetAsync("/api/v1/me");
+        Assert.Equal(HttpStatusCode.OK, sessionResponse.StatusCode);
+    }
+
+    public void Dispose()
+    {
+        factory.Dispose();
+        if (Directory.Exists(dataProtectionKeysPath)) Directory.Delete(dataProtectionKeysPath, recursive: true);
     }
 
     [Fact]
@@ -359,7 +409,20 @@ public sealed class CoreApiFlowTests : IClassFixture<PostgresFixture>
         Assert.True(response.StatusCode == HttpStatusCode.Created,
             $"Registration failed: {response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return json.RootElement.GetProperty("accessToken").GetString()!;
+        Assert.False(json.RootElement.TryGetProperty("accessToken", out _));
+        csrfToken = await GetCsrfToken(client);
+        using var tokenResponse = await PostJson(client, "/api/v1/auth/realtime-token", new { }, csrfToken);
+        tokenResponse.EnsureSuccessStatusCode();
+        using var tokenJson = JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync());
+        return tokenJson.RootElement.GetProperty("accessToken").GetString()!;
+    }
+
+    private static async Task AssertAuthResponseHasNoJwt(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(json.RootElement.TryGetProperty("user", out _));
+        Assert.False(json.RootElement.TryGetProperty("accessToken", out _));
+        Assert.False(json.RootElement.TryGetProperty("expiresAt", out _));
     }
 
     private static async Task<HttpResponseMessage> PostJson(HttpClient client, string path, object body, string token)

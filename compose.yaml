@@ -64,6 +64,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:8080
+      DataProtection__KeysPath: /var/lib/poruch/data-protection
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
       Jwt__SigningPrivateKeyPem: ${JWT_SIGNING_PRIVATE_KEY_PEM:-}
@@ -85,6 +86,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    volumes:
+      - core_api_data_protection:/var/lib/poruch/data-protection
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
       interval: 10s
@@ -211,6 +214,7 @@ volumes:
   postgres_data:
   redis_data:
   rabbitmq_data:
+  core_api_data_protection:
 
 networks:
   edge:

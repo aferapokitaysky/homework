@@ -143,8 +143,7 @@ public sealed class AuthController(
 
     private async Task<AuthResponse> CreateAuthResponse(ApplicationUser user)
     {
-        var token = await tokenService.CreateAsync(user);
         var profile = new UserResponse(user.Id, user.Email!, user.DisplayName, (await users.GetRolesAsync(user)).ToArray());
-        return new AuthResponse(profile, token.Token, token.ExpiresAt);
+        return new AuthResponse(profile);
     }
 }

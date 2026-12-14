@@ -21,7 +21,7 @@
 | `POST /auth/login` | Вхід | Публічний, із rate limit |
 | `POST /auth/logout` | Завершення поточної cookie-сесії | Авторизований |
 | `GET /auth/google` | Початок Google OAuth, якщо провайдер налаштований | Публічний, із rate limit |
-| `GET /auth/google/callback` | Callback-маршрут (зараз повертає стан помилки) | Публічний |
+| `GET /auth/google/callback` | Callback Google OAuth; за успіху встановлює cookie та повертає на головну, за помилки — на `/?auth=error` | Публічний |
 | `POST /auth/realtime-token` | Видати короткоживучий JWT для Realtime | Cookie-автентифікація, antiforgery |
 | `GET /me` | Профіль поточного користувача | Авторизований |
 | `GET /me/profile` | Профіль та інтереси поточного користувача | Авторизований |
@@ -56,6 +56,8 @@
 | `POST /internal/authorization/events/{eventId}/chat` | Перевірка доступу Realtime-сервісу | Лише внутрішня мережа та service identity |
 
 Усі шляхи таблиці мають префікс `/api/v1`. Refresh endpoint, endpoint-и запрошень та окремий публічний каталог профілів у поточному Core API не реалізовані. Health endpoints: `GET /health/live`, `GET /health/ready`; публічний ключ: `GET /api/v1/.well-known/jwks.json`.
+
+`POST /auth/register` і `POST /auth/login` встановлюють Identity cookie та повертають `{ "user": { "id", "email", "displayName", "roles" } }`. JWT у цих відповідях не повертається. Для SignalR клієнт окремо запитує короткоживучий токен через `POST /auth/realtime-token`.
 
 AI-сервіс надає внутрішній `POST /internal/v1/recommendations/rank`, що приймає до 20 інтересів і 1–50 кандидатів. Запит автентифікується заголовком `X-Service-Token`. Кандидат містить `eventId`, назву, опис, категорію, час і необов'язкову відстань; координати й ідентифікатор користувача не передаються. Відповідь у camelCase містить впорядкований `rankedEvents` та джерело `gemini` або `rules`. Core перевіряє результат і використовує локальний fallback, якщо AI-сервіс недоступний.
 

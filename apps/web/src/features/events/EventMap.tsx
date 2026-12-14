@@ -140,7 +140,9 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
       element.type = "button";
       element.className = `map-pin${selectedId === event.id ? " map-pin--selected" : ""}`;
       element.setAttribute("aria-label", event.title);
-      element.textContent=String(index+1);
+      const label = document.createElement("span");
+      label.textContent = String(index + 1);
+      element.append(label);
       element.addEventListener("click", () => onSelectRef.current(event.id));
 
       return new Marker({ element, anchor: "bottom" })
@@ -155,5 +157,5 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
  return ()=>{marker.remove()}
  },[point,loaded]);
  useEffect(()=>{if(center)mapRef.current?.flyTo({center,zoom:12.5,duration:450})},[center]);
- return <div ref={containerRef} className="map-canvas" aria-label="Карта событий" />;
+ return <div ref={containerRef} className="map-canvas" role="region" aria-label="Карта событий" aria-busy={!loaded} />;
 }

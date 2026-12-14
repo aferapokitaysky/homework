@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { eventBoundsParams, fetchWithCsrf } from "@/lib/api";
+import { fetchWithCsrf } from "@/lib/api";
 import { EventChat } from "@/features/events/EventChat";
 import { EventEditor } from "@/features/events/EventEditor";
 import { ReportDialog } from "@/features/admin/ReportDialog";
@@ -18,6 +18,7 @@ import {
   type EventCategory,
   type LocalEvent,
 } from "@/lib/events";
+import { buildEventQuery, parseEventPage } from "@/lib/eventQuery";
 import { canManageEvent, hasActiveParticipation, parseParticipationStatus, participationStatusLabel } from "./participation";
 
 const EventMap = dynamic(() => import("./EventMap").then((module) => module.EventMap), {
@@ -26,7 +27,7 @@ const EventMap = dynamic(() => import("./EventMap").then((module) => module.Even
 });
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
-const categories: Array<EventCategory | "Все события"> = ["Все события", "Музыка", "Спорт", "IT", "Еда", "Искусство"];
+const categories: Array<EventCategory | "Все события"> = ["Все события", "Музыка", "Спорт", "IT", "Еда", "Искусство", "Вечеринки", "Фестивали", "Встречи"];
 
 type ViewMode = "map" | "list";
 type CatalogMode = "nearby" | "recommended";
@@ -34,12 +35,17 @@ type CatalogMode = "nearby" | "recommended";
 export function EventExplorer() {
   const [events, setEvents] = useState<LocalEvent[]>(demoEvents);
   const [loading, setLoading] = useState(Boolean(apiBase));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalEvents, setTotalEvents] = useState(0);
   const [viewport, setViewport] = useState("");
+  const [settledViewport, setSettledViewport] = useState("");
   const [apiError, setApiError] = useState<string | null>(null);
   const [mapAvailable, setMapAvailable] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [category, setCategory] = useState<EventCategory | "Все события">("Все события");
   const [query, setQuery] = useState("");
+  const [settledQuery, setSettledQuery] = useState("");
   const [day, setDay] = useState("");
   const [view, setView] = useState<ViewMode>("map");
   const [mode, setMode] = useState<CatalogMode>("nearby");
@@ -49,6 +55,7 @@ export function EventExplorer() {
   const [recommendedIds, setRecommendedIds] = useState<string[] | null>(null);
   const [recommendationState, setRecommendationState] = useState<"idle" | "loading" | "error">("idle");
   const [authOpen, setAuthOpen] = useState(false);
+  const [authError, setAuthError] = useState("");
   const [participationMessage, setParticipationMessage] = useState<string | null>(null);
   const [participationBusy, setParticipationBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -66,6 +73,12 @@ export function EventExplorer() {
 
   useEffect(() => {
     void request<User>("/me").then(setUser).catch(() => setUser(null));
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("auth") === "error") {
+      setAuthError("Не удалось войти через Google. Попробуйте ещё раз или войдите по email.");
+      setAuthOpen(true);
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
+    }
   }, []);
 
   const openAuth = () => {
@@ -79,10 +92,13 @@ export function EventExplorer() {
     setSelectedId(eventId);
   };
 
-  const closeAuth = () => setAuthOpen(false);
+  const closeAuth = () => {
+    setAuthOpen(false);
+    setAuthError("");
+  };
   const closeDetails = () => setSelectedId(null);
 
-  const loadEvents = useCallback(async () => {
+  const loadEvents = useCallback(async (requestedPage = 1, append = false) => {
     if (!apiBase) {
       setEvents([]);
       setApiError("Сервис событий пока недоступен.");
@@ -90,21 +106,17 @@ export function EventExplorer() {
       return;
     }
 
-    setLoading(true);
+    if (append) setLoadingMore(true);
+    else {
+      setLoading(true);
+      setLoadingMore(false);
+    }
     setApiError(null);
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
     try {
-      const params = new URLSearchParams();
-      if (savedOnly) params.set("scope", "saved");
-      if (category !== "Все события") params.set("category", category);
-      if (query.trim()) params.set("q", query.trim());
-      if (day) params.set("from", new Date(`${day}T00:00:00`).toISOString());
-      if (viewport && !savedOnly) {
-        const bounds = eventBoundsParams(viewport);
-        bounds?.forEach((value, key) => params.set(key, value));
-      }
+      const params = buildEventQuery({ category, day, query: settledQuery, viewport: settledViewport, savedOnly, page: requestedPage });
       const response = await fetch(`${apiBase}/events${params.size ? `?${params}` : ""}`, {
         credentials: "include",
         headers: { Accept: "application/json" },
@@ -113,29 +125,48 @@ export function EventExplorer() {
       });
       if (response.status === 401 && savedOnly) {
         setEvents([]);
+        setTotalEvents(0);
         setApiError("Войдите, чтобы открыть сохранённые события.");
         setAuthOpen(true);
         return;
       }
       if (!response.ok) throw new Error(`Сервер ответил с кодом ${response.status}`);
-      setEvents(parseEventResponse(await response.json()));
+      const result = parseEventPage(await response.json(), parseEventResponse);
+      setEvents((current) => append ? [...current, ...result.items] : result.items);
+      setPage(result.page);
+      setTotalEvents(result.total);
     } catch {
       if (controller.signal.aborted) return;
-      setEvents([]);
+      if (!append) setEvents([]);
       setApiError("Не удалось загрузить события.");
     } finally {
-      if (!controller.signal.aborted) setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
-  }, [category, day, query, savedOnly, user?.id, viewport]);
+  }, [category, day, savedOnly, settledQuery, settledViewport, user?.id]);
 
   useEffect(() => {
-    void loadEvents();
+    void loadEvents(1, false);
     return () => requestRef.current?.abort();
   }, [loadEvents]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledQuery(query), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledViewport(viewport), 250);
+    return () => window.clearTimeout(timer);
+  }, [viewport]);
 
   const updateViewport = useCallback((bbox: string) => {
     setViewport((current) => current === bbox ? current : bbox);
   }, []);
+
+  const loadMore = () => void loadEvents(page + 1, true);
 
   const showEvents = () => {
     setSavedOnly(false);
@@ -307,30 +338,43 @@ export function EventExplorer() {
   return (
     <main className="app-shell">
       <aside className="rail" aria-label="Главная навигация">
-        <a className="brand-mark" href="#top" aria-label="Поруч — главная"><span>п</span></a>
-        <button className={`rail-button${!savedOnly ? " rail-button--active" : ""}`} aria-label="События" title="События" aria-current={!savedOnly ? "page" : undefined} onClick={showEvents}><Icon name="compass" /></button>
-        <button className={`rail-button${savedOnly ? " rail-button--active" : ""}`} aria-label="Сохранённое" title="Сохранённое" aria-current={savedOnly ? "page" : undefined} onClick={showSavedEvents}><Icon name="bookmark" /></button>
+        <a className="brand-lockup" href="#top" aria-label="Поруч — главная">
+          <span className="brand-mark"><span>п</span></span>
+          <span className="brand-name">поруч<span>.</span><small>ГОРОДСКИЕ СОБЫТИЯ</small></span>
+        </a>
+        <p className="rail-caption">МОЙ ГОРОД</p>
+        <nav className="rail-nav" aria-label="Разделы">
+          <button className={`rail-button${!savedOnly ? " rail-button--active" : ""}`} aria-current={!savedOnly ? "page" : undefined} onClick={showEvents}><Icon name="compass" /><span>Исследовать</span></button>
+          <button className={`rail-button${savedOnly ? " rail-button--active" : ""}`} aria-current={savedOnly ? "page" : undefined} onClick={showSavedEvents}><Icon name="bookmark" /><span>Сохранённое</span></button>
+          {user?.roles.some((role) => role.toLowerCase() === "admin" || role.toLowerCase() === "moderator") && (
+            <button className="rail-button" onClick={() => setAdminOpen(true)}><Icon name="shield" /><span>Модерация</span></button>
+          )}
+        </nav>
         <div className="rail-spacer" />
-        <button className="avatar-button" onClick={openAuth} aria-label="Войти в аккаунт">Д</button>
+        <div className="rail-city"><Icon name="pin" /><span><strong>Киев</strong><small>Украина</small></span><span className="city-online" aria-label="Карта доступна" /></div>
+        <button className="account-shortcut" onClick={() => user ? setProfileOpen(true) : openAuth()} aria-label={user ? `Открыть профиль ${user.displayName}` : "Войти в аккаунт"}>
+          <span className="avatar-button">{user?.displayName.trim().charAt(0).toLocaleUpperCase("ru") || "?"}</span>
+          <span className="account-shortcut-copy"><strong>{user?.displayName ?? "Войти"}</strong><small>{user ? "Профиль и связи" : "Войти или создать аккаунт"}</small></span>
+          <Icon name="chevron" />
+        </button>
       </aside>
 
       <section className="workspace" id="top">
         <header className="topbar">
-          <div className="brand-lockup"><span className="brand-word">поруч</span><span className="brand-dot">.</span><span className="brand-city">Киев</span></div>
+          <div className="topbar-context"><span>АФИША ГОРОДА</span><strong>Киев</strong></div>
           <div className="topbar-actions">
-            <span className="location-pill"><Icon name="pin" /> Киев, Украина <span className="chevron">⌄</span></span>
-            <button className="button button--quiet" onClick={() => user ? setProfileOpen(true) : openAuth()}>{user?.displayName ?? "Войти"}</button>
-            <button className="button button--dark" onClick={() => openEventEditor()}><span>＋</span> Создать событие</button>
+            <span className="location-pill"><Icon name="pin" /> Киев, Украина</span>
+            <button className="button button--dark" onClick={() => openEventEditor()}><Icon name="plus" /> Создать событие</button>
           </div>
         </header>
 
         <div className="page-heading">
           <div>
-            <p className="eyebrow"><span className="eyebrow-dot" /> ГОРОД НЕ СПИТ</p>
-            <h1>{savedOnly ? <>Твои <span>события.</span></> : <>Найди своё <span>событие.</span></>}</h1>
-            <p className="heading-copy">{savedOnly ? "События, к которым удобно вернуться." : "Люди, места и планы — совсем рядом."}</p>
+            <p className="eyebrow"><span className="eyebrow-dot" /> {savedOnly ? "ВАША КОЛЛЕКЦИЯ" : "СЕГОДНЯ В КИЕВЕ"}</p>
+            <h1>{savedOnly ? "Сохранённое" : "Что происходит рядом"}</h1>
+            <p className="heading-copy">{savedOnly ? "События, к которым удобно вернуться." : "Встречи, музыка и новые места — на одной карте."}</p>
           </div>
-          <div className="heading-note"><span className="note-icon">✳</span><span>Хорошие планы<br />начинаются рядом</span></div>
+          <span className="heading-note"><Icon name="pin" /> Карта обновляется при перемещении</span>
         </div>
 
         <section className="explorer" aria-label="Поиск событий">
@@ -352,8 +396,6 @@ export function EventExplorer() {
 
           {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации появятся после подключения Core API."}</span><button onClick={() => setMode("nearby")}>К событиям рядом</button></div>}
           {statusMessage && <p className="form-message" role="status">{statusMessage}</p>}
-          {user?.roles.some(role=>role.toLowerCase()==="admin"||role.toLowerCase()==="moderator")&&<button className="quiet" onClick={()=>setAdminOpen(true)}>Очередь модерации</button>}
-
           <div className={`results-layout${savedOnly || view === "list" || !mapAvailable ? " results-layout--list" : ""}`}>
             {!savedOnly && view === "map" && mapAvailable && (
               <div className="map-frame">
@@ -365,13 +407,14 @@ export function EventExplorer() {
             )}
 
             <section className="event-results" aria-label="Список мероприятий">
-              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>{filteredEvents.length} {plural(filteredEvents.length, "событие", "события", "событий")}{savedOnly ? " в сохранённом" : " на ближайшее время"}</p></div><span className="sort-label">Скоро</span></div>
+              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>Показано {filteredEvents.length} из {totalEvents}{savedOnly ? " сохранённых" : " событий"}</p></div><span className="sort-label">Скоро</span></div>
 
               {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Подбираем события…" : "Загружаем события…"}</p></div> : apiError ? <div className="state-card state-card--empty" role="alert"><h3>{apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}</h3><p>{apiError}</p><button onClick={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}>{apiError.startsWith("Войдите") ? "Войти" : "Повторить"}</button></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><span className="empty-spark">✳</span><h3>{savedOnly ? "Сохранённых событий пока нет" : "Пока ничего не нашлось"}</h3><p>{savedOnly ? "Отмечайте закладкой события, к которым хотите вернуться." : "Попробуйте другую категорию или дату."}</p><button onClick={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}>{savedOnly ? "К событиям" : "Сбросить фильтры"}</button></div> : (
                 <div className="event-list">
                   {filteredEvents.map((event, index) => <EventCard key={event.id} event={event} selected={selectedId === event.id} index={index} onSelect={() => selectEvent(event.id)} />)}
                 </div>
               )}
+              {!loading && !apiError && filteredEvents.length < totalEvents && <button className="load-more" type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Загружаем…" : "Показать ещё"}</button>}
               {!mapAvailable && <div className="map-fallback"><Icon name="map" /><span>Карта недоступна в этом браузере. События доступны списком.</span></div>}
             </section>
           </div>
@@ -450,7 +493,7 @@ export function EventExplorer() {
         )}
       </dialog>
 
-      {authOpen && <Auth close={closeAuth} onUser={(nextUser) => { setUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вход выполнен."); }} />}
+      {authOpen && <Auth initialError={authError} close={closeAuth} onUser={(nextUser) => { setUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вы вошли в аккаунт."); }} />}
       {reportEventId && <ReportDialog eventId={reportEventId} close={() => setReportEventId(null)} onSubmitted={() => { setReportEventId(null); setStatusMessage("Жалоба отправлена модераторам."); }} />}
       {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser}/>}
       {user&&editorOpen&&<EventEditor event={editingEvent} close={()=>{setEditorOpen(false);setEditingEvent(undefined)}} save={event=>{setEvents(current=>editingEvent?current.map(item=>item.id===event.id?event:item):[event,...current]);setEditorOpen(false);setEditingEvent(undefined);setStatusMessage(editingEvent?"Событие обновлено.":"Событие опубликовано.")}}/>}
@@ -503,7 +546,10 @@ function Icon({ name }: { name: string }) {
 }
 
 function categoryIcon(category: string) {
-  const icons: Record<string, string> = { "Все события": "✳", Музыка: "♫", Спорт: "↗", IT: "⌘", Еда: "◒", Искусство: "✳" };
+  const icons: Record<string, string> = {
+    "Все события": "✳", Музыка: "♫", Спорт: "↗", IT: "⌘", Еда: "◒", Искусство: "✳",
+    Вечеринки: "●", Фестивали: "✦", Встречи: "⌂", Другое: "✳",
+  };
   return <span className="category-symbol" aria-hidden="true">{icons[category] ?? "✳"}</span>;
 }
 
@@ -513,12 +559,4 @@ function slug(value: string) {
 
 function isEventManager(event: LocalEvent, user: User | null): boolean {
   return canManageEvent(event.organizerId, user?.id, user?.roles);
-}
-
-function plural(value: number, one: string, few: string, many: string) {
-  const mod10 = value % 10;
-  const mod100 = value % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
 }

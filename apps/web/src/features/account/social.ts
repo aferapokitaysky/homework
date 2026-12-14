@@ -4,6 +4,67 @@ export type SocialList = "followers" | "following" | "friends";
 export type FriendRequestDirection = "incoming" | "outgoing";
 export type SocialSection = SocialList | FriendRequestDirection;
 export type SocialPages = Record<SocialSection, SocialPage>;
+export type SocialAction = {
+  id: "follow" | "unfollow" | "request-friendship" | "cancel-request" | "accept-request" | "reject-request" | "remove-friend";
+  label: string;
+  accessibleLabel: string;
+  style: "primary" | "secondary";
+  method: "PUT" | "POST" | "PATCH" | "DELETE";
+  path: string;
+  body?: { decision: "Accept" | "Reject" };
+};
+export type RelationshipState = {
+  following: boolean;
+  friend: boolean;
+  incomingRequest: boolean;
+  outgoingRequest: boolean;
+};
+
+export function relationshipState(userId: string, pages: SocialPages): RelationshipState {
+  return {
+    following: pages.following.items.some(person => person.id === userId),
+    friend: pages.friends.items.some(person => person.id === userId),
+    incomingRequest: pages.incoming.items.some(person => person.id === userId),
+    outgoingRequest: pages.outgoing.items.some(person => person.id === userId),
+  };
+}
+
+export function relationshipActions(section: SocialSection, userId: string, displayName: string, state: RelationshipState): SocialAction[] {
+  const action = (
+    id: SocialAction["id"], label: string, accessibleLabel: string, style: SocialAction["style"],
+    method: SocialAction["method"], path: string, body?: SocialAction["body"],
+  ): SocialAction => ({ id, label, accessibleLabel, style, method, path, ...(body ? { body } : {}) });
+
+  if (section === "incoming") return [
+    action("accept-request", "Принять", `Принять заявку от ${displayName}`, "primary", "PATCH", friendRequestDecisionPath(userId), { decision: "Accept" }),
+    action("reject-request", "Отклонить", `Отклонить заявку от ${displayName}`, "secondary", "PATCH", friendRequestDecisionPath(userId), { decision: "Reject" }),
+  ];
+  if (section === "outgoing") return [
+    action("cancel-request", "Отменить заявку", `Отменить заявку для ${displayName}`, "secondary", "DELETE", friendRequestDecisionPath(userId)),
+  ];
+  if (section === "friends") return [
+    action("remove-friend", "Удалить из друзей", `Удалить ${displayName} из друзей`, "secondary", "DELETE", friendPath(userId)),
+  ];
+
+  const actions: SocialAction[] = [];
+  if (section === "followers" && !state.following) {
+    actions.push(action("follow", "Подписаться", `Подписаться на ${displayName}`, "primary", "PUT", followPath(userId)));
+  }
+  if (section === "following") {
+    actions.push(action("unfollow", "Отписаться", `Отписаться от ${displayName}`, "secondary", "DELETE", followPath(userId)));
+  }
+  if (!state.friend && !state.outgoingRequest && !state.incomingRequest) {
+    actions.push(action("request-friendship", "Добавить в друзья", `Добавить ${displayName} в друзья`, "secondary", "POST", friendRequestPath(userId)));
+  }
+  return actions;
+}
+
+export function relationshipStatus(state: RelationshipState): string | null {
+  if (state.friend) return "Вы друзья";
+  if (state.outgoingRequest) return "Заявка отправлена";
+  if (state.incomingRequest) return "Есть входящая заявка";
+  return null;
+}
 
 export function mergeSocialPageResults(
   current: SocialPages,
