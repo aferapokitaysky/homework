@@ -87,6 +87,7 @@ export async function listEventReviews(
   const body = await read(response);
   if (body && typeof body === "object"
     && "items" in body && Array.isArray(body.items) && body.items.every(isEventReview)
+    && body.items.every(item => item.moderationStatus === status)
     && "page" in body && body.page === page
     && "pageSize" in body && body.pageSize === eventReviewPageSize
     && "total" in body && typeof body.total === "number" && Number.isSafeInteger(body.total) && body.total >= 0) {

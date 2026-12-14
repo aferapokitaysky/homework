@@ -43,6 +43,16 @@ describe("event review moderation API", () => {
     );
   });
 
+  it("rejects items that do not match the selected moderation queue", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [{ ...review, moderationStatus: "Approved" }], page: 1, pageSize: 20, total: 1,
+    }), { status: 200 })));
+
+    await expect(listEventReviews("Pending", 1, new AbortController().signal)).rejects.toEqual(
+      expect.objectContaining<Partial<EventReviewModerationError>>({ message: "Не удалось прочитать очередь отзывов." }),
+    );
+  });
+
   it("sends an authenticated CSRF-protected moderation decision", async () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({ token: "csrf-token" }), { status: 200 }))
