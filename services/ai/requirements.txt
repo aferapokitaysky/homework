@@ -1,4 +1,7 @@
 fastapi==0.168.0
 google-genai==3.9.0
+aio-pika==9.5.8
+asyncpg==0.32.0
+pgvector==0.5.1
 pydantic==2.12.5
 uvicorn==0.40.0

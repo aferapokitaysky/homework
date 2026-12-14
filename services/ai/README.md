@@ -21,3 +21,33 @@ APP_ENV=development uvicorn app.main:app --reload
 Відповідь Gemini приймається лише тоді, коли містить кожен ID кандидата рівно один раз. Невідомий, пропущений або повторний ID вважається некоректним результатом і запускає локальне ранжування для повного списку кандидатів. Це не дозволяє частковій відповіді моделі непомітно прибрати події з рекомендацій.
 
 `GET /health/live` і `GET /health/ready` використовуються для перевірки стану контейнера.
+
+## Семантична індексація подій
+
+`ai-indexer` запускається окремим процесом з цього ж образу:
+
+```bash
+python -m app.indexing_worker
+```
+
+Він слухає durable topic exchange `poruch.domain-events` через окрему чергу `poruch.ai.event-indexing`. Підтримуються `event.created`, `event.updated` і `event.cancelled`. Для створення та оновлення envelope версії 1 має містити `event` з полями `visibility`, `title`, `description`, `category` і часовою зоною в `startsAt`; `aggregateId` є UUID події, а `eventId` — UUID повідомлення outbox. Поточний Core API надсилає тільки `event.cancelled` і не додає payload події для індексації. Producer тут навмисно не змінювався, тому створення та оновлення почнуть індексуватись після окремої зміни producer за цим контрактом.
+
+Індексуються лише події з `visibility=Public`. Приватна подія або скасування створюють tombstone стану та видаляють embedding; старе повідомлення з меншою `occurredAt` не може відновити запис. Повторне повідомлення з тим самим ID не викликає Gemini повторно. Перед зовнішнім запитом формується короткий текст тільки з назви, категорії й опису; e-mail, телефон, URL, Telegram handles та десяткові пари координат вилучаються. Організатор, контакти, адреса, часові й географічні координати не є полями DTO індексатора. Worker не читає Core-таблиці й не має доступу до них.
+
+Gemini налаштовується через `GEMINI_API_KEY`, `GEMINI_EMBEDDING_MODEL` та `AI_INDEX_GEMINI_TIMEOUT_SECONDS`; розмірність фіксована на 768, щоб відповідати схемі pgvector. За відсутності ключа worker оголошує durable-чергу та зупиняє споживання. Повідомлення залишаються в RabbitMQ до конфігурації ключа; HTTP AI-сервіс продовжує працювати зі своїм локальним fallback. Провайдерні та DB-помилки проходять обмежену кількість повторів через TTL-чергу, після чого переходять у `poruch.ai.indexing-dead-letter`. Некоректний envelope одразу переходить у DLQ. Повідомлення підтверджується після успішного запису або підтвердженої публікації у retry/DLQ.
+
+### PostgreSQL bootstrap
+
+Compose використовує образ PostgreSQL 16 з pgvector. На новому volume схема і окрема роль створюються init-скриптом автоматично. Роль `AI_INDEX_DB_USER` може змінювати лише схему `ai_index`; Core API таблиці їй недоступні. Задайте у `.env` окремі випадкові значення `AI_INDEX_DB_USER` і `AI_INDEX_DB_PASSWORD`.
+
+Для наявного `postgres_data` init-скрипти контейнера автоматично не запускаються. Після оновлення Compose образу один раз виконайте:
+
+```bash
+docker compose up -d postgres
+docker compose exec postgres /docker-entrypoint-initdb.d/02-ai-indexing.sh
+docker compose up -d ai-indexer
+```
+
+Скрипт безпечно повторний: роль і схема оновлюються, існуючі таблиці та embeddings зберігаються. SQL-файл `sql/001_event_embeddings.sql` належить AI-сервісу; EF-моделі та міграції Core не використовуються.
+
+Для локальної перевірки воркера потрібні запущені PostgreSQL, RabbitMQ, застосований bootstrap і налаштований `GEMINI_API_KEY`. Після змін у налаштуваннях сервісу виконайте `ruff check app tests`, `ruff format --check app tests`, `mypy` та `pytest -q` з каталогу `services/ai`.
