@@ -6,6 +6,7 @@ import { PublicEventShare } from "@/features/events/PublicEventShare";
 import { eventIdFromSlug, eventSlug, parsePublicEvent } from "@/features/events/publicEvent";
 import { getDirectionsUrl, getEventStatus } from "@/features/events/eventPresentation";
 import { formatEventDate } from "@/lib/events";
+import { serverSiteUrl } from "@/lib/siteUrl";
 import styles from "@/features/events/PublicEventPage.module.css";
 
 type PageProps = { params: Promise<{ slug: string }> };
@@ -26,16 +27,6 @@ async function loadEvent(slug: string) {
   return parsePublicEvent(await response.json().catch(() => null));
 }
 
-function siteUrl(): URL {
-  const configured = process.env.SITE_URL;
-  if (!configured) return new URL("http://localhost:3000");
-  try {
-    return new URL(configured);
-  } catch {
-    return new URL("http://localhost:3000");
-  }
-}
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const event = await loadEvent(slug);
@@ -43,7 +34,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const canonical = `/events/${eventSlug(event.title, event.id)}`;
   return {
-    metadataBase: siteUrl(),
+    metadataBase: serverSiteUrl(),
     title: `${event.title} — Поруч`,
     description: event.description.slice(0, 160) || `${event.category} · ${event.venue}`,
     alternates: { canonical },
