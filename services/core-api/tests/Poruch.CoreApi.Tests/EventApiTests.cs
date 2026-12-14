@@ -629,11 +629,14 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
-    public async Task EventCreationRateLimitDoesNotBlockEventReadsOrUpdates()
+    public async Task EventCreationRateLimitIsPerAccountAndDoesNotBlockEventReadsOrUpdates()
     {
         using var organizer = CreateClient();
+        using var otherOrganizer = CreateClient();
         await Register(organizer, "event-rate-limit-owner");
+        await Register(otherOrganizer, "event-rate-limit-other-owner");
         var csrf = await GetCsrfToken(organizer);
+        var otherCsrf = await GetCsrfToken(otherOrganizer);
         var startsAt = DateTimeOffset.UtcNow.AddDays(2);
         Guid firstEventId = Guid.Empty;
 
@@ -652,6 +655,10 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         using var rejectedCreation = await PostJson(organizer, "/api/v1/events", EventBody(
             "Rate limited event overflow", "gathering", "Public", null, startsAt.AddDays(5)), csrf);
         Assert.Equal(HttpStatusCode.TooManyRequests, rejectedCreation.StatusCode);
+
+        using var otherAccountCreation = await PostJson(otherOrganizer, "/api/v1/events", EventBody(
+            "Event from another account", "gathering", "Public", null, startsAt.AddDays(6)), otherCsrf);
+        Assert.Equal(HttpStatusCode.Created, otherAccountCreation.StatusCode);
 
         using var eventList = await organizer.GetAsync("/api/v1/events");
         Assert.Equal(HttpStatusCode.OK, eventList.StatusCode);
