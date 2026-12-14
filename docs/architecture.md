@@ -13,7 +13,7 @@
 | Web client | React, TypeScript, Tailwind; карта, події, профілі, чат та адмінка |
 | Core API | ASP.NET Core; користувачі, профілі, події, участь, приватність і модерація |
 | Realtime service | SignalR-чат, перевірка членства, збереження та розсилка повідомлень; точкове сповіщення адресата про рішення за заявкою |
-| AI service | Python/FastAPI, інтеграція Gemini та локальний fallback; stateless, без доступу до БД |
+| AI service | Python/FastAPI для рекомендацій; API залишається без доступу до бізнес-таблиць. Майбутній worker отримує обмежену роль лише для схеми embeddings |
 | PostgreSQL Core | Дані Identity, інтереси користувачів, події, заявки на участь і скарги |
 | PostgreSQL Realtime | Окрема база `poruch_realtime`, схема `realtime`, обліковий запис `POSTGRES_REALTIME_USER` |
 | RabbitMQ | Доставка `event.cancelled`, `membership.approved` і `membership.rejected` із Core API до всіх екземплярів Realtime |
