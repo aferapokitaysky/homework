@@ -114,21 +114,29 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
         var participation = await db.ParticipationRequests
             .SingleOrDefaultAsync(item => item.Id == requestId && item.UserId == userId, cancellationToken);
         if (participation is null) return NotFound();
-        if (participation.Status == ParticipationStatus.Approved)
+        if (participation.Status is not (ParticipationStatus.Pending or ParticipationStatus.Approved))
             return Conflict(new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
-                Title = "Approved participation cannot be withdrawn. Contact the event organizer."
-            });
-        if (participation.Status != ParticipationStatus.Pending)
-            return Conflict(new ProblemDetails
-            {
-                Status = StatusCodes.Status409Conflict,
-                Title = "Only pending participation requests can be withdrawn."
+                Title = "Only active participation requests can be withdrawn."
             });
 
+        var wasApproved = participation.Status == ParticipationStatus.Approved;
         participation.Status = ParticipationStatus.Withdrawn;
         participation.UpdatedAt = DateTimeOffset.UtcNow;
+        if (wasApproved)
+        {
+            db.OutboxEvents.Add(new OutboxEvent
+            {
+                Id = Guid.NewGuid(),
+                EventType = "membership.revoked",
+                AggregateId = participation.EventId,
+                RecipientUserId = participation.UserId,
+                CreatedAt = participation.UpdatedAt,
+                NextAttemptAt = participation.UpdatedAt
+            });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return NoContent();

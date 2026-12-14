@@ -42,12 +42,16 @@ public sealed class EventsHub(
             throw new HubException("Invalid event ID.");
         }
 
+        var (userId, bearerToken) = await GetIdentityAsync();
+        await using var membershipLock = await roomConnections.LockMembershipAsync(
+            eventId,
+            userId,
+            Context.ConnectionAborted);
         if (roomConnections.IsEventCancelled(eventId))
         {
             throw new HubException("This event chat is unavailable.");
         }
 
-        var (userId, bearerToken) = await GetIdentityAsync();
         try
         {
             if (!await messageService.IsMemberAsync(eventId, userId, bearerToken, Context.ConnectionAborted))
@@ -56,6 +60,8 @@ public sealed class EventsHub(
                 roomConnections.Untrack(eventId, Context.ConnectionId);
                 throw new HubException("You do not have access to this event chat.");
             }
+
+            roomConnections.AllowMembership(eventId, userId);
         }
         catch (Exception exception) when (exception is not HubException and not OperationCanceledException)
         {
@@ -63,7 +69,7 @@ public sealed class EventsHub(
             throw new HubException("Unable to verify event membership.");
         }
 
-        if (!roomConnections.TryTrack(eventId, Context.ConnectionId))
+        if (!roomConnections.TryTrack(eventId, userId, Context.ConnectionId))
         {
             throw new HubException("This event chat is unavailable.");
         }
@@ -114,6 +120,18 @@ public sealed class EventsHub(
     public async Task<ChatMessageView> SendMessage(Guid eventId, string content, Guid clientMessageId)
     {
         var (userId, bearerToken) = await GetIdentityAsync();
+        await using var membershipLock = await roomConnections.LockMembershipAsync(
+            eventId,
+            userId,
+            Context.ConnectionAborted);
+        if (roomConnections.IsMembershipRevoked(eventId, userId) &&
+            !await messageService.IsMemberAsync(eventId, userId, bearerToken, Context.ConnectionAborted))
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, RoomName(eventId));
+            roomConnections.Untrack(eventId, Context.ConnectionId);
+            throw new HubException("You do not have access to this event chat.");
+        }
+
         (ChatMessage message, bool created) result;
         try
         {
@@ -144,6 +162,7 @@ public sealed class EventsHub(
             logger.LogError(exception, "Unable to process chat message for event {EventId}.", eventId);
             throw new HubException("Chat is temporarily unavailable.");
         }
+        roomConnections.AllowMembership(eventId, userId);
         var view = ToView(result.message);
         if (result.created)
         {

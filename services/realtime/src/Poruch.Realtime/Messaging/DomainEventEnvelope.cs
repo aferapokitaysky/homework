@@ -13,14 +13,19 @@ internal static class DomainEventTypes
     public const string EventCancelled = "event.cancelled";
     public const string MembershipApproved = "membership.approved";
     public const string MembershipRejected = "membership.rejected";
+    public const string MembershipRevoked = "membership.revoked";
 
     public static readonly string[] Supported =
     [
         EventCancelled,
         MembershipApproved,
-        MembershipRejected
+        MembershipRejected,
+        MembershipRevoked
     ];
 
     public static bool IsMembershipDecision(string eventType) =>
         eventType is MembershipApproved or MembershipRejected;
+
+    public static bool RequiresRecipient(string eventType) =>
+        IsMembershipDecision(eventType) || eventType == MembershipRevoked;
 }
