@@ -1,4 +1,5 @@
 .page {
+  --paper: #f4f6f8;
   --ink: #17212b;
   --muted: #657384;
   --subtle: #8793a1;
@@ -12,9 +13,11 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --shadow-card: 0 1px 2px #17212b0a, 0 8px 28px #17212b0a;
-  width: min(1240px, calc(100% - 64px));
-  margin: 0 auto;
-  padding: 0 0 28px;
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0 max(32px, calc((100vw - 1240px) / 2)) 28px;
+  background: var(--paper);
   color: var(--ink);
 }
 
@@ -374,7 +377,8 @@
 
 @media (max-width: 900px) {
   .page {
-    width: min(100% - 40px, 700px);
+    padding-right: 20px;
+    padding-left: 20px;
   }
 
   .main {
@@ -391,8 +395,7 @@
 
 @media (max-width: 640px) {
   .page {
-    width: calc(100% - 32px);
-    padding-bottom: 18px;
+    padding: 0 16px 18px;
   }
 
   .topbar {
