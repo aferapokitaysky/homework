@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 import { eventSlug, parsePublicEvent } from "../features/events/publicEvent";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
+const revalidate = 3600;
 
 const pageSize = 50;
 const maxPages = 1000;
