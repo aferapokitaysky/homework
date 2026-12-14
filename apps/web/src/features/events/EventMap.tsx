@@ -1,8 +1,9 @@
 "use client";
 
-import { AttributionControl, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import { AttributionControl, GeoJSONSource, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { LocalEvent } from "@/lib/events";
+import { toEventFeatureCollection } from "./eventMapData";
 
 type EventMapProps = {
   events: LocalEvent[];
@@ -18,6 +19,10 @@ type EventMapProps = {
 const styleUrl = process.env.NEXT_PUBLIC_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
 const buildingsSourceUrl = process.env.NEXT_PUBLIC_MAP_BUILDINGS_SOURCE_URL || "https://tiles.openfreemap.org/planet";
 const buildingsSourceLayer = process.env.NEXT_PUBLIC_MAP_BUILDINGS_SOURCE_LAYER || "building";
+const eventsSourceId = "poruch-events";
+const clustersLayerId = "poruch-event-clusters";
+const clusterCountLayerId = "poruch-event-cluster-count";
+const eventsLayerId = "poruch-event-points";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
@@ -27,7 +32,7 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
   const pickRef=useRef(onPick);
   useEffect(()=>{pickRef.current=onPick},[onPick]);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const markersRef = useRef<Marker[]>([]);
+  const selectedEventIdRef = useRef<string | null>(null);
   const onUnavailableRef = useRef(onUnavailable);
   const onSelectRef = useRef(onSelect);
   const onBoundsChangeRef = useRef(onBoundsChange);
@@ -68,12 +73,24 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
       dragRotate: false,
     });
     mapRef.current = map;
-    map.on("click",e=>pickRef.current?.([e.lngLat.lng,e.lngLat.lat]));
+    let unavailable = false;
+    let loadTimeout = 0;
+    const markUnavailable = () => {
+      if (unavailable) return;
+      unavailable = true;
+      window.clearTimeout(loadTimeout);
+      onUnavailableRef.current();
+    };
+    map.on("click", (event) => {
+      const interactiveLayers = [clustersLayerId, eventsLayerId].filter((id) => map.getLayer(id));
+      if (interactiveLayers.length && map.queryRenderedFeatures(event.point, { layers: interactiveLayers }).length) return;
+      pickRef.current?.([event.lngLat.lng, event.lngLat.lat]);
+    });
     const resize=new ResizeObserver(()=>map.resize());
     resize.observe(containerRef.current);
     map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     map.addControl(new AttributionControl({ compact: true }), "bottom-left");
-    const loadTimeout = window.setTimeout(() => onUnavailableRef.current(), 15000);
+    loadTimeout = window.setTimeout(markUnavailable, 15000);
 
     const setBuildingVisibility = () => {
       const zoom = map.getZoom();
@@ -107,8 +124,76 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
 
     map.on("load", () => {
       window.clearTimeout(loadTimeout);
+      map.addSource(eventsSourceId, {
+        type: "geojson",
+        data: toEventFeatureCollection(events),
+        cluster: true,
+        clusterRadius: 48,
+        clusterMaxZoom: 13,
+        promoteId: "eventId",
+      });
+      map.addLayer({
+        id: clustersLayerId,
+        type: "circle",
+        source: eventsSourceId,
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": ["step", ["get", "point_count"], "#739a7c", 25, "#416e67", 100, "#294e4b"],
+          "circle-radius": ["step", ["get", "point_count"], 17, 25, 21, 100, 26],
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 2,
+        },
+      });
+      map.addLayer({
+        id: clusterCountLayerId,
+        type: "symbol",
+        source: eventsSourceId,
+        filter: ["has", "point_count"],
+        layout: {
+          "text-field": ["get", "point_count_abbreviated"],
+          "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
+          "text-size": 12,
+        },
+        paint: { "text-color": "#ffffff" },
+      });
+      map.addLayer({
+        id: eventsLayerId,
+        type: "circle",
+        source: eventsSourceId,
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#294e4b", "#c9e565"],
+          "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 11, 7],
+          "circle-stroke-color": ["case", ["boolean", ["feature-state", "selected"], false], "#f2b456", "#ffffff"],
+          "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 3, 2],
+        },
+      });
+      map.on("click", clustersLayerId, (event) => {
+        const feature = event.features?.[0];
+        const clusterId = feature?.properties?.cluster_id;
+        const coordinates = feature?.geometry.type === "Point" ? feature.geometry.coordinates : null;
+        const source = map.getSource(eventsSourceId);
+        if (typeof clusterId !== "number" || !coordinates || !(source instanceof GeoJSONSource)) return;
+
+        void source.getClusterExpansionZoom(clusterId).then((zoom) => {
+          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom, duration: 350 });
+        }).catch(() => {
+          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom: map.getZoom() + 1, duration: 250 });
+        });
+      });
+      map.on("click", eventsLayerId, (event) => {
+        const eventId = event.features?.[0]?.properties?.eventId;
+        if (typeof eventId === "string") onSelectRef.current(eventId);
+      });
+      map.on("mouseenter", clustersLayerId, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", clustersLayerId, () => { map.getCanvas().style.cursor = ""; });
+      map.on("mouseenter", eventsLayerId, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", eventsLayerId, () => { map.getCanvas().style.cursor = ""; });
       setLoaded(true);
       setBuildingVisibility();
+      map.moveLayer(clustersLayerId);
+      map.moveLayer(clusterCountLayerId);
+      map.moveLayer(eventsLayerId);
       const bounds = map.getBounds();
       onBoundsChangeRef.current([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(","));
     });
@@ -118,12 +203,11 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
     });
     map.on("zoomend", setBuildingVisibility);
     map.on("error", () => {
-      if (!map.getStyle()) onUnavailableRef.current();
+      if (!map.getStyle()) markUnavailable();
     });
+    map.on("webglcontextlost", markUnavailable);
 
     return () => {
-      markersRef.current.forEach((marker) => marker.remove());
-      markersRef.current = [];
       window.clearTimeout(loadTimeout);
       resize.disconnect();map.remove();
       mapRef.current = null;
@@ -134,21 +218,31 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
     const map = mapRef.current;
     if (!map || !loaded) return;
 
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = events.map((event,index) => {
-      const element = document.createElement("button");
-      element.type = "button";
-      element.className = `map-pin${selectedId === event.id ? " map-pin--selected" : ""}`;
-      element.setAttribute("aria-label", event.title);
-      const label = document.createElement("span");
-      label.textContent = String(index + 1);
-      element.append(label);
-      element.addEventListener("click", () => onSelectRef.current(event.id));
+    const source = map.getSource(eventsSourceId);
+    if (!(source instanceof GeoJSONSource)) return;
+    source.setData(toEventFeatureCollection(events));
+  }, [events, loaded]);
 
-      return new Marker({ element, anchor: "bottom" })
-        .setLngLat([event.longitude, event.latitude])
-        .addTo(map);
-    });
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+
+    const previousId = selectedEventIdRef.current;
+    if (previousId && previousId !== selectedId) {
+      map.removeFeatureState({ source: eventsSourceId, id: previousId }, "selected");
+    }
+    if (selectedId) {
+      map.setFeatureState({ source: eventsSourceId, id: selectedId }, { selected: true });
+      const selectedEvent = events.find((event) => event.id === selectedId);
+      if (selectedEvent && previousId !== selectedId) {
+        map.flyTo({
+          center: [selectedEvent.longitude, selectedEvent.latitude],
+          zoom: Math.max(map.getZoom(), 14),
+          duration: 400,
+        });
+      }
+    }
+    selectedEventIdRef.current = selectedId;
   }, [events, loaded, selectedId]);
 
   useEffect(()=>{
@@ -157,5 +251,8 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
  return ()=>{marker.remove()}
  },[point,loaded]);
  useEffect(()=>{if(center)mapRef.current?.flyTo({center,zoom:12.5,duration:450})},[center]);
- return <div ref={containerRef} className="map-canvas" role="region" aria-label="Карта событий" aria-busy={!loaded} />;
+ return <>
+  <div ref={containerRef} className="map-canvas" role="region" aria-label="Карта событий" aria-describedby="event-map-help" aria-busy={!loaded} />
+  <span id="event-map-help" className="sr-only">Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.</span>
+ </>;
 }
