@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appleDirectionsUrl, eventIdFromSlug, eventSlug, mapDirectionsUrl, parsePublicEvent } from "./publicEvent";
+import { eventIdFromSlug, eventSlug, parsePublicEvent } from "./publicEvent";
 
 const event = {
   id: "46b72b3a-42d7-49fa-86e9-72ee742f09ba",
@@ -25,6 +25,7 @@ describe("public event pages", () => {
     expect(parsePublicEvent({ ...event, status: "Cancelled" })).toBeNull();
     expect(parsePublicEvent({ ...event, capacity: 0 })).toBeNull();
     expect(parsePublicEvent({ ...event, endsAt: "invalid" })).toBeNull();
+    expect(parsePublicEvent({ ...event, endsAt: undefined })).toBeNull();
     expect(parsePublicEvent({ ...event, organizerId: "not-a-user-id" })).toBeNull();
   });
 
@@ -35,9 +36,4 @@ describe("public event pages", () => {
     expect(eventIdFromSlug("not-an-event-id")).toBeNull();
   });
 
-  it("encodes directions by destination without requesting device location", () => {
-    expect(mapDirectionsUrl(event.latitude, event.longitude)).toContain("destination=49.444,32.059");
-    expect(appleDirectionsUrl(event.latitude, event.longitude)).toContain("daddr=49.444,32.059");
-    expect(() => mapDirectionsUrl(91, 32)).toThrow(RangeError);
-  });
 });

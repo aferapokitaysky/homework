@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { PublicEventMap } from "@/features/events/PublicEventMap";
 import { PublicEventShare } from "@/features/events/PublicEventShare";
-import { appleDirectionsUrl, eventIdFromSlug, eventSlug, mapDirectionsUrl, parsePublicEvent } from "@/features/events/publicEvent";
+import { eventIdFromSlug, eventSlug, parsePublicEvent } from "@/features/events/publicEvent";
+import { getDirectionsUrl, getEventStatus } from "@/features/events/eventPresentation";
 import { formatEventDate } from "@/lib/events";
 import styles from "@/features/events/PublicEventPage.module.css";
 
@@ -67,12 +68,9 @@ export default async function PublicEventPage({ params }: PageProps) {
   if (slug !== canonicalSlug) permanentRedirect(`/events/${canonicalSlug}`);
 
   const date = formatEventDate(event.startsAt);
-  const current = new Date(event.startsAt).getTime();
-  const ends = event.endsAt ? new Date(event.endsAt).getTime() : current;
-  const now = Date.now();
-  const state = now < current ? (event.attendees >= event.capacity ? "Мест больше нет" : "Регистрация открыта") : now <= ends ? "Событие проходит" : "Событие завершено";
-  const googleMapsUrl = mapDirectionsUrl(event.latitude, event.longitude);
-  const appleMapsUrl = appleDirectionsUrl(event.latitude, event.longitude);
+  const state = getEventStatus(event, Date.now())?.label ?? "Статус уточняется";
+  const googleMapsUrl = getDirectionsUrl(event, "google");
+  const appleMapsUrl = getDirectionsUrl(event, "apple");
 
   return (
     <main className={styles.page}>
@@ -100,8 +98,8 @@ export default async function PublicEventPage({ params }: PageProps) {
             <strong>{event.venue}</strong>
             <span>Маршрут откроется в выбранном приложении карт.</span>
             <div className={styles.mapActions}>
-              <a className={`${styles.button} ${styles.buttonPrimary}`} href={googleMapsUrl} target="_blank" rel="noreferrer">Маршрут в Google Maps</a>
-              <a className={styles.button} href={appleMapsUrl} target="_blank" rel="noreferrer">Apple Maps</a>
+              {googleMapsUrl && <a className={`${styles.button} ${styles.buttonPrimary}`} href={googleMapsUrl} target="_blank" rel="noopener noreferrer">Маршрут в Google Maps</a>}
+              {appleMapsUrl && <a className={styles.button} href={appleMapsUrl} target="_blank" rel="noopener noreferrer">Apple Maps</a>}
             </div>
           </section>
         </article>
