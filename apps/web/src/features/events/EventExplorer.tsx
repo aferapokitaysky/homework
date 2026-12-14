@@ -14,6 +14,7 @@ import { request, type User } from "@/lib/http";
 import { ParticipationManagement } from "@/features/events/ParticipationManagement";
 import { EventInvitationInbox, EventInvitations } from "@/features/events/EventInvitations";
 import { ParticipationDecisionToast } from "@/features/notifications/ParticipationDecisionToast";
+import { EventDemandExplorer } from "@/features/event-demand";
 import { applyParticipationDecision, type ParticipationDecision } from "@/features/notifications/participationDecision";
 import styles from "./EventExplorer.module.css";
 import { getDirectionsUrl, getEventStatus } from "./eventPresentation";
@@ -62,6 +63,7 @@ export function EventExplorer() {
   const [view, setView] = useState<ViewMode>("map");
   const [mode, setMode] = useState<CatalogMode>("nearby");
   const [savedOnly, setSavedOnly] = useState(false);
+  const [showDemands, setShowDemands] = useState(false);
   const [savingEventId, setSavingEventId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [recommendedIds, setRecommendedIds] = useState<string[] | null>(null);
@@ -188,9 +190,14 @@ export function EventExplorer() {
   }, [category, day, savedOnly, settledQuery, settledViewport, user?.id]);
 
   useEffect(() => {
+    if (showDemands) {
+      requestRef.current?.abort();
+      setLoading(false);
+      return;
+    }
     void loadEvents(1, false);
     return () => requestRef.current?.abort();
-  }, [loadEvents]);
+  }, [loadEvents, showDemands]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSettledQuery(query), 300);
@@ -209,6 +216,7 @@ export function EventExplorer() {
   const loadMore = () => void loadEvents(page + 1, true);
 
   const showEvents = () => {
+    setShowDemands(false);
     setSavedOnly(false);
     setMode("nearby");
     setView("map");
@@ -216,6 +224,7 @@ export function EventExplorer() {
   };
 
   const showSavedEvents = () => {
+    setShowDemands(false);
     setSavedOnly(true);
     setMode("nearby");
     setCategory("Все события");
@@ -450,8 +459,9 @@ export function EventExplorer() {
           <span className="brand-name">Поруч<small>События рядом</small></span>
         </a>
         <nav className="rail-nav" aria-label="Разделы">
-          <button className={`rail-button${!savedOnly ? " rail-button--active" : ""}`} aria-current={!savedOnly ? "page" : undefined} onClick={showEvents}><Icon name="compass" /><span>Исследовать</span></button>
+          <button className={`rail-button${!savedOnly && !showDemands ? " rail-button--active" : ""}`} aria-current={!savedOnly && !showDemands ? "page" : undefined} onClick={showEvents}><Icon name="compass" /><span>Исследовать</span></button>
           <button className={`rail-button${savedOnly ? " rail-button--active" : ""}`} aria-current={savedOnly ? "page" : undefined} onClick={showSavedEvents}><Icon name="bookmark" /><span>Сохранённое</span></button>
+          <button className={`rail-button${showDemands ? " rail-button--active" : ""}`} aria-current={showDemands ? "page" : undefined} onClick={() => { setShowDemands(true); setSavedOnly(false); }}><Icon name="people" /><span>Идеи для города</span></button>
           {user?.roles.some((role) => role.toLowerCase() === "admin" || role.toLowerCase() === "moderator") && (
             <button className="rail-button" onClick={() => setAdminOpen(true)}><Icon name="shield" /><span>Модерация</span></button>
           )}
@@ -479,6 +489,9 @@ export function EventExplorer() {
           </div>
         </header>
 
+        {showDemands ? (
+          <EventDemandExplorer user={user} onRequestAuth={openAuth} />
+        ) : <>
         <div className="page-heading">
           <div>
             <h1>{savedOnly ? "Сохранённое" : "События рядом"}</h1>
@@ -561,6 +574,7 @@ export function EventExplorer() {
         </section>
 
         <footer className="page-footer"><span>Поруч · события рядом</span><span>© {new Date().getFullYear()}</span></footer>
+        </>}
       </section>
 
       {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} />}
