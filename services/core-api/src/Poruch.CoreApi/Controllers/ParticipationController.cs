@@ -68,6 +68,8 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
         if (lockedEvents.Count == 0) return NotFound();
 
         var eventRecord = lockedEvents[0];
+        if (eventRecord.EndsAt <= DateTimeOffset.UtcNow)
+            return Conflict(new ProblemDetails { Status = 409, Title = "Participation is closed after event end" });
         if (eventRecord.Status != EventStatus.Published) return NotFound();
         if (eventRecord.OrganizerId == userId) return Conflict(new ProblemDetails { Status = 409, Title = "Organizer is already a member" });
 
@@ -110,7 +112,8 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
             .FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId.Value} FOR UPDATE")
             .ToListAsync(cancellationToken);
         if (lockedEvents.Count == 0) return NotFound();
-
+        if (lockedEvents[0].EndsAt <= DateTimeOffset.UtcNow)
+            return Conflict(new ProblemDetails { Status = 409, Title = "Participation is closed after event end" });
         var participation = await db.ParticipationRequests
             .SingleOrDefaultAsync(item => item.Id == requestId && item.UserId == userId, cancellationToken);
         if (participation is null) return NotFound();
@@ -171,6 +174,8 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
             .ToListAsync(cancellationToken);
         if (lockedEvents.Count == 0) return NotFound();
         var eventRecord = lockedEvents[0];
+        if (eventRecord.EndsAt <= DateTimeOffset.UtcNow)
+            return Conflict(new ProblemDetails { Status = 409, Title = "Participation is closed after event end" });
 
         var participation = await db.ParticipationRequests
             .SingleOrDefaultAsync(item => item.Id == requestId && item.EventId == eventRecord.Id, cancellationToken);

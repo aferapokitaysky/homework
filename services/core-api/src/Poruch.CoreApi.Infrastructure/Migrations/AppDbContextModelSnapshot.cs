@@ -203,6 +203,9 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<DateTimeOffset?>("CompletionRecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -247,7 +250,87 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
 
                     b.HasIndex("Visibility", "StartsAt");
 
+                    b.HasIndex("Status", "EndsAt", "CompletionRecordedAt");
+
                     b.ToTable("events", (string)null);
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EventRating")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModeratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ModerationStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ModeratorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("OrganizerRating")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Visibility")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EventId", "UserId")
+                        .IsUnique();
+
+                    b.HasIndex("ModeratorId", "ModeratedAt");
+
+                    b.HasIndex("EventId", "Visibility", "ModerationStatus", "CreatedAt");
+
+                    b.ToTable("event_reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_event_reviews_comment_length", "\"Comment\" IS NULL OR char_length(\"Comment\") <= 2000");
+
+                            t.HasCheckConstraint("CK_event_reviews_event_rating", "\"EventRating\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_event_reviews_organizer_rating", "\"OrganizerRating\" BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventReviewEligibility", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("EventId", "UserId");
+
+                    b.HasIndex("UserId", "RecordedAt");
+
+                    b.ToTable("event_review_eligibilities", (string)null);
                 });
 
             modelBuilder.Entity("Poruch.CoreApi.Domain.Friendship", b =>
@@ -555,6 +638,10 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AggregateId", "EventType")
+                        .IsUnique()
+                        .HasFilter("\"EventType\" = 'event.completed'");
+
                     b.HasIndex("PublishedAt", "NextAttemptAt", "LockedUntil");
 
                     b.ToTable("outbox_events", (string)null);
@@ -628,6 +715,41 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("InviterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventReview", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Domain.EventRecord", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModeratorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventReviewEligibility", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Domain.EventRecord", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

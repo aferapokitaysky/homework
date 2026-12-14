@@ -52,12 +52,26 @@ public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
             };
         }
 
+        var organizerRatings = await db.EventReviews.AsNoTracking()
+            .Where(review => review.Visibility == EventReviewVisibility.Public &&
+                review.ModerationStatus == EventReviewModerationStatus.Approved &&
+                db.Events.Any(eventRecord => eventRecord.Id == review.EventId && eventRecord.OrganizerId == userId))
+            .GroupBy(_ => 1)
+            .Select(group => new
+            {
+                Count = group.Count(),
+                Average = group.Average(review => (double)review.OrganizerRating)
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
         return Ok(new PublicProfileResponse(
             profile.Id,
             profile.DisplayName,
             profile.ShowInterestsOnProfile ? profile.Interests : null,
             isFollowing,
-            friendshipStatus));
+            friendshipStatus,
+            organizerRatings?.Average,
+            organizerRatings?.Count ?? 0));
     }
 
     private static (Guid UserIdA, Guid UserIdB) OrderPair(Guid first, Guid second) =>

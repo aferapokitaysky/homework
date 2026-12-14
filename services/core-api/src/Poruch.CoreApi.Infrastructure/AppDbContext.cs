@@ -16,6 +16,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UserFollow> UserFollows => Set<UserFollow>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<EventInvitation> EventInvitations => Set<EventInvitation>();
+    public DbSet<EventReview> EventReviews => Set<EventReview>();
+    public DbSet<EventReviewEligibility> EventReviewEligibilities => Set<EventReviewEligibility>();
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -38,8 +40,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(item => item.Description).HasMaxLength(5000).IsRequired();
             entity.Property(item => item.Category).HasMaxLength(60).IsRequired();
             entity.Property(item => item.Venue).HasMaxLength(120);
+            entity.Property(item => item.CompletionRecordedAt);
             entity.HasIndex(item => new { item.Status, item.StartsAt });
             entity.HasIndex(item => new { item.Visibility, item.StartsAt });
+            entity.HasIndex(item => new { item.Status, item.EndsAt, item.CompletionRecordedAt });
         });
 
         builder.Entity<ParticipationRequest>(entity =>
@@ -132,6 +136,37 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        builder.Entity<EventReview>(entity =>
+        {
+            entity.ToTable("event_reviews", table =>
+            {
+                table.HasCheckConstraint("CK_event_reviews_event_rating", "\"EventRating\" BETWEEN 1 AND 5");
+                table.HasCheckConstraint("CK_event_reviews_organizer_rating", "\"OrganizerRating\" BETWEEN 1 AND 5");
+                table.HasCheckConstraint("CK_event_reviews_comment_length", "\"Comment\" IS NULL OR char_length(\"Comment\") <= 2000");
+            });
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.EventId, item.UserId }).IsUnique();
+            entity.HasIndex(item => new { item.EventId, item.Visibility, item.ModerationStatus, item.CreatedAt });
+            entity.HasIndex(item => new { item.ModeratorId, item.ModeratedAt });
+            entity.HasOne<EventRecord>().WithMany().HasForeignKey(item => item.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ModeratorId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<EventReviewEligibility>(entity =>
+        {
+            entity.ToTable("event_review_eligibilities");
+            entity.HasKey(item => new { item.EventId, item.UserId });
+            entity.HasIndex(item => new { item.UserId, item.RecordedAt });
+            entity.HasOne<EventRecord>().WithMany().HasForeignKey(item => item.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<OutboxEvent>(entity =>
         {
             entity.ToTable("outbox_events");
@@ -140,6 +175,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(item => item.RecipientUserId);
             entity.Property(item => item.LastError).HasMaxLength(200);
             entity.HasIndex(item => new { item.PublishedAt, item.NextAttemptAt, item.LockedUntil });
+            entity.HasIndex(item => new { item.AggregateId, item.EventType })
+                .IsUnique()
+                .HasFilter("\"EventType\" = 'event.completed'");
         });
     }
 }
