@@ -1,0 +1,165 @@
+.panel {
+  margin-top: 20px;
+  padding: 16px 0 0;
+  border-top: 1px solid #ecece5;
+}
+
+.panel h3,
+.dialog h2 {
+  margin: 0;
+  color: #33352f;
+  font-size: 15px;
+}
+
+.panel p,
+.dialog p {
+  margin: 6px 0 0;
+  color: #77796f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.inviteForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.inviteForm select {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #e5e6dc;
+  border-radius: 10px;
+  background: #fff;
+  color: #3e4038;
+  font: inherit;
+  font-size: 13px;
+}
+
+.inviteForm button,
+.actions button,
+.openButton,
+.closeButton {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid #dce2c8;
+  border-radius: 20px;
+  background: #f2f5e9;
+  color: #586a29;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.inviteForm button:disabled,
+.actions button:disabled,
+.openButton:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.message {
+  margin-top: 10px !important;
+  color: #586a29 !important;
+}
+
+.error {
+  margin-top: 10px !important;
+  color: #a3382d !important;
+}
+
+.openButton {
+  border-color: #e5e6dc;
+  background: #fff;
+  color: #55574e;
+  white-space: nowrap;
+}
+
+.dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  width: min(540px, calc(100vw - 32px));
+  max-height: min(80vh, 720px);
+  margin: 0;
+  padding: 22px;
+  transform: translate(-50%, -50%);
+  overflow: auto;
+  border: 1px solid #e8e9df;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 80px #25282033;
+}
+
+.dialog::backdrop {
+  background: #24271f70;
+  backdrop-filter: blur(3px);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.closeButton {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: #f4f4ef;
+  color: #5d6055;
+  font-size: 20px;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  padding: 14px 0;
+  border-top: 1px solid #f0f0eb;
+}
+
+.itemTitle {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #373932;
+  font-size: 14px;
+}
+
+.item time {
+  display: block;
+  margin-top: 5px;
+  color: #85877e;
+  font-size: 11px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.actions .decline {
+  border-color: #e5e6dc;
+  background: #fff;
+  color: #55574e;
+}
+
+@media (max-width: 520px) {
+  .inviteForm {
+    grid-template-columns: 1fr;
+  }
+
+  .dialog {
+    padding: 18px;
+  }
+}

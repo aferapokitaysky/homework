@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SavedEvent> SavedEvents => Set<SavedEvent>();
     public DbSet<UserFollow> UserFollows => Set<UserFollow>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<EventInvitation> EventInvitations => Set<EventInvitation>();
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -99,6 +100,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserIdB)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.RequestedByUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<EventInvitation>(entity =>
+        {
+            entity.ToTable("event_invitations");
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.EventId, item.InviteeId }).IsUnique();
+            entity.HasIndex(item => new { item.InviteeId, item.Status, item.CreatedAt });
+            entity.HasOne<EventRecord>().WithMany().HasForeignKey(item => item.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.InviterId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.InviteeId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
