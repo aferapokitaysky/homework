@@ -125,7 +125,7 @@ public sealed class ModerationAuditApiTests : IClassFixture<PostgresFixture>, ID
     }
 
     [Fact]
-    public async Task DatabaseRejectsAuditUpdatesAndDeletes()
+    public async Task DatabaseRejectsAuditUpdatesDeletesAndTruncation()
     {
         using var reporter = CreateClient();
         using var moderator = CreateClient();

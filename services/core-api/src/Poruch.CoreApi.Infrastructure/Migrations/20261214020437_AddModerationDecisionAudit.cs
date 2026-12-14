@@ -63,6 +63,8 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP TRIGGER IF EXISTS moderation_decision_audits_append_only ON moderation_decision_audits;");
+            migrationBuilder.Sql("DROP TRIGGER IF EXISTS moderation_decision_audits_no_truncate ON moderation_decision_audits;");
             migrationBuilder.DropTable(
                 name: "moderation_decision_audits");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS reject_moderation_decision_audit_mutation();");
