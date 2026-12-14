@@ -24,6 +24,10 @@ builder.Services.AddDataProtection()
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
+builder.Services.AddOptions<EventDemandOptions>()
+    .Bind(builder.Configuration.GetSection(EventDemandOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 builder.Services.AddHostedService<OutboxPublisherService>();
 builder.Services.AddScoped<EventCompletionProcessor>();
 builder.Services.AddHostedService<EventCompletionWorker>();
