@@ -3,6 +3,7 @@ import { base, errorText, RequestError, request, type User } from "@/lib/http";
 import { categories } from "@/lib/events";
 import { Dialog } from "../Dialog";
 import { SocialRelationships } from "./SocialRelationships";
+import { profileUpdatePayload } from "@/features/public-profile/publicProfile";
 
 type Props = { close: () => void; onUser: (user: User | null) => void };
 
@@ -100,16 +101,18 @@ export function Auth({ close, onUser, initialError = "" }: Props & { initialErro
   );
 }
 
-export function Profile({ user, close, onUser }: Props & { user: User }) {
+export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { user: User; onOpenPublicProfile: (userId: string) => void }) {
   const [interests, setInterests] = useState<string[] | null>(null);
+  const [showInterestsOnProfile, setShowInterestsOnProfile] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const loadProfile = useCallback(async () => {
     setError("");
     try {
-      const profile = await request<{ interests: string[] }>("/me/profile");
+      const profile = await request<{ interests: string[]; showInterestsOnProfile?: boolean }>("/me/profile");
       setInterests(profile.interests);
+      setShowInterestsOnProfile(profile.showInterestsOnProfile === true);
     } catch (cause) {
       setError(errorText(cause));
     }
@@ -130,7 +133,7 @@ export function Profile({ user, close, onUser }: Props & { user: User }) {
     setBusy(true);
     setError("");
     try {
-      await request("/me/profile", "PATCH", { displayName, interests });
+      await request("/me/profile", "PATCH", profileUpdatePayload(displayName, interests, showInterestsOnProfile));
       onUser({ ...user, displayName });
       setError("Изменения сохранены.");
     } catch (cause) {
@@ -188,11 +191,20 @@ export function Profile({ user, close, onUser }: Props & { user: User }) {
             </div>
           )}
         </fieldset>
+        <label className="profile-visibility-setting">
+          <input
+            type="checkbox"
+            checked={showInterestsOnProfile}
+            onChange={(event) => setShowInterestsOnProfile(event.target.checked)}
+            disabled={!interests || busy}
+          />
+          <span><strong>Показывать интересы</strong><small>Они скрыты в публичном профиле, пока вы не включите этот параметр.</small></span>
+        </label>
         {error && <p className={error === "Изменения сохранены." ? "form-message" : "error"} role="status">{error}</p>}
         <button className="primary" type="submit" disabled={!interests || busy}>{busy ? "Сохраняем…" : "Сохранить профиль"}</button>
       </form>
 
-      <SocialRelationships userId={user.id} />
+      <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />
       <button className="profile-signout" type="button" disabled={busy} onClick={() => void signOut()}>{busy ? "Подождите…" : "Выйти из аккаунта"}</button>
     </Dialog>
   );

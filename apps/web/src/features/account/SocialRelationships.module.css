@@ -136,6 +136,26 @@
   white-space: nowrap;
 }
 
+.profileLink {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #283b36;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.profileLink:hover { color: #567b68; text-decoration: underline; text-underline-offset: 3px; }
+.profileLink:focus-visible { border-radius: 3px; outline: 3px solid #8fb5a6; outline-offset: 3px; }
+
 .date {
   color: #839087;
   font-size: 10px;
