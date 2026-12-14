@@ -5,26 +5,10 @@ on:
     branches:
       - main
       - develop
-    paths:
-      - "apps/**"
-      - "services/**"
-      - "compose.yaml"
-      - ".env.example"
-      - ".gitignore"
-      - ".github/workflows/ci.yml"
-      - "docs/**"
   push:
     branches:
       - main
       - develop
-    paths:
-      - "apps/**"
-      - "services/**"
-      - "compose.yaml"
-      - ".env.example"
-      - ".gitignore"
-      - ".github/workflows/ci.yml"
-      - "docs/**"
   workflow_dispatch:
 
 concurrency:
@@ -35,8 +19,86 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changed components
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.paths.outputs.core }}
+      realtime: ${{ steps.paths.outputs.realtime }}
+      ai: ${{ steps.paths.outputs.ai }}
+      web: ${{ steps.paths.outputs.web }}
+      compose: ${{ steps.paths.outputs.compose }}
+    steps:
+      - name: Checkout history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed paths
+        id: paths
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          core=false
+          realtime=false
+          ai=false
+          web=false
+          compose=false
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            core=true
+            realtime=true
+            ai=true
+            web=true
+            compose=true
+          elif [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || ! git diff --name-only "$BASE_SHA" "$HEAD_SHA" > changed-paths.txt; then
+            core=true
+            realtime=true
+            ai=true
+            web=true
+            compose=true
+          else
+            while IFS= read -r path; do
+              case "$path" in
+                services/core-api/*) core=true ;;
+                services/realtime/*) realtime=true ;;
+                services/ai/*) ai=true ;;
+                apps/web/*) web=true ;;
+                compose.yaml|.env.example|infra/*) compose=true ;;
+                .github/workflows/ci.yml|.gitignore)
+                  core=true
+                  realtime=true
+                  ai=true
+                  web=true
+                  compose=true
+                  ;;
+                README.md|docs/*) ;;
+                *)
+                  core=true
+                  realtime=true
+                  ai=true
+                  web=true
+                  compose=true
+                  ;;
+              esac
+            done < changed-paths.txt
+          fi
+
+          printf 'core=%s\n' "$core" >> "$GITHUB_OUTPUT"
+          printf 'realtime=%s\n' "$realtime" >> "$GITHUB_OUTPUT"
+          printf 'ai=%s\n' "$ai" >> "$GITHUB_OUTPUT"
+          printf 'web=%s\n' "$web" >> "$GITHUB_OUTPUT"
+          printf 'compose=%s\n' "$compose" >> "$GITHUB_OUTPUT"
+
   checks:
     name: Build and test changed project components
+    needs: changes
+    if: ${{ needs.changes.outputs.core == 'true' || needs.changes.outputs.realtime == 'true' || needs.changes.outputs.ai == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.compose == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -44,31 +106,31 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate Compose configuration
-        if: ${{ hashFiles('compose.yaml') != '' }}
+        if: ${{ needs.changes.outputs.compose == 'true' }}
         run: docker compose --env-file .env.example config --quiet
 
       - name: Set up .NET
-        if: ${{ hashFiles('services/**/*.slnx') != '' }}
+        if: ${{ needs.changes.outputs.core == 'true' || needs.changes.outputs.realtime == 'true' }}
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
       - name: Test Core API
-        if: ${{ hashFiles('services/core-api/**/*.slnx') != '' }}
+        if: ${{ needs.changes.outputs.core == 'true' }}
         run: dotnet test services/core-api/Poruch.CoreApi.slnx --configuration Release
 
       - name: Test Realtime service
-        if: ${{ hashFiles('services/realtime/**/*.slnx') != '' }}
+        if: ${{ needs.changes.outputs.realtime == 'true' }}
         run: dotnet test services/realtime/Poruch.Realtime.slnx --configuration Release
 
       - name: Set up Python
-        if: ${{ hashFiles('services/ai/requirements-dev.txt') != '' }}
+        if: ${{ needs.changes.outputs.ai == 'true' }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.14"
 
       - name: Check AI service
-        if: ${{ hashFiles('services/ai/requirements-dev.txt') != '' }}
+        if: ${{ needs.changes.outputs.ai == 'true' }}
         run: |
           python -m pip install -r services/ai/requirements-dev.txt
           ruff check services/ai/app services/ai/tests
@@ -76,7 +138,7 @@ jobs:
           pytest -q services/ai/tests
 
       - name: Set up Node.js
-        if: ${{ hashFiles('apps/web/package-lock.json') != '' }}
+        if: ${{ needs.changes.outputs.web == 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -84,11 +146,11 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
 
       - name: Install web dependencies
-        if: ${{ hashFiles('apps/web/package-lock.json') != '' }}
+        if: ${{ needs.changes.outputs.web == 'true' }}
         run: npm ci --prefix apps/web
 
       - name: Check web application
-        if: ${{ hashFiles('apps/web/package-lock.json') != '' }}
+        if: ${{ needs.changes.outputs.web == 'true' }}
         run: |
           npm run lint --prefix apps/web
           npm run typecheck --prefix apps/web
