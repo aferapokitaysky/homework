@@ -203,7 +203,18 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
 
           <label className={styles.field} htmlFor="profile-display-name">
             Имя в профиле
-            <input id="profile-display-name" name="displayName" required minLength={2} maxLength={80} defaultValue={user.displayName} />
+            <input
+              id="profile-display-name"
+              name="displayName"
+              required
+              minLength={2}
+              maxLength={80}
+              defaultValue={user.displayName}
+              onChange={() => {
+                setSaved(false);
+                setSaveError("");
+              }}
+            />
           </label>
 
           <fieldset className={styles.interestFieldset}>
