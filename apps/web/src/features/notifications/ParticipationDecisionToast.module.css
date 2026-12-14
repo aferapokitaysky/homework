@@ -29,6 +29,20 @@
 .approved { background: #9ed8a5; }
 .rejected { background: #f0a4a0; }
 
+.reviewAction {
+  flex: 0 0 auto;
+  padding: .45rem .65rem;
+  color: #26352d;
+  background: #fff;
+  border: 0;
+  border-radius: .55rem;
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+
+.reviewAction:focus-visible { outline: 2px solid #9ed8a5; outline-offset: 2px; }
+
 @keyframes enter {
   from { opacity: 0; transform: translateY(.4rem); }
   to { opacity: 1; transform: translateY(0); }

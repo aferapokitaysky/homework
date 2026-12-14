@@ -1,13 +1,16 @@
 import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import { apiBase, getHubUrl, realtimeToken } from "../../lib/chat";
 import { createNotificationDeduplicator, parseParticipationDecision, type ParticipationDecision } from "./participationDecision";
+import { parseReviewRequested, type ReviewRequested } from "./reviewRequested";
 
 export function connectParticipationDecisionNotifications(
   onDecision: (decision: ParticipationDecision) => void,
   onUnavailable: () => void,
+  onReviewRequested?: (notification: ReviewRequested) => void,
 ) {
   const lifetime = new AbortController();
   const acceptNotification = createNotificationDeduplicator();
+  const acceptReviewRequest = createNotificationDeduplicator();
   let token: Awaited<ReturnType<typeof realtimeToken>> | undefined;
 
   const connection = new HubConnectionBuilder()
@@ -29,6 +32,12 @@ export function connectParticipationDecisionNotifications(
   };
 
   connection.on("ParticipationRequestDecision", receive);
+  const receiveReviewRequest = (value: unknown) => {
+    if (lifetime.signal.aborted) return;
+    const notification = parseReviewRequested(value);
+    if (notification && acceptReviewRequest(notification.notificationId)) onReviewRequested?.(notification);
+  };
+  connection.on("ReviewRequested", receiveReviewRequest);
   connection.onreconnecting(() => { token = undefined; });
   connection.onclose(() => {
     if (!lifetime.signal.aborted) onUnavailable();
@@ -43,6 +52,7 @@ export function connectParticipationDecisionNotifications(
       lifetime.abort();
       token = undefined;
       connection.off("ParticipationRequestDecision", receive);
+      connection.off("ReviewRequested", receiveReviewRequest);
       void connection.stop();
     },
   };

@@ -481,7 +481,7 @@ export function EventExplorer() {
         <footer className="page-footer"><span>Места, где встречаются люди.</span><span>Сделано для жизни рядом <span className="footer-heart">♥</span></span></footer>
       </section>
 
-      {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} />}
+      {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} onReviewRequested={() => setProfileOpen(true)} />}
 
       <dialog
         ref={detailDialogRef}
