@@ -1,4 +1,17 @@
 .page {
+  --ink: #17212b;
+  --muted: #657384;
+  --subtle: #8793a1;
+  --line: #e1e6ec;
+  --surface: #fff;
+  --accent: #2466d1;
+  --accent-hover: #1a55b8;
+  --accent-soft: #edf3fd;
+  --warning: #8b5b1e;
+  --warning-soft: #faf1e3;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --shadow-card: 0 1px 2px #17212b0a, 0 8px 28px #17212b0a;
   width: min(1240px, calc(100% - 64px));
   margin: 0 auto;
   padding: 0 0 28px;
