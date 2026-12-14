@@ -122,11 +122,11 @@ Realtime-сервіс володіє даними повідомлень; Core A
 
 ## 8. Дані та зовнішні зв'язки
 
-Цільова схема Core API передбачала таблиці `users`, `profiles`, `interests`, `events`, `event_interests`, `participation_requests`, `invitations`, `event_members`, `reports`, `moderation_actions`, `audit_logs`, `outbox_events`. Це не відповідає поточній схемі; реалізовані таблиці й поля описані в [моделі даних](data-model.md).
+Цільова схема Core API передбачала таблиці `users`, `profiles`, `interests`, `events`, `event_interests`, `participation_requests`, `invitations`, `event_members`, `reports`, `moderation_actions`, `audit_logs`. Реалізовані таблиці й поля описані в [моделі даних](data-model.md); `outbox_events` уже додана для скасування подій.
 
-Цільова схема Realtime передбачає `messages`, `notifications`, `processed_events`; зараз реалізовано збереження повідомлень, а таблиці `notifications` і `processed_events` та RabbitMQ consumer відсутні. Бізнес-дані в Redis не зберігаються.
+Цільова схема Realtime передбачає `messages`, `notifications`, `processed_events`; зараз реалізовано збереження повідомлень і consumer `event.cancelled`, а таблиці `notifications` і `processed_events` відсутні. Бізнес-дані в Redis не зберігаються.
 
-Цільова схема використовує RabbitMQ для міжсервісних подій з transactional outbox та ідемпотентними споживачами. Наразі брокер присутній у Compose, але Core не має outbox/publisher, а сервіси не обробляють ці події.
+RabbitMQ уже використовується для `event.cancelled`: Core записує подію в transactional outbox, publisher чекає підтвердження брокера та маршрутизації, а Realtime видаляє активні з'єднання з кімнат. Помилки обробки мають ліміт спроб і переходять до DLQ з обмеженням кількості та строку зберігання. Інші типи подій і consumer-таблиця `processed_events` поки не реалізовані.
 
 ## 9. Безпека та приватність
 
@@ -161,7 +161,7 @@ MVP-адмінка містить список скарг, статус, кон�
 2. Підняти мінімальну інфраструктуру та Core API зі схемою PostgreSQL.
 3. Додати вебінтерфейс із картою 2D/3D і публічним каталогом подій.
 4. Реалізувати вхід, створення події, заявки та перевірку приватності.
-5. Додати Realtime-чат і потрібну подію RabbitMQ через outbox.
+5. Розширювати Realtime-чат і додавати потрібні доменні події через outbox.
 6. Підключити AI-рекомендації й мінімальну модераційну чергу.
 7. Оформити українську документацію, демонстраційні дані та сценарій захисту.
 

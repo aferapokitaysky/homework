@@ -11,8 +11,8 @@
 - Core API підтримує реєстрацію/вхід, профіль та інтереси, каталог і створення подій, збереження подій, заявки на участь, скарги й модерацію скарг.
 - Вебклієнт надає каталог/карту, форми подій, збережені події, рекомендації, обліковий запис і адміністративний список скарг.
 - Realtime-сервіс надає чат подій та історію повідомлень. AI-сервіс ранжує кандидатів; Core має локальний fallback.
-- Google OAuth доступний лише за конфігурації. Запрошення, RabbitMQ-події та outbox у поточному коді не реалізовані.
-- Стек: React/TypeScript/Tailwind/Next.js, ASP.NET Core, SignalR, Python/FastAPI, PostgreSQL/EF Core, RabbitMQ (інфраструктура), Redis і Docker Compose.
+- Google OAuth доступний лише за конфігурації. Запрошення та більшість доменних подій RabbitMQ ще не реалізовані; outbox використовується для `event.cancelled`.
+- Стек: React/TypeScript/Tailwind/Next.js, ASP.NET Core, SignalR, Python/FastAPI, PostgreSQL/EF Core, RabbitMQ, Redis і Docker Compose.
 
 ## Робочий каталог
 

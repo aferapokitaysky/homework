@@ -1,6 +1,6 @@
 # Архітектура «Поруч»
 
-**Статус:** описує поточний runtime і позначає цільові частини окремо. RabbitMQ поки присутній лише в інфраструктурі; BullMQ не використовується.
+**Статус:** описує поточний runtime і позначає цільові частини окремо. RabbitMQ обробляє скасування подій через transactional outbox; BullMQ не використовується.
 
 ## Контекст
 
@@ -16,7 +16,7 @@
 | AI service | Python/FastAPI, інтеграція Gemini та локальний fallback; stateless, без доступу до БД |
 | PostgreSQL Core | Дані Identity, інтереси користувачів, події, заявки на участь і скарги |
 | PostgreSQL Realtime | Окрема база `poruch_realtime`, схема `realtime`, обліковий запис `POSTGRES_REALTIME_USER` |
-| RabbitMQ | Інфраструктура для асинхронних доменних подій; consumer чату поки не реалізований |
+| RabbitMQ | Доставка `event.cancelled` із Core API до всіх екземплярів Realtime; інші доменні події ще не підключені |
 | Redis | кеш, rate limit і SignalR backplane; не джерело бізнес-даних |
 | MinIO (пізніше) | Приватне S3-сумісне сховище зображень |
 | Nginx | Reverse proxy/API gateway та межа TLS у production |
@@ -27,7 +27,7 @@
 
 - REST controllers містять маршрути й частину прикладної логіки; DTO визначені в Core API.
 - Доменна модель подій і заявок та EF Core контекст/міграції розділені на проєкти Domain та Infrastructure.
-- Окремого Application/use-case шару й transactional outbox у поточному коді немає.
+- Окремого Application/use-case шару немає. Transactional outbox реалізований для скасування події.
 
 У межах Core API ідентичність, профілі, події, участь і модерація — модулі, а не окремі мікросервіси. Realtime та AI мають окремі процеси, конфігурацію і відповідальність.
 
@@ -35,13 +35,13 @@
 
 1. Web надсилає `POST /api/v1/events` через gateway.
 2. Core API має перевіряти токен, DTO, право організатора та межі координат.
-3. Майбутня реалізація має атомарно записувати подію та `outbox_events`.
+3. `POST /api/v1/events` зберігає подію напряму; transactional outbox для створення подій поки не реалізований.
 4. Майбутній publisher має надсилати `event.created` у RabbitMQ після підтвердження транзакції.
 5. Споживачі цих подій з'являться після реалізації producer та узгодження контракту.
 
-Наразі в Core немає outbox/publisher реалізації; цей опис — цільова схема, не поточний runtime-потік.
+Під час `DELETE /api/v1/events/{eventId}` Core блокує рядок події, атомарно змінює її статус і записує `event.cancelled` у `outbox_events`. Background publisher відправляє повідомлення в durable topic exchange з publisher confirms, повторними спробами та стабільним ID повідомлення. Гарантія доставки — at-least-once.
 
-RabbitMQ уже присутній у Compose як інфраструктура, але чат не використовує його: доставка повідомлень іде напряму через SignalR. Контракт та consumer відкликання членства ще не реалізовані. BullMQ не використовується. Redis забезпечує розподілений rate limit і SignalR backplane.
+RabbitMQ доставляє скасування до окремої черги кожного екземпляра Realtime. Consumer прибирає локальні з'єднання скасованої події з SignalR-групи; Redis backplane розсилає операцію групи між екземплярами. Повторна доставка і видалення є безпечними. Для помилки передбачено до п'яти відкладених повторних доставок; quorum retry-черга з at-least-once dead lettering маршрутизує повідомлення лише до основної черги конкретної репліки. Після них повідомлення публікується до `poruch.realtime.dead-letter.v4` з підтвердженням і лише тоді підтверджується початкове. Переповнені черги відхиляють нові публікації, щоб зберегти наявний backlog і поширити backpressure до outbox. Повідомлення чату й надалі зберігаються та розсилаються напряму через SignalR. Подія `membership.revoked` ще не реалізована. Redis забезпечує розподілений rate limit і SignalR backplane.
 
 ## Потік чату
 
@@ -68,8 +68,8 @@ MapLibre GL JS завантажує vector tiles тільки для видим�
 
 ## Технології черги
 
-- **RabbitMQ (цільова архітектура):** Compose містить брокер, але Core producer/outbox і Realtime consumer ще не реалізовані. Типи `event.created`, `membership.revoked`, `report.created` — пропозиція майбутнього контракту.
-- **Redis (поточна реалізація):** розподілений rate limit і SignalR backplane. RabbitMQ зараз не використовується чат-повідомленнями.
+- **RabbitMQ (частково реалізований потік):** `event.cancelled` записується в transactional outbox, публікується з підтвердженням брокера та обробляється кожним екземпляром Realtime. `event.created`, `event.updated`, `membership.approved`, `membership.revoked` і `report.created` залишаються майбутніми подіями.
+- **Redis (поточна реалізація):** розподілений rate limit і SignalR backplane. Повідомлення чату не передаються через RabbitMQ.
 - Один бізнес-ефект має один механізм постановки. Не створювати той самий job одночасно в обох брокерах.
 
 ## Розгортання та спостережуваність

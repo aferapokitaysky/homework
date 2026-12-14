@@ -200,11 +200,29 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(Guid eventId)
     {
-        var item = await db.Events.SingleOrDefaultAsync(eventRecord => eventRecord.Id == eventId);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var item = await db.Events
+            .FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId} FOR UPDATE")
+            .SingleOrDefaultAsync();
         if (item is null) return NotFound();
         if (!await CanManage(item)) return Forbid();
-        item.Status = EventStatus.Cancelled;
+
+        if (item.Status != EventStatus.Cancelled)
+        {
+            var now = DateTimeOffset.UtcNow;
+            item.Status = EventStatus.Cancelled;
+            db.OutboxEvents.Add(new OutboxEvent
+            {
+                Id = Guid.NewGuid(),
+                EventType = "event.cancelled",
+                AggregateId = item.Id,
+                CreatedAt = now,
+                NextAttemptAt = now
+            });
+        }
+
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return NoContent();
     }
 
