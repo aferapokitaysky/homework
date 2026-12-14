@@ -107,7 +107,17 @@ public sealed record ModerationDecisionAuditResponse(
 
 public sealed record UpdateProfileRequest(
     [param: Required, MinLength(2), MaxLength(80)] string DisplayName,
-    [param: Required, MaxLength(20)] IReadOnlyList<string> Interests);
+    [param: Required, MaxLength(20)] IReadOnlyList<string> Interests,
+    bool ShowInterestsOnProfile = false);
+
+public sealed record ProfileResponse(Guid Id, string DisplayName, IReadOnlyList<string> Interests, bool ShowInterestsOnProfile);
+
+public sealed record PublicProfileResponse(
+    Guid Id,
+    string DisplayName,
+    IReadOnlyList<string>? Interests,
+    bool IsFollowing,
+    string FriendshipStatus);
 
 public sealed record AiEventCandidate(Guid EventId, string Title, string Description, string Category, DateTimeOffset StartsAt, double? DistanceKm);
 

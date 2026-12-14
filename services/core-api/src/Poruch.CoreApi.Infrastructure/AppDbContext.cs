@@ -26,6 +26,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(user => user.DisplayName).HasMaxLength(80).IsRequired();
             entity.Property(user => user.Interests).HasColumnType("text[]").IsRequired();
+            entity.Property(user => user.ShowInterestsOnProfile).HasDefaultValue(false).IsRequired();
             entity.HasIndex(user => user.NormalizedEmail).IsUnique();
         });
 

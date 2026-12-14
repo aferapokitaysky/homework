@@ -492,6 +492,11 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
+                    b.Property<bool>("ShowInterestsOnProfile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean");
 

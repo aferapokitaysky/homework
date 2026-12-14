@@ -24,8 +24,9 @@
 | `GET /auth/google/callback` | Callback Google OAuth; за успіху встановлює cookie та повертає на головну, за помилки — на `/?auth=error` | Публічний |
 | `POST /auth/realtime-token` | Видати короткоживучий JWT для Realtime | Cookie-автентифікація, antiforgery |
 | `GET /me` | Профіль поточного користувача | Авторизований |
-| `GET /me/profile` | Профіль та інтереси поточного користувача | Авторизований |
-| `PATCH /me/profile` | Зміна профілю й інтересів | Авторизований, antiforgery |
+| `GET /me/profile` | Профіль поточного користувача, інтереси та налаштування їхньої видимості | Авторизований |
+| `PATCH /me/profile` | Зміна імені, інтересів і `showInterestsOnProfile` | Авторизований, antiforgery |
+| `GET /users/{userId}/profile` | Публічний профіль та соцстатус відносно viewer | Авторизований |
 | `GET /events` | Список подій з пагінацією, пошуком, категорією, датами та bounding box | Публічний; приватність застосовується до результатів |
 | `GET /events?scope=mine` | Події організатора та події з активною заявкою | Авторизований |
 | `GET /events?scope=saved` | Збережені події поточного користувача | Авторизований; доступність та статус публікації перевіряються |
@@ -60,7 +61,11 @@
 | `GET /recommendations` | Відібрані рекомендації | Авторизований |
 | `POST /internal/authorization/events/{eventId}/chat` | Перевірка доступу Realtime-сервісу | Лише внутрішня мережа та service identity |
 
-Усі шляхи таблиці мають префікс `/api/v1`. Refresh endpoint та окремий публічний каталог профілів у поточному Core API не реалізовані. Health endpoints: `GET /health/live`, `GET /health/ready`; публічний ключ: `GET /api/v1/.well-known/jwks.json`.
+Усі шляхи таблиці мають префікс `/api/v1`. Refresh endpoint у поточному Core API не реалізований. Health endpoints: `GET /health/live`, `GET /health/ready`; публічний ключ: `GET /api/v1/.well-known/jwks.json`.
+
+`GET /api/v1/me/profile` повертає `{ id, displayName, interests, showInterestsOnProfile }`. `PATCH` приймає ті самі поля, окрім `id`; `displayName` після обрізання має містити 2–80 символів, до 20 інтересів — не більше 40 символів кожен. Порожні значення інтересів після обрізання відкидаються, повтори прибираються без урахування регістру. `showInterestsOnProfile` за замовчуванням `false`; PATCH приймає явне значення `true` або `false`.
+
+`GET /api/v1/users/{userId}/profile` повертає `{ id, displayName, interests, isFollowing, friendshipStatus }`. `interests` дорівнює `null`, доки власник не дозволить їх показ; після opt-in порожній список повертається як `[]`. `friendshipStatus` — `None`, `PendingIncoming`, `PendingOutgoing` або `Accepted` з погляду авторизованого користувача. Відхилений запит еквівалентний `None`. Профіль не містить email, номера телефону чи координат. Невідомий ID дає `404`; анонімний запит — `401`.
 
 `POST /auth/register` і `POST /auth/login` встановлюють Identity cookie та повертають `{ "user": { "id", "email", "displayName", "roles" } }`. JWT у цих відповідях не повертається. Для SignalR клієнт окремо запитує короткоживучий токен через `POST /auth/realtime-token`.
 
