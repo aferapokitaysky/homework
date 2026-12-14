@@ -367,12 +367,12 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
-    public async Task ApprovedParticipationCannotBeWithdrawn()
+    public async Task ApprovedParticipantCanWithdrawAndCreatesRevocationOutboxEvent()
     {
         using var organizer = CreateClient();
         using var participant = CreateClient();
         await Register(organizer, "approved-withdraw-owner");
-        await Register(participant, "approved-withdraw-participant");
+        var participantId = await Register(participant, "approved-withdraw-participant");
         var eventId = await CreateEvent(organizer, "Approved event", "gathering", "Public", null);
         using var created = await PostJson(participant,
             $"/api/v1/events/{eventId}/participation-requests", new { });
@@ -385,12 +385,41 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
 
         var participantCsrf = await GetCsrfToken(participant);
+        using var tokenResponse = await PostJson(participant, "/api/v1/auth/realtime-token", new { }, participantCsrf);
+        Assert.Equal(HttpStatusCode.OK, tokenResponse.StatusCode);
+        using var tokenJson = JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync());
+        var accessToken = tokenJson.RootElement.GetProperty("accessToken").GetString();
         using var withdrawal = await Delete(participant,
             $"/api/v1/participation-requests/{requestId}", participantCsrf);
-        Assert.Equal(HttpStatusCode.Conflict, withdrawal.StatusCode);
-        using var problem = JsonDocument.Parse(await withdrawal.Content.ReadAsStringAsync());
-        Assert.Contains("Approved participation cannot be withdrawn",
-            problem.RootElement.GetProperty("title").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, withdrawal.StatusCode);
+        using var repeatedWithdrawal = await Delete(participant,
+            $"/api/v1/participation-requests/{requestId}", participantCsrf);
+        Assert.Equal(HttpStatusCode.Conflict, repeatedWithdrawal.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var participation = await database.ParticipationRequests
+            .SingleAsync(item => item.Id == requestId);
+        var outboxEvent = await database.OutboxEvents
+            .SingleAsync(item => item.EventType == "membership.revoked" && item.RecipientUserId == participantId);
+        var approvedCount = await database.ParticipationRequests.CountAsync(item =>
+            item.EventId == eventId && item.Status == ParticipationStatus.Approved);
+        using var membershipRequest = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/internal/authorization/events/{eventId}/chat");
+        membershipRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer",
+            accessToken);
+        membershipRequest.Headers.Add("X-Service-Token", "test-service-token");
+        using var membershipResponse = await organizer.SendAsync(membershipRequest);
+        using var membershipJson = JsonDocument.Parse(await membershipResponse.Content.ReadAsStringAsync());
+
+        Assert.Equal(ParticipationStatus.Withdrawn, participation.Status);
+        Assert.Equal(eventId, outboxEvent.AggregateId);
+        Assert.Null(outboxEvent.PublishedAt);
+        Assert.Equal(0, approvedCount);
+        Assert.Equal(HttpStatusCode.OK, membershipResponse.StatusCode);
+        Assert.False(membershipJson.RootElement.GetProperty("allowed").GetBoolean());
     }
 
     [Fact]

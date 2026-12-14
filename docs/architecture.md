@@ -16,7 +16,7 @@
 | AI service | Python/FastAPI для рекомендацій; API залишається без доступу до бізнес-таблиць. Майбутній worker отримує обмежену роль лише для схеми embeddings |
 | PostgreSQL Core | Дані Identity, інтереси користувачів, події, заявки на участь і скарги |
 | PostgreSQL Realtime | Окрема база `poruch_realtime`, схема `realtime`, обліковий запис `POSTGRES_REALTIME_USER` |
-| RabbitMQ | Доставка `event.cancelled`, `membership.approved` і `membership.rejected` із Core API до всіх екземплярів Realtime |
+| RabbitMQ | Доставка `event.cancelled`, `membership.approved`, `membership.rejected` і `membership.revoked` із Core API до всіх екземплярів Realtime |
 | Redis | кеш, rate limit і SignalR backplane; не джерело бізнес-даних |
 | MinIO (пізніше) | Приватне S3-сумісне сховище зображень |
 | Nginx | Reverse proxy/API gateway та межа TLS у production |
@@ -41,7 +41,7 @@
 
 Під час `DELETE /api/v1/events/{eventId}` Core блокує рядок події, атомарно змінює її статус і записує `event.cancelled` у `outbox_events`. Background publisher відправляє повідомлення в durable topic exchange з publisher confirms, повторними спробами та стабільним ID повідомлення. Гарантія доставки — at-least-once.
 
-Під час `PATCH /api/v1/participation-requests/{requestId}` Core у тій самій транзакції змінює статус `Pending` на `Approved` або `Rejected` та додає `membership.approved` або `membership.rejected` в outbox. Envelope містить ID заявки й ID адресата; назва, локація та профіль до Realtime не передаються.
+Під час `PATCH /api/v1/participation-requests/{requestId}` Core у тій самій транзакції змінює статус `Pending` на `Approved` або `Rejected` та додає подію рішення в outbox. Під час `DELETE /api/v1/participation-requests/{requestId}` власник може відкликати як `Pending`, так і `Approved` заявку; для схваленого учасника зміна статусу на `Withdrawn` і `membership.revoked` (ID події та адресата) фіксуються однією транзакцією. Назва, локація та профіль до Realtime не передаються.
 
 ### Майбутня індексація та пошук подій
 
@@ -62,9 +62,7 @@ Embedding-індекс є похідними даними й може бути �
 
 Hosted worker Core періодично вибирає завершені події й у транзакції створює лише один `event.completed` outbox-запис на подію. Унікальний ключ/constraint робить повтор після рестарту ідемпотентним. Notification handler не надсилає запит голосувальникам, підписникам або тим, хто зберіг подію; він знаходить лише схвалених учасників без відгуку. Очікувані запити лишаються доступними через Core API після повторного входу, тож realtime-доставка не є єдиним каналом.
 
-`PUT /api/v1/events/{eventId}/review` перевіряє завершення, схвалену участь і зірки в межах 1–5. Унікальність `(EventId, UserId)` дозволяє змінити один власний відгук і не створює повторний vote. `GET` публічної сторінки повертає лише агрегат і схвалені до показу коментарі. Приватні події не доступні за SEO/share маршрутом.
-
-RabbitMQ доставляє події до окремої черги кожного екземпляра Realtime. Consumer видаляє з'єднання скасованої події або надсилає `ParticipationRequestDecision` лише адресату через `Clients.User`; Redis backplane поширює SignalR-повідомлення між екземплярами. Receipt у `realtime.processed_domain_events` записується після успішного SignalR виклику й перед Rabbit ack. PostgreSQL advisory lock та унікальний ID receipt усувають повторну обробку вже зафіксованого повідомлення між репліками й після перезапуску. Семантика лишається at-least-once: збій після відправлення, але перед commit може дати дубль; клієнт дедуплікує за `notificationId`. Це не історія сповіщень: офлайн-повідомлення не відновлюються. Для помилки передбачено до п'яти відкладених повторних доставок; quorum retry-черга з at-least-once dead lettering маршрутизує повідомлення лише до основної черги конкретної репліки. Після них повідомлення публікується до `poruch.realtime.dead-letter.v4` з підтвердженням і лише тоді підтверджується початкове. Переповнені черги відхиляють нові публікації, щоб зберегти наявний backlog і поширити backpressure до outbox. Повідомлення чату й надалі зберігаються та розсилаються напряму через SignalR. Подія `membership.revoked` ще не реалізована. Redis забезпечує розподілений rate limit і SignalR backplane.
+RabbitMQ доставляє події до окремої черги кожного екземпляра Realtime. Consumer видаляє з'єднання скасованої події або всіх з'єднань відкликаного учасника з групи; Redis backplane поширює зміни SignalR-груп між екземплярами. Для membership revoke Realtime блокує паралельні `JoinEvent`/`SendMessage` лише для тієї самої пари «подія + користувач», позначає доступ відкликаним і видаляє з'єднання. Новий join знову проходить авторитетну перевірку Core; успішне підтвердження очищає локальну позначку відкликання. Подія доставляється at-least-once, а обробка відкликання ідемпотентна. Інші події-рішення проходять через receipt у `realtime.processed_domain_events`; він записується після успішного SignalR виклику й перед Rabbit ack. Для помилки передбачено до п'яти відкладених повторних доставок; quorum retry-черга з at-least-once dead lettering маршрутизує повідомлення лише до основної черги конкретної репліки. Після них повідомлення публікується до `poruch.realtime.dead-letter.v4` з підтвердженням і лише тоді підтверджується початкове. Переповнені черги відхиляють нові публікації, щоб зберегти наявний backlog і поширити backpressure до outbox. Повідомлення чату й надалі зберігаються та розсилаються напряму через SignalR. Redis забезпечує розподілений rate limit і SignalR backplane.
 
 ## Потік чату
 
@@ -73,7 +71,7 @@ RabbitMQ доставляє події до окремої черги кожно
 3. Ідентифікатор кімнати створюється сервером із перевіреного event ID.
 4. Перед кожним `chat:send` перевіряються токен, членство, розмір і частота повідомлення.
 5. Повідомлення зберігається у власній базі Realtime, потім надсилається учасникам.
-6. Перед кожним надсиланням Realtime повторно перевіряє членство у Core. Якщо перевірка відхиляє з'єднання, воно видаляється з групи. Контракт Core поки не містить події відкликання членства, тому idle-з'єднання може отримувати повідомлення до наступного send/reconnect; повне негайне відкликання доступу на читання потребуватиме версіонованої події `membership.revoked`.
+6. Перед кожним надсиланням Realtime повторно перевіряє членство у Core. Якщо перевірка відхиляє з'єднання, воно видаляється з групи. Після відкликання схваленої участі Core пише `membership.revoked` в transactional outbox; кожна Realtime-репліка видаляє з'єднання цього користувача з групи та блокує подальші join/send. Це відкликання діє після доставки повідомлення брокером; у проміжку між commit Core і обробкою outbox-події з'єднання може отримати дані. RabbitMQ retry/DLQ і повторна перевірка Core обмежують відновлення після збоїв, але не роблять поширення синхронним із транзакцією Core.
 
 ## Потік рекомендацій
 
@@ -91,7 +89,7 @@ MapLibre GL JS завантажує vector tiles тільки для видим�
 
 ## Технології черги
 
-- **RabbitMQ (частково реалізований потік):** `event.cancelled`, `membership.approved` і `membership.rejected` записуються в transactional outbox та публікуються з підтвердженням брокера. `event.created`, `event.updated`, `membership.revoked` і `report.created` залишаються майбутніми подіями.
+- **RabbitMQ (частково реалізований потік):** `event.cancelled`, `membership.approved`, `membership.rejected` і `membership.revoked` записуються в transactional outbox та публікуються з підтвердженням брокера. `event.created`, `event.updated` і `report.created` залишаються майбутніми подіями.
 - **Redis (поточна реалізація):** розподілений rate limit і SignalR backplane. Повідомлення чату не передаються через RabbitMQ.
 - Один бізнес-ефект має один механізм постановки. Не створювати той самий job одночасно в обох брокерах.
 

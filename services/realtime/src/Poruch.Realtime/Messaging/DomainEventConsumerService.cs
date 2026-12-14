@@ -119,7 +119,7 @@ public sealed class DomainEventConsumerService(
                             message.AggregateId == Guid.Empty || !hasMessageId || message.EventId != messageId ||
                             message.EventType != delivery.BasicProperties.Type || message.SchemaVersion != 1 ||
                             !DomainEventTypes.Supported.Contains(message.EventType) ||
-                            (DomainEventTypes.IsMembershipDecision(message.EventType)
+                            (DomainEventTypes.RequiresRecipient(message.EventType)
                                 ? !hasRecipient
                                 : message.RecipientUserId is not null))
                         {
@@ -130,6 +130,14 @@ public sealed class DomainEventConsumerService(
                         if (message.EventType == DomainEventTypes.EventCancelled)
                         {
                             await registry.RevokeEventAsync(message.AggregateId, hubContext.Groups, stoppingToken);
+                        }
+                        else if (message.EventType == DomainEventTypes.MembershipRevoked)
+                        {
+                            await registry.RevokeMembershipAsync(
+                                message.AggregateId,
+                                message.RecipientUserId!.Value.ToString(),
+                                hubContext.Groups,
+                                stoppingToken);
                         }
                         else
                         {
