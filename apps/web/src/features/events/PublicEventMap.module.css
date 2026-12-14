@@ -3,8 +3,8 @@
   min-height: 330px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 20px;
-  background: #e8eeea;
+  border-radius: var(--radius-md);
+  background: #e8edf1;
 }
 
 .map > :global(div) { min-height: 330px; }
@@ -26,7 +26,7 @@
   padding: 4px 7px;
   border-radius: 6px;
   background: #fffE;
-  color: #40534e;
+  color: #475569;
   font-size: 10px;
 }
 
