@@ -6,6 +6,7 @@ import { Dialog } from "../Dialog";
 import { prepareEventPayload } from "./eventForm";
 import { VenueSearch } from "./VenueSearch";
 import { toEventLocation } from "./photonSearch";
+import styles from "./EventEditor.module.css";
 
 const Picker = dynamic(() => import("./EventMap").then((module) => module.EventMap), { ssr: false });
 
@@ -75,106 +76,119 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
 
   return (
     <Dialog title={event ? "Изменить событие" : "Создать событие"} close={close}>
-      <form className="stack event-editor-form" onSubmit={submit}>
-        <label htmlFor="event-title">Название
-          <input id="event-title" name="title" required minLength={3} maxLength={120} defaultValue={event?.title} />
-        </label>
-
-        <div className="pair">
-          <label htmlFor="event-category">Категория
-            <select id="event-category" name="category" defaultValue={event ? categoryCode(event.category) : "gathering"}>
-              {Object.entries(categories).map(([code, label]) => <option value={code} key={code}>{label}</option>)}
-            </select>
+      <form className={styles.form} onSubmit={submit} onChange={() => {
+        if (error) setError("");
+      }}>
+        <div className={styles.fields}>
+          <label className={styles.field} htmlFor="event-title">Название события
+            <input id="event-title" name="title" required minLength={3} maxLength={120} defaultValue={event?.title} />
           </label>
-          <label htmlFor="event-visibility">Видимость
-            <select id="event-visibility" name="visibility" defaultValue={event?.visibility === "private" ? "Private" : "Public"}>
-              <option value="Public">Для всех</option>
-              <option value="Private">Закрытое</option>
-            </select>
+
+          <div className={styles.pair}>
+            <label className={styles.field} htmlFor="event-category">Категория
+              <select id="event-category" name="category" defaultValue={event ? categoryCode(event.category) : "gathering"}>
+                {Object.entries(categories).map(([code, label]) => <option value={code} key={code}>{label}</option>)}
+              </select>
+            </label>
+            <label className={styles.field} htmlFor="event-visibility">Кто увидит событие
+              <select id="event-visibility" name="visibility" defaultValue={event?.visibility === "private" ? "Private" : "Public"}>
+                <option value="Public">Для всех</option>
+                <option value="Private">Закрытое</option>
+              </select>
+            </label>
+          </div>
+
+          <div className={styles.pair}>
+            <label className={styles.field} htmlFor="event-start">Начало
+              <input id="event-start" type="datetime-local" name="startsAt" defaultValue={localTime(event?.startsAt)} required />
+            </label>
+            <label className={styles.field} htmlFor="event-end">Окончание
+              <input id="event-end" type="datetime-local" name="endsAt" defaultValue={localTime(event?.endsAt)} required />
+            </label>
+          </div>
+
+          <label className={styles.field} htmlFor="event-capacity">Количество мест
+            <input id="event-capacity" type="number" min={Math.max(1, event?.attendees ?? 0)} max={10_000} name="capacity" required defaultValue={event?.capacity ?? 20} />
+            {event && <small>В событии уже участвуют: {event.attendees}.</small>}
+          </label>
+
+          <VenueSearch
+            value={venue}
+            onChange={setVenue}
+            onSelect={(suggestion) => {
+              const location = toEventLocation(suggestion);
+              setVenue(location.venue);
+              setPoint(location.point);
+              setCoordinates({ latitude: String(location.point[1]), longitude: String(location.point[0]) });
+              setMapCenterVersion((version) => version + 1);
+              setManual(false);
+            }}
+          />
+          <p className={styles.locationNote}>Поставьте точку у входа или в месте встречи.</p>
+
+          <section className={styles.location} aria-label="Точка события на карте">
+            {manual ? (
+              <>
+                <div className={styles.locationHeading}>
+                  <h3>Координаты</h3>
+                  <p>Введите точку вручную, если адрес не находится.</p>
+                </div>
+                <div className={styles.pair}>
+                  <label className={styles.field} htmlFor="event-latitude">Широта
+                    <input id="event-latitude" type="number" step="any" min="-90" max="90" value={coordinates.latitude} onChange={(eventChange) => updateCoordinate("latitude", eventChange.target.value)} required />
+                  </label>
+                  <label className={styles.field} htmlFor="event-longitude">Долгота
+                    <input id="event-longitude" type="number" step="any" min="-180" max="180" value={coordinates.longitude} onChange={(eventChange) => updateCoordinate("longitude", eventChange.target.value)} required />
+                  </label>
+                </div>
+                <button className={styles.textButton} type="button" onClick={() => {
+                  const latitude = Number(coordinates.latitude);
+                  const longitude = Number(coordinates.longitude);
+                  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                    setError("Проверьте широту и долготу перед переходом к карте.");
+                    return;
+                  }
+                  setPoint([longitude, latitude]);
+                  setManual(false);
+                }}>Показать точку на карте</button>
+              </>
+            ) : (
+              <>
+                <div className={styles.locationHeading}>
+                  <h3>Точка на карте</h3>
+                  <p>{point ? "Точка выбрана. Нажмите на карту, чтобы переместить её." : "Нажмите на карту в месте встречи."}</p>
+                </div>
+                <div className={styles.mapPicker}>
+                  <Picker
+                    key={mapCenterVersion}
+                    events={[]}
+                    selectedId={null}
+                    onSelect={() => undefined}
+                    onBoundsChange={() => undefined}
+                    onUnavailable={() => setManual(true)}
+                    onPick={(nextPoint) => {
+                      setPoint(nextPoint);
+                      setCoordinates({ latitude: String(nextPoint[1]), longitude: String(nextPoint[0]) });
+                    }}
+                    point={point}
+                  />
+                </div>
+                <button className={styles.textButton} type="button" onClick={() => setManual(true)}>Ввести координаты вручную</button>
+              </>
+            )}
+          </section>
+
+          <label className={styles.field} htmlFor="event-description">Описание
+            <textarea id="event-description" name="description" rows={4} maxLength={5000} defaultValue={event?.description} />
+            <small>Расскажите, что планируется и что участникам стоит знать заранее.</small>
           </label>
         </div>
-
-        <div className="pair">
-          <label htmlFor="event-start">Начало
-            <input id="event-start" type="datetime-local" name="startsAt" defaultValue={localTime(event?.startsAt)} required />
-          </label>
-          <label htmlFor="event-end">Окончание
-            <input id="event-end" type="datetime-local" name="endsAt" defaultValue={localTime(event?.endsAt)} required />
-          </label>
+        <div className={styles.footer}>
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          <button className={styles.submit} type="submit" disabled={busy}>
+            {busy ? "Сохраняем…" : event ? "Сохранить изменения" : "Создать событие"}
+          </button>
         </div>
-
-        <label htmlFor="event-capacity">Количество мест
-          <input id="event-capacity" type="number" min={Math.max(1, event?.attendees ?? 0)} max={10_000} name="capacity" required defaultValue={event?.capacity ?? 20} />
-        </label>
-
-        <VenueSearch
-          value={venue}
-          onChange={setVenue}
-          onSelect={(suggestion) => {
-            const location = toEventLocation(suggestion);
-            setVenue(location.venue);
-            setPoint(location.point);
-            setCoordinates({ latitude: String(location.point[1]), longitude: String(location.point[0]) });
-            setMapCenterVersion((version) => version + 1);
-            setManual(false);
-          }}
-        />
-        <small>Точная позиция на карте показывается с учётом приватности события.</small>
-
-        <section className="event-location" aria-label="Место на карте">
-          {manual ? (
-            <>
-              <p className="hint">Введите координаты места.</p>
-              <div className="pair">
-                <label htmlFor="event-latitude">Широта
-                  <input id="event-latitude" type="number" step="any" min="-90" max="90" value={coordinates.latitude} onChange={(eventChange) => updateCoordinate("latitude", eventChange.target.value)} required />
-                </label>
-                <label htmlFor="event-longitude">Долгота
-                  <input id="event-longitude" type="number" step="any" min="-180" max="180" value={coordinates.longitude} onChange={(eventChange) => updateCoordinate("longitude", eventChange.target.value)} required />
-                </label>
-              </div>
-              <button className="textbtn" type="button" onClick={() => {
-                const latitude = Number(coordinates.latitude);
-                const longitude = Number(coordinates.longitude);
-                if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-                  setError("Проверьте широту и долготу перед переходом к карте.");
-                  return;
-                }
-                setPoint([longitude, latitude]);
-                setManual(false);
-              }}>Выбрать точку на карте</button>
-            </>
-          ) : (
-            <>
-              <p className="hint">{point ? "Точка отмечена. Нажмите на карту, чтобы изменить место." : "Нажмите на карту, чтобы отметить место события."}</p>
-              <div className="picker">
-                <Picker
-                  key={mapCenterVersion}
-                  events={[]}
-                  selectedId={null}
-                  onSelect={() => undefined}
-                  onBoundsChange={() => undefined}
-                  onUnavailable={() => setManual(true)}
-                  onPick={(nextPoint) => {
-                    setPoint(nextPoint);
-                    setCoordinates({ latitude: String(nextPoint[1]), longitude: String(nextPoint[0]) });
-                  }}
-                  point={point}
-                />
-              </div>
-              <button className="textbtn" type="button" onClick={() => setManual(true)}>Ввести координаты вручную</button>
-            </>
-          )}
-        </section>
-
-        <label htmlFor="event-description">Описание
-          <textarea id="event-description" name="description" rows={4} maxLength={5000} defaultValue={event?.description} />
-        </label>
-
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" type="submit" disabled={busy}>
-          {busy ? "Сохраняем…" : event ? "Сохранить изменения" : "Опубликовать событие"}
-        </button>
       </form>
     </Dialog>
   );
