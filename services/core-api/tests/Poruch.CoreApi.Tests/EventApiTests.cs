@@ -211,6 +211,40 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task ConcurrentDuplicateParticipationRequestsReturnCreatedAndConflict()
+    {
+        using var organizer = CreateClient();
+        using var participant = CreateClient();
+        var participantId = await Register(participant, "concurrent-request-participant");
+        await Register(organizer, "concurrent-request-owner");
+        var eventId = await CreateEvent(organizer, "Concurrent request event", "gathering", "Public", null);
+        var csrf = await GetCsrfToken(participant);
+
+        var responses = await Task.WhenAll(
+            PostJson(participant, $"/api/v1/events/{eventId}/participation-requests", new { }, csrf),
+            PostJson(participant, $"/api/v1/events/{eventId}/participation-requests", new { }, csrf));
+
+        try
+        {
+            Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+            Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+            Assert.All(responses, response => Assert.Contains(
+                response.StatusCode,
+                new[] { HttpStatusCode.Created, HttpStatusCode.Conflict }));
+        }
+        finally
+        {
+            foreach (var response in responses) response.Dispose();
+        }
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var request = await db.ParticipationRequests.SingleAsync(item =>
+            item.EventId == eventId && item.UserId == participantId);
+        Assert.Equal(ParticipationStatus.Pending, request.Status);
+    }
+
+    [Fact]
     public async Task ParticipantCannotDiscoverOrWithdrawAnotherUsersRequest()
     {
         using var organizer = CreateClient();
