@@ -4,6 +4,8 @@ import { categories, categoryCode, normalizeEvent, type LocalEvent } from "@/lib
 import { errorText, request } from "@/lib/http";
 import { Dialog } from "../Dialog";
 import { prepareEventPayload } from "./eventForm";
+import { VenueSearch } from "./VenueSearch";
+import { toEventLocation } from "./photonSearch";
 
 const Picker = dynamic(() => import("./EventMap").then((module) => module.EventMap), { ssr: false });
 
@@ -24,6 +26,8 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [point, setPoint] = useState<[number, number] | null>(event ? [event.longitude, event.latitude] : null);
+  const [mapCenterVersion, setMapCenterVersion] = useState(0);
+  const [venue, setVenue] = useState(event?.venue === "Место уточняется" ? "" : event?.venue ?? "");
   const [manual, setManual] = useState(false);
   const [coordinates, setCoordinates] = useState({
     latitude: event?.latitude.toString() ?? "",
@@ -44,7 +48,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
       startsAt: value("startsAt"),
       endsAt: value("endsAt"),
       capacity: value("capacity"),
-      venue: value("venue"),
+      venue,
     }, point, coordinates, manual);
     if (!prepared.payload) {
       setError(prepared.error);
@@ -103,10 +107,19 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
           <input id="event-capacity" type="number" min={Math.max(1, event?.attendees ?? 0)} max={10_000} name="capacity" required defaultValue={event?.capacity ?? 20} />
         </label>
 
-        <label htmlFor="event-venue">Место
-          <input id="event-venue" name="venue" maxLength={120} defaultValue={event?.venue === "Место уточняется" ? "" : event?.venue} placeholder="Площадка или адрес" />
-          <small>Точная позиция на карте показывается с учётом приватности события.</small>
-        </label>
+        <VenueSearch
+          value={venue}
+          onChange={setVenue}
+          onSelect={(suggestion) => {
+            const location = toEventLocation(suggestion);
+            setVenue(location.venue);
+            setPoint(location.point);
+            setCoordinates({ latitude: String(location.point[1]), longitude: String(location.point[0]) });
+            setMapCenterVersion((version) => version + 1);
+            setManual(false);
+          }}
+        />
+        <small>Точная позиция на карте показывается с учётом приватности события.</small>
 
         <section className="event-location" aria-label="Место на карте">
           {manual ? (
@@ -136,6 +149,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
               <p className="hint">{point ? "Точка отмечена. Нажмите на карту, чтобы изменить место." : "Нажмите на карту, чтобы отметить место события."}</p>
               <div className="picker">
                 <Picker
+                  key={mapCenterVersion}
                   events={[]}
                   selectedId={null}
                   onSelect={() => undefined}
