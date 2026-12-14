@@ -54,14 +54,26 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
 
     [HttpPost("events/{eventId:guid}/participation-requests")]
     [ValidateAntiForgeryToken]
-    public async Task<ActionResult<ParticipationResponse>> RequestParticipation(Guid eventId)
+    public async Task<ActionResult<ParticipationResponse>> RequestParticipation(
+        Guid eventId,
+        CancellationToken cancellationToken)
     {
         var userId = CurrentUserId();
-        var eventRecord = await db.Events.SingleOrDefaultAsync(item => item.Id == eventId && item.Status == EventStatus.Published);
-        if (eventRecord is null) return NotFound();
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+        var lockedEvents = await db.Events
+            .FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId} FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        if (lockedEvents.Count == 0) return NotFound();
+
+        var eventRecord = lockedEvents[0];
+        if (eventRecord.Status != EventStatus.Published) return NotFound();
         if (eventRecord.OrganizerId == userId) return Conflict(new ProblemDetails { Status = 409, Title = "Organizer is already a member" });
 
-        var existing = await db.ParticipationRequests.SingleOrDefaultAsync(item => item.EventId == eventId && item.UserId == userId);
+        var existing = await db.ParticipationRequests.SingleOrDefaultAsync(
+            item => item.EventId == eventId && item.UserId == userId,
+            cancellationToken);
         if (existing is not null)
         {
             if (existing.Status is ParticipationStatus.Pending or ParticipationStatus.Approved)
@@ -75,7 +87,8 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
             db.ParticipationRequests.Add(existing);
         }
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Created($"/api/v1/participation-requests/{existing.Id}", ToResponse(existing));
     }
 
