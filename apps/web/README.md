@@ -18,6 +18,8 @@ npm run dev
 | Переменная | Назначение |
 |---|---|
 | `NEXT_PUBLIC_API_BASE_URL` | Публичный адрес Core API с префиксом `/api/v1` |
+| `CORE_API_BASE_URL` | Внутренний адрес Core API для server-rendered страниц событий и sitemap. В Compose используется `http://core-api:8080/api/v1` |
+| `SITE_URL` | Публичный origin сайта для canonical/Open Graph и адресов sitemap; в production задайте свой HTTPS-домен |
 | `NEXT_PUBLIC_MAP_STYLE_URL` | URL стиля MapLibre |
 | `NEXT_PUBLIC_MAP_BUILDINGS_SOURCE_URL` | Vector source для слоя зданий |
 | `NEXT_PUBLIC_MAP_BUILDINGS_SOURCE_LAYER` | Имя source-layer с контурами зданий |
