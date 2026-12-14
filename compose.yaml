@@ -108,6 +108,7 @@ services:
       ConnectionStrings__Realtime: Host=postgres;Port=5432;Database=${POSTGRES_REALTIME_DB};Username=${POSTGRES_REALTIME_USER};Password=${POSTGRES_REALTIME_PASSWORD}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD},abortConnect=false
       Core__ServiceToken: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
+      Realtime__ConnectionLimitKey: ${REALTIME_CONNECTION_LIMIT_KEY:-${INTERNAL_SERVICE_TOKEN}}
       Core__BaseUrl: http://core-api:8080
       AllowedOrigins__0: http://localhost:${GATEWAY_PORT:-8080}
       AllowedOrigins__1: http://localhost:3000

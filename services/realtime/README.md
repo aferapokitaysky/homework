@@ -14,6 +14,7 @@ Compose передає змінні .NET; `__` розділяє секції. З
 |---|---|---|
 | `ConnectionStrings__Realtime` | Обов'язкове підключення до окремої БД Realtime | Compose: `Host=postgres;Port=5432;Database=poruch_realtime;Username=${POSTGRES_REALTIME_USER};Password=${POSTGRES_REALTIME_PASSWORD}` |
 | `ConnectionStrings__Redis` | Redis для SignalR backplane та rate limit | Compose: `redis:6379,password=${REDIS_PASSWORD},abortConnect=false` |
+| `Realtime__ConnectionLimitKey` | HMAC-ключ для приховування ID акаунта у ключах Redis | Compose: `REALTIME_CONNECTION_LIMIT_KEY`; локально за замовчуванням використовується `INTERNAL_SERVICE_TOKEN` |
 | `Core__BaseUrl` | Core API для JWKS і перевірки членства | Compose: `http://core-api:8080`; такий самий default у `appsettings.json` |
 | `Auth__JwksPath` | Шлях до Core JWKS | Compose і default: `/api/v1/.well-known/jwks.json` |
 | `Auth__Issuer` | Очікуваний JWT issuer | Default: `poruch-core-api` |
@@ -27,7 +28,7 @@ Compose передає змінні .NET; `__` розділяє секції. З
 | `Auth__Cookie__ApplicationName` | Спільне Data Protection application name | Не задано; потрібне лише для cookie |
 | `Database__ApplyMigrations` | Застосування EF Core migrations під час запуску | Default: `true` |
 
-Кореневий `.env` має містити `INTERNAL_SERVICE_TOKEN`; Compose передає його як `Core__ServiceToken`. Сервіс завершує запуск, якщо `Core__ServiceToken` відсутній. У Production токен має містити щонайменше 32 символи.
+Кореневий `.env` має містити `INTERNAL_SERVICE_TOKEN`; Compose передає його як `Core__ServiceToken`. Сервіс завершує запуск, якщо `Core__ServiceToken` відсутній. У Production токен і `Realtime__ConnectionLimitKey` мають містити щонайменше 32 символи. Окремий ключ ліміту має бути однаковим на всіх репліках і стабільним під час ротації `Core__ServiceToken`.
 
 PostgreSQL init script створює окрему базу `poruch_realtime` та користувача з `POSTGRES_REALTIME_USER` і `POSTGRES_REALTIME_PASSWORD`. Realtime використовує цю базу через обов'язковий `ConnectionStrings__Realtime`; таблиця повідомлень розташована в схемі `realtime`.
 
@@ -65,6 +66,8 @@ Hub: `/hubs/events`.
 
 Sender ID береться з перевіреного токена. Клієнт не може передати ID відправника або назву кімнати. Повтор `(eventId, senderId, clientMessageId)` повертає збережене повідомлення без повторної розсилки. Унікальний індекс PostgreSQL захищає від одночасних повторів, а Redis-ліміт атомарний і спільний для екземплярів сервісу.
 
+Для кожного облікового запису Redis атомарно дозволяє не більше п'яти активних SignalR-з'єднань на всіх репліках. Ключ акаунта — HMAC від перевіреного user ID; сам ID не записується до Redis. Slot знімається під час `OnDisconnectedAsync`; після аварійного завершення процесу Redis прибирає його за строком `exp` короткоживучого Realtime JWT плюс 15 секунд. Нове з'єднання відхиляється, якщо Redis недоступний або токен не містить валідного строку дії. `CloseOnAuthenticationExpiration` закриває підключення після завершення токена.
+
 ## Обробка скасування подій через RabbitMQ
 
 Core API атомарно зберігає `event.cancelled` та зміну статусу події в PostgreSQL. Publisher надсилає persistent повідомлення з publisher confirms і перевіркою маршрутизації; повторні спроби зберігають ID повідомлення. Realtime створює окрему обмежену чергу для кожного екземпляра, тому всі активні репліки отримують подію. Consumer видаляє локальні з'єднання скасованої події з SignalR-групи, а Redis backplane поширює зміни груп між екземплярами. Після початкової обробки й п'яти відкладених повторів повідомлення потрапляє у `poruch.realtime.dead-letter.v4`; DLQ обмежена 10 000 повідомленнями та сімома днями зберігання. Retry-черга є quorum queue з at-least-once dead lettering.
@@ -79,3 +82,5 @@ EF Core migrations зберігаються в `src/Poruch.Realtime/Data/Migrati
 dotnet test Poruch.Realtime.slnx
 dotnet build Poruch.Realtime.slnx --configuration Release
 ```
+
+CI запускає тимчасовий Redis лише для перевірок Realtime і передає `PORUCH_REDIS_TEST_CONNECTION` інтеграційному тесту Lua-ліміту. Локально тест пропускається, якщо змінну не задано; для перевірки на власному Redis задайте її перед `dotnet test`.
