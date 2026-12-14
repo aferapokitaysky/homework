@@ -16,6 +16,28 @@ def test_gemini_model_defaults_to_flash_lite_and_can_be_overridden(
     assert Settings.from_environment().gemini_model == "custom-model"
 
 
+@pytest.mark.parametrize("timeout", ["", "abc", "0", "-1", "nan", "inf", "-inf"])
+def test_gemini_timeout_rejects_invalid_values(
+    monkeypatch: pytest.MonkeyPatch, timeout: str
+) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("GEMINI_TIMEOUT_SECONDS", timeout)
+
+    with pytest.raises(
+        ValueError, match="GEMINI_TIMEOUT_SECONDS must be a finite number greater than 0"
+    ):
+        Settings.from_environment()
+
+
+def test_gemini_timeout_accepts_positive_fractional_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("GEMINI_TIMEOUT_SECONDS", "2.5")
+
+    assert Settings.from_environment().gemini_timeout_seconds == 2.5
+
+
 def test_production_requires_a_strong_service_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.delenv("AI_SERVICE_TOKEN", raising=False)
@@ -66,6 +88,25 @@ def test_internal_endpoint_validates_candidate_count() -> None:
         )
 
     assert response.status_code == 422
+
+
+def test_internal_endpoint_rejects_duplicate_candidate_ids() -> None:
+    candidate = {
+        "eventId": "concert-1",
+        "title": "Концерт",
+        "description": "",
+        "category": "music",
+        "startsAt": "2026-12-14T10:00:00Z",
+    }
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/recommendations/rank",
+            headers={"X-Service-Token": "local-development-token"},
+            json={"candidates": [candidate, candidate]},
+        )
+
+    assert response.status_code == 422
+    assert "Candidate event IDs must be unique" in response.text
 
 
 def test_internal_endpoint_returns_camel_case_event_id() -> None:

@@ -64,16 +64,11 @@ class Recommender:
             timeout=self._settings.gemini_timeout_seconds,
         )
         parsed = GeminiRanking.model_validate_json(interaction.output_text)
-        allowed_ids = {candidate.event_id for candidate in request.candidates}
-        ranked: list[RankedEvent] = []
-        seen: set[str] = set()
-        for item in parsed.ranked_events:
-            if item.event_id in allowed_ids and item.event_id not in seen:
-                ranked.append(item)
-                seen.add(item.event_id)
-        if not ranked:
+        expected_ids = {candidate.event_id for candidate in request.candidates}
+        ranked_ids = [item.event_id for item in parsed.ranked_events]
+        if len(ranked_ids) != len(expected_ids) or set(ranked_ids) != expected_ids:
             return None
-        return RankingResponse(ranked_events=ranked, source="gemini")
+        return RankingResponse(ranked_events=parsed.ranked_events, source="gemini")
 
     @staticmethod
     def _rank_with_rules(request: RankingRequest) -> RankingResponse:
