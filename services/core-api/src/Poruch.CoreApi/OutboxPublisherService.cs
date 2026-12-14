@@ -84,7 +84,8 @@ public sealed class OutboxPublisherService(
                                 1,
                                 item.CreatedAt,
                                 item.AggregateId,
-                                item.RecipientUserId));
+                                item.RecipientUserId,
+                                ParsePayload(item.Payload)));
                             var properties = new BasicProperties
                             {
                                 MessageId = item.Id.ToString("N"),
@@ -194,5 +195,17 @@ public sealed class OutboxPublisherService(
         int SchemaVersion,
         DateTimeOffset OccurredAt,
         Guid AggregateId,
-        Guid? RecipientUserId);
+        Guid? RecipientUserId,
+        JsonElement? Payload);
+
+    private static JsonElement? ParsePayload(string? payload)
+    {
+        if (payload is null)
+        {
+            return null;
+        }
+
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.Clone();
+    }
 }

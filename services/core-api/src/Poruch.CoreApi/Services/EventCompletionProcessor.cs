@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using Poruch.CoreApi.Domain;
 using Poruch.CoreApi.Infrastructure;
 
@@ -31,12 +32,35 @@ public sealed class EventCompletionProcessor(AppDbContext db)
             .Select(item => new { item.EventId, item.UserId })
             .ToListAsync(cancellationToken);
 
-        db.EventReviewEligibilities.AddRange(approved.Select(item => new EventReviewEligibility
+        var eventById = events.ToDictionary(item => item.Id);
+        var eligibleParticipants = approved
+            .Where(item => eventById[item.EventId].OrganizerId != item.UserId)
+            .ToArray();
+
+        db.EventReviewEligibilities.AddRange(eligibleParticipants.Select(item => new EventReviewEligibility
         {
             EventId = item.EventId,
             UserId = item.UserId,
             RecordedAt = now
         }));
+
+        foreach (var participant in eligibleParticipants)
+        {
+            var eventRecord = eventById[participant.EventId];
+            db.OutboxEvents.Add(new OutboxEvent
+            {
+                Id = Guid.NewGuid(),
+                EventType = "review.requested",
+                AggregateId = eventRecord.Id,
+                RecipientUserId = participant.UserId,
+                CreatedAt = now,
+                NextAttemptAt = now,
+                Payload = JsonSerializer.Serialize(new ReviewRequestedPayload(
+                    eventRecord.Id,
+                    eventRecord.Title,
+                    eventRecord.EndsAt), JsonSerializerOptions.Web)
+            });
+        }
 
         foreach (var eventRecord in events)
         {
@@ -56,6 +80,8 @@ public sealed class EventCompletionProcessor(AppDbContext db)
         return events.Count;
     }
 }
+
+internal sealed record ReviewRequestedPayload(Guid EventId, string Title, DateTimeOffset EndsAt);
 
 public sealed class EventCompletionWorker(
     IServiceScopeFactory scopeFactory,
