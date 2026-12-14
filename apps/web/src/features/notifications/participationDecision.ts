@@ -8,6 +8,8 @@ export type ParticipationDecision = {
   occurredAt: string;
 };
 
+export const notificationDeduplicationWindow = 500;
+
 export function parseParticipationDecision(value: unknown): ParticipationDecision | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -35,6 +37,9 @@ export function createNotificationDeduplicator() {
     const key = notificationId.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
+    if (seen.size > notificationDeduplicationWindow) {
+      seen.delete(seen.values().next().value!);
+    }
     return true;
   };
 }

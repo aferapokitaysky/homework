@@ -23,7 +23,7 @@ describe("уведомление о решении по заявке", () => {
     expect(parseParticipationDecision({ ...payload, notificationId: { toString: () => payload.notificationId } })).toBeNull();
   });
 
-  it("обрабатывает повторную доставку одного ID только один раз", () => {
+  it("не принимает at-least-once дубль, пока ID находится в окне", () => {
     const accept = createNotificationDeduplicator();
     expect(accept(payload.notificationId)).toBe(true);
     expect(accept(payload.notificationId)).toBe(false);
@@ -31,6 +31,18 @@ describe("уведомление о решении по заявке", () => {
     expect(accept("third")).toBe(true);
     expect(accept(payload.notificationId)).toBe(false);
     expect(accept(payload.notificationId.toUpperCase())).toBe(false);
+  });
+
+  it("вытесняет самый старый ID после заполнения окна из 500 уведомлений", () => {
+    const accept = createNotificationDeduplicator();
+    for (let index = 0; index < 500; index += 1) {
+      expect(accept(`notification-${index}`)).toBe(true);
+    }
+
+    expect(accept("notification-0")).toBe(false);
+    expect(accept("notification-overflow")).toBe(true);
+    expect(accept("notification-0")).toBe(true);
+    expect(accept("notification-overflow")).toBe(false);
   });
 
   it("обновляет нужное событие и не увеличивает участников повторно", () => {
