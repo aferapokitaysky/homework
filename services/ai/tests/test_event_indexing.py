@@ -54,6 +54,12 @@ def make_message(
     return EventIndexMessage.parse_body(json.dumps(body).encode(), event_type)
 
 
+def make_tombstone_message(status: str) -> EventIndexMessage:
+    if status == "private":
+        return make_message(visibility="Private")
+    return make_message(event_type="event.cancelled")
+
+
 def settings() -> IndexingSettings:
     return IndexingSettings(
         database_host="localhost",
@@ -181,23 +187,29 @@ def test_content_hash_includes_model_and_dimension_configuration() -> None:
     assert content_hash("event", "model-a", 768) != content_hash("event", "model-a", 3072)
 
 
-def test_equal_timestamp_tombstone_wins_over_public_in_both_orders() -> None:
+@pytest.mark.parametrize("tombstone_status", ["private", "cancelled"])
+def test_equal_timestamp_tombstone_wins_over_public_in_both_orders(
+    tombstone_status: str,
+) -> None:
     public_id = UUID("38123456-0000-0000-0000-000000000001")
     tombstone_id = UUID("38123456-0000-0000-0000-000000000002")
 
     assert incoming_event_wins(
-        OCCURRED_AT, "private", tombstone_id, OCCURRED_AT, "public", public_id
+        OCCURRED_AT, tombstone_status, tombstone_id, OCCURRED_AT, "public", public_id
     )
     assert not incoming_event_wins(
-        OCCURRED_AT, "public", public_id, OCCURRED_AT, "private", tombstone_id
+        OCCURRED_AT, "public", public_id, OCCURRED_AT, tombstone_status, tombstone_id
     )
 
 
-def test_indexing_keeps_tombstone_when_public_message_arrives_after_it() -> None:
+@pytest.mark.parametrize("tombstone_status", ["private", "cancelled"])
+def test_indexing_keeps_tombstone_when_public_message_arrives_after_it(
+    tombstone_status: str,
+) -> None:
     async def run() -> None:
         store = FakeStore()
         embedder = FakeEmbedder()
-        tombstone = make_message(visibility="Private")
+        tombstone = make_tombstone_message(tombstone_status)
         public = make_message()
 
         await index_event_message(tombstone, store, embedder, settings())
@@ -205,26 +217,29 @@ def test_indexing_keeps_tombstone_when_public_message_arrives_after_it() -> None
 
         assert result.status == "stale"
         assert embedder.inputs == []
-        assert store.previous.status == "private"
+        assert store.previous.status == tombstone_status
 
     asyncio.run(run())
 
 
-def test_indexing_applies_tombstone_when_public_message_arrives_first() -> None:
+@pytest.mark.parametrize("tombstone_status", ["private", "cancelled"])
+def test_indexing_applies_tombstone_when_public_message_arrives_first(
+    tombstone_status: str,
+) -> None:
     async def run() -> None:
         store = FakeStore()
         embedder = FakeEmbedder()
 
         public_result = await index_event_message(make_message(), store, embedder, settings())
         tombstone_result = await index_event_message(
-            make_message(visibility="Private"), store, embedder, settings()
+            make_tombstone_message(tombstone_status), store, embedder, settings()
         )
 
         assert public_result.indexed is True
-        assert tombstone_result.status == "private"
-        assert store.previous.status == "private"
+        assert tombstone_result.status == tombstone_status
+        assert store.previous.status == tombstone_status
         assert len(embedder.inputs) == 1
-        assert store.writes[-1]["status"] == "private"
+        assert store.writes[-1]["status"] == tombstone_status
 
     asyncio.run(run())
 
