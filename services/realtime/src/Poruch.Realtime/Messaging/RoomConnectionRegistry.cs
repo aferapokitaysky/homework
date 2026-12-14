@@ -80,10 +80,29 @@ public sealed class RoomConnectionRegistry(IMemoryCache cache)
                 : [];
         }
 
+        List<Exception>? failures = null;
         foreach (var connectionId in connectionIds)
         {
-            await groups.RemoveFromGroupAsync(connectionId, EventsHub.RoomName(eventId), cancellationToken);
+            try
+            {
+                await groups.RemoveFromGroupAsync(connectionId, EventsHub.RoomName(eventId), cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                (failures ??= []).Add(exception);
+                continue;
+            }
+
             Untrack(eventId, connectionId);
+        }
+
+        if (failures is not null)
+        {
+            throw new AggregateException("One or more event room connections could not be revoked.", failures);
         }
     }
 
