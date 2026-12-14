@@ -286,6 +286,39 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Poruch.CoreApi.Domain.ModerationDecisionAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NewStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OldStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "CreatedAt", "Id");
+
+                    b.ToTable("moderation_decision_audits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_moderation_audits_new_status_terminal", "\"NewStatus\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_moderation_audits_old_status_open", "\"OldStatus\" = 0");
+                        });
+                });
+
             modelBuilder.Entity("Poruch.CoreApi.Domain.ParticipationRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -612,6 +645,15 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("UserIdB")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.ModerationDecisionAudit", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Domain.Report", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

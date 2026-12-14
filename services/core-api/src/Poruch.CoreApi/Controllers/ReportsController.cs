@@ -44,13 +44,35 @@ public sealed class ReportsController(AppDbContext db, UserManager<ApplicationUs
     [Authorize(Roles = "admin,moderator")]
     public async Task<ActionResult<PageResponse<ReportResponse>>> List([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
-        if (page < 1 || pageSize is < 1 or > 50)
+        if (page < 1 || pageSize is < 1 or > 50 || page > int.MaxValue / pageSize)
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid pagination" });
 
         var query = db.Reports.AsNoTracking().OrderBy(report => report.CreatedAt);
         var total = await query.CountAsync();
         var items = (await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync()).Select(ToResponse).ToArray();
         return Ok(new PageResponse<ReportResponse>(items, page, pageSize, total));
+    }
+
+    [HttpGet("admin/reports/{reportId:guid}/history")]
+    [Authorize(Roles = "admin,moderator")]
+    public async Task<ActionResult<PageResponse<ModerationDecisionAuditResponse>>> History(
+        Guid reportId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        if (page < 1 || pageSize is < 1 or > 50 || page > int.MaxValue / pageSize)
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid pagination" });
+
+        if (!await db.Reports.AsNoTracking().AnyAsync(report => report.Id == reportId)) return NotFound();
+
+        var query = db.ModerationDecisionAudits.AsNoTracking()
+            .Where(item => item.ReportId == reportId)
+            .OrderByDescending(item => item.CreatedAt)
+            .ThenByDescending(item => item.Id);
+        var total = await query.CountAsync();
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(item => new ModerationDecisionAuditResponse(
+                item.Id, item.ReportId, item.ActorId, item.OldStatus, item.NewStatus, item.CreatedAt))
+            .ToArrayAsync();
+        return Ok(new PageResponse<ModerationDecisionAuditResponse>(items, page, pageSize, total));
     }
 
     [HttpPatch("admin/reports/{reportId:guid}")]
@@ -61,16 +83,30 @@ public sealed class ReportsController(AppDbContext db, UserManager<ApplicationUs
         if (request.Status is not (ReportStatus.Resolved or ReportStatus.Dismissed))
             return BadRequest(new ProblemDetails { Status = 400, Title = "Status must be Resolved or Dismissed" });
 
-        var report = await db.Reports.SingleOrDefaultAsync(item => item.Id == reportId);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var report = await db.Reports
+            .FromSqlInterpolated($"SELECT * FROM reports WHERE \"Id\" = {reportId} FOR UPDATE")
+            .SingleOrDefaultAsync();
         if (report is null) return NotFound();
         if (report.Status != ReportStatus.Open)
             return Conflict(new ProblemDetails { Status = 409, Title = "Report has already been moderated" });
 
+        var actorId = CurrentUserId();
+        var oldStatus = report.Status;
         report.Status = request.Status;
         report.Resolution = request.Resolution.Trim();
-        report.ModeratorId = CurrentUserId();
+        report.ModeratorId = actorId;
         report.ResolvedAt = DateTimeOffset.UtcNow;
+        db.ModerationDecisionAudits.Add(new ModerationDecisionAudit
+        {
+            ReportId = report.Id,
+            ActorId = actorId,
+            OldStatus = oldStatus,
+            NewStatus = request.Status,
+            CreatedAt = report.ResolvedAt.Value
+        });
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return Ok(ToResponse(report));
     }
 

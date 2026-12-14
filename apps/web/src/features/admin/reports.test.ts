@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { moderateReport, ReportError, reportEvent } from "./reports";
+import { listModerationHistory, moderateReport, ReportError, reportEvent } from "./reports";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -74,5 +74,50 @@ describe("event reports", () => {
       status: "Dismissed",
       resolution: "The report does not match the profile.",
     });
+  });
+
+  it("loads only the minimal paginated moderation history", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [{
+        id: "audit-id",
+        reportId: "report-id",
+        actorId: "moderator-id",
+        oldStatus: "Open",
+        newStatus: "Resolved",
+        createdAt: "2026-12-14T01:00:00Z",
+      }],
+      page: 1,
+      pageSize: 10,
+      total: 1,
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    const page = await listModerationHistory("report-id", 1, new AbortController().signal);
+
+    expect(page.items[0].actorId).toBe("moderator-id");
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/admin/reports/report-id/history?page=1&pageSize=10", expect.objectContaining({
+      cache: "no-store",
+      credentials: "include",
+    }));
+  });
+
+  it("rejects history responses that include another report", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [{
+        id: "audit-id",
+        reportId: "other-report",
+        actorId: "moderator-id",
+        oldStatus: "Open",
+        newStatus: "Dismissed",
+        createdAt: "2026-12-14T01:00:00Z",
+      }],
+      page: 1,
+      pageSize: 10,
+      total: 1,
+    }), { status: 200 })));
+
+    await expect(listModerationHistory("report-id", 1, new AbortController().signal)).rejects.toEqual(
+      expect.objectContaining<Partial<ReportError>>({ message: "Не удалось прочитать историю решений." }),
+    );
   });
 });

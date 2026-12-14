@@ -17,6 +17,20 @@ export type Report = {
 };
 
 export type ReportPage = { items: Report[]; page: number; pageSize: number; total: number };
+export type ModerationDecisionAudit = {
+  id: string;
+  reportId: string;
+  actorId: string;
+  oldStatus: Report["status"];
+  newStatus: Decision;
+  createdAt: string;
+};
+export type ModerationHistoryPage = {
+  items: ModerationDecisionAudit[];
+  page: number;
+  pageSize: number;
+  total: number;
+};
 
 export class ReportError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -71,6 +85,38 @@ export async function listReports(page: number, signal: AbortSignal): Promise<Re
     return { items: body.items, page, pageSize: body.pageSize, total: body.total };
   }
   throw new ReportError("Не удалось прочитать список жалоб.");
+}
+
+function isModerationDecisionAudit(value: unknown): value is ModerationDecisionAudit {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === "string" && typeof item.reportId === "string"
+    && typeof item.actorId === "string"
+    && (item.oldStatus === "Open" || item.oldStatus === "Resolved" || item.oldStatus === "Dismissed")
+    && (item.newStatus === "Resolved" || item.newStatus === "Dismissed")
+    && typeof item.createdAt === "string" && Number.isFinite(Date.parse(item.createdAt));
+}
+
+export async function listModerationHistory(
+  reportId: string,
+  page: number,
+  signal: AbortSignal,
+): Promise<ModerationHistoryPage> {
+  const pageSize = 10;
+  const response = await fetch(
+    `${apiBase}/admin/reports/${encodeURIComponent(reportId)}/history?page=${page}&pageSize=${pageSize}`,
+    { signal, cache: "no-store", credentials: "include", headers: { Accept: "application/json" } },
+  );
+  const body = await read(response, "Жалоба не найдена.");
+  if (body && typeof body === "object"
+    && "items" in body && Array.isArray(body.items) && body.items.every(isModerationDecisionAudit)
+    && body.items.every(item => item.reportId === reportId)
+    && "page" in body && body.page === page
+    && "pageSize" in body && body.pageSize === pageSize
+    && "total" in body && typeof body.total === "number" && Number.isSafeInteger(body.total) && body.total >= 0) {
+    return { items: body.items, page, pageSize, total: body.total };
+  }
+  throw new ReportError("Не удалось прочитать историю решений.");
 }
 
 async function mutate(path: string, method: "POST" | "PATCH", payload: object) {
