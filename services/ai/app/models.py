@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -33,6 +33,13 @@ class RankingRequest(ApiModel):
         default_factory=list, max_length=20
     )
     candidates: list[EventCandidate] = Field(min_length=1, max_length=50)
+
+    @model_validator(mode="after")
+    def require_unique_candidate_ids(self) -> "RankingRequest":
+        event_ids = [candidate.event_id for candidate in self.candidates]
+        if len(event_ids) != len(set(event_ids)):
+            raise ValueError("Candidate event IDs must be unique")
+        return self
 
 
 class RankedEvent(ApiModel):

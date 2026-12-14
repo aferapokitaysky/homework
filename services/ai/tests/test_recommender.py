@@ -70,7 +70,7 @@ def test_candidate_distance_is_rounded_to_half_kilometer() -> None:
     assert event.distance_km == 2.5
 
 
-def test_gemini_result_ignores_unknown_and_duplicate_event_ids(
+def test_gemini_result_is_accepted_when_every_candidate_is_ranked_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class FakeInteractions:
@@ -85,9 +85,8 @@ def test_gemini_result_ignores_unknown_and_duplicate_event_ids(
                 output_text=json.dumps(
                     {
                         "rankedEvents": [
-                            {"eventId": "unknown", "score": 1, "reason": "unknown"},
-                            {"eventId": "known", "score": 0.8, "reason": "збіг"},
-                            {"eventId": "known", "score": 0.7, "reason": "повтор"},
+                            {"eventId": "known-2", "score": 0.8, "reason": "збіг"},
+                            {"eventId": "known-1", "score": 0.7, "reason": "поруч"},
                         ]
                     }
                 )
@@ -107,20 +106,79 @@ def test_gemini_result_ignores_unknown_and_duplicate_event_ids(
         interests=["music"],
         candidates=[
             EventCandidate(
-                event_id="known",
+                event_id="known-1",
                 title="Концерт 38123456789",
                 description="private@example.org",
                 category="music",
                 distance_km=2,
                 starts_at="2026-12-14T10:00:00Z",
-            )
+            ),
+            EventCandidate(
+                event_id="known-2",
+                title="Зустріч",
+                category="meetup",
+                distance_km=5,
+                starts_at="2026-12-15T10:00:00Z",
+            ),
         ],
     )
 
     result = Recommender(Settings("token", "test-key", "model", 1)).rank(request)
 
     assert result.source == "gemini"
-    assert [item.event_id for item in result.ranked_events] == ["known"]
+    assert [item.event_id for item in result.ranked_events] == ["known-2", "known-1"]
+
+
+@pytest.mark.parametrize(
+    "ranked_events",
+    [
+        [{"eventId": "known-1", "score": 0.8, "reason": "неповний список"}],
+        [
+            {"eventId": "known-1", "score": 0.8, "reason": "повтор"},
+            {"eventId": "known-1", "score": 0.7, "reason": "повтор"},
+        ],
+        [
+            {"eventId": "known-1", "score": 0.8, "reason": "збіг"},
+            {"eventId": "unknown", "score": 0.7, "reason": "невідома подія"},
+        ],
+    ],
+)
+def test_incomplete_or_invalid_gemini_result_uses_complete_rules_ranking(
+    monkeypatch: pytest.MonkeyPatch,
+    ranked_events: list[dict[str, object]],
+) -> None:
+    class FakeInteractions:
+        def create(self, **_: object) -> SimpleNamespace:
+            return SimpleNamespace(output_text=json.dumps({"rankedEvents": ranked_events}))
+
+    class FakeClient:
+        interactions = FakeInteractions()
+
+        def __init__(self, api_key: str) -> None:
+            assert api_key == "test-key"
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(recommender_module.genai, "Client", FakeClient)
+    request = RankingRequest(
+        interests=["music"],
+        candidates=[
+            EventCandidate(
+                event_id=event_id,
+                title="Концерт" if event_id == "known-1" else "Зустріч",
+                category="music" if event_id == "known-1" else "meetup",
+                distance_km=2,
+                starts_at="2026-12-14T10:00:00Z",
+            )
+            for event_id in ["known-1", "known-2"]
+        ],
+    )
+
+    result = Recommender(Settings("token", "test-key", "model", 1)).rank(request)
+
+    assert result.source == "rules"
+    assert {item.event_id for item in result.ranked_events} == {"known-1", "known-2"}
 
 
 def test_gemini_failure_uses_rules(monkeypatch: pytest.MonkeyPatch) -> None:

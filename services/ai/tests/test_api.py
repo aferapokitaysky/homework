@@ -90,6 +90,25 @@ def test_internal_endpoint_validates_candidate_count() -> None:
     assert response.status_code == 422
 
 
+def test_internal_endpoint_rejects_duplicate_candidate_ids() -> None:
+    candidate = {
+        "eventId": "concert-1",
+        "title": "Концерт",
+        "description": "",
+        "category": "music",
+        "startsAt": "2026-12-14T10:00:00Z",
+    }
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/recommendations/rank",
+            headers={"X-Service-Token": "local-development-token"},
+            json={"candidates": [candidate, candidate]},
+        )
+
+    assert response.status_code == 422
+    assert "Candidate event IDs must be unique" in response.text
+
+
 def test_internal_endpoint_returns_camel_case_event_id() -> None:
     with TestClient(app) as client:
         response = client.post(
