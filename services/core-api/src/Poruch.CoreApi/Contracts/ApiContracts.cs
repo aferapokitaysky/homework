@@ -97,6 +97,14 @@ public sealed record ModerateReportRequest(
     ReportStatus Status,
     [param: Required, MinLength(3), MaxLength(1000)] string Resolution);
 
+public sealed record ModerationDecisionAuditResponse(
+    Guid Id,
+    Guid ReportId,
+    Guid ActorId,
+    ReportStatus OldStatus,
+    ReportStatus NewStatus,
+    DateTimeOffset CreatedAt);
+
 public sealed record UpdateProfileRequest(
     [param: Required, MinLength(2), MaxLength(80)] string DisplayName,
     [param: Required, MaxLength(20)] IReadOnlyList<string> Interests);

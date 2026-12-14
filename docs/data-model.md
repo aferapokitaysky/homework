@@ -12,10 +12,11 @@
 | `SavedEvent` (`saved_events`) | `UserId` + `EventId` — складений первинний ключ; `SavedAt` — час збереження в UTC (у поточній EF-міграції колонка має саме це ім'я, без snake_case); обидва зовнішні ключі каскадно видаляються разом із користувачем або подією; індекс за `UserId` та `SavedAt` |
 | `UserFollow` (`user_follows`) | `FollowerId` + `FollowedId` — складений ключ; самопідписка заборонена, видалення користувача каскадне |
 | `Friendship` (`friendships`) | Упорядкована пара користувачів, ініціатор, статус і timestamps; одна пара має один запис дружби/запиту |
-| `Report` | ID, reporter ID, target type/ID, reason, status, moderator, resolution і timestamps |
+| `Report` (`reports`) | ID, reporter ID, target type/ID, reason, status, moderator, resolution і timestamps; рішення доступне лише поки статус `Open` |
+| `ModerationDecisionAudit` (`moderation_decision_audits`) | ID, `ReportId`, `ActorId`, старий/новий статус і час UTC; обмеження `ReportId` → `reports.Id` без каскадного видалення, індекс за скаргою/часом/ID, PostgreSQL triggers забороняють `UPDATE`, `DELETE` і `TRUNCATE`; текст причини та обґрунтування не дублюються |
 | `OutboxEvent` (`outbox_events`) | ID повідомлення, тип події, ID агрегату, необов'язковий ID адресата, timestamps, кількість спроб, lease, статус публікації та тип останньої помилки; атомарно створюється під час скасування події або рішення за заявкою |
 
-`RefreshSession`, `Profile`, `Interest`, `UserInterest`, `Invitation`, `EventMember`, `ModerationAction` та `AuditLog` — проєктні сутності, яких немає в поточній схемі Core.
+`RefreshSession`, `Profile`, `Interest`, `UserInterest`, `Invitation`, `EventMember` та загальний `AuditLog` — проєктні сутності, яких немає в поточній схемі Core. Історія рішень щодо скарг зберігається окремо в `ModerationDecisionAudit`.
 
 ## Realtime service — схема PostgreSQL `realtime`
 
@@ -33,4 +34,4 @@
 
 ## Каскадне видалення та аудит
 
-Видалення користувача має відкликати сесії, прибрати активні членства, видалити або анонімізувати профіль та запустити очищення медіа. Історію модераційних рішень і необхідні записи аудиту зберігають лише в узгодженому обсязі. Політики зберігання повідомлень, скарг і резервних копій треба визначити перед production.
+Видалення користувача має відкликати сесії, прибрати активні членства, видалити або анонімізувати профіль та запустити очищення медіа. `ModerationDecisionAudit` не має каскадних зовнішніх ключів і залишається незмінним при звичайних операціях застосунку; виняток — адміністративне обслуговування/видалення самої таблиці під час міграції. Строки зберігання історії, скарг і резервних копій треба визначити перед production.

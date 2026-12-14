@@ -5,6 +5,7 @@ import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock3, RefreshCw, X } f
 import { Dialog } from "../Dialog";
 import { listReports, moderateReport, reportError, type Decision, type Report } from "./reports";
 import { reportCountWord, reportStatusLabel, reportTargetLabel } from "./moderationPresentation";
+import { ModerationHistory } from "./ModerationHistory";
 import styles from "./AdminPanel.module.css";
 
 const pageSize = 20;
@@ -167,6 +168,8 @@ export function AdminPanel({ close }: { close: () => void }) {
                         <p>{report.resolution}</p>
                       </div>
                     )}
+
+                    <ModerationHistory reportId={report.id} />
 
                     {report.status === "Open" && (isEditing ? (
                       <form className={styles.decisionForm} onSubmit={decide}>

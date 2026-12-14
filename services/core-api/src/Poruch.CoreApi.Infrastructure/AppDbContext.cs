@@ -11,6 +11,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EventRecord> Events => Set<EventRecord>();
     public DbSet<ParticipationRequest> ParticipationRequests => Set<ParticipationRequest>();
     public DbSet<Report> Reports => Set<Report>();
+    public DbSet<ModerationDecisionAudit> ModerationDecisionAudits => Set<ModerationDecisionAudit>();
     public DbSet<SavedEvent> SavedEvents => Set<SavedEvent>();
     public DbSet<UserFollow> UserFollows => Set<UserFollow>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
@@ -55,6 +56,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(item => item.Reason).HasMaxLength(1000).IsRequired();
             entity.Property(item => item.Resolution).HasMaxLength(1000);
             entity.HasIndex(item => new { item.Status, item.CreatedAt });
+        });
+
+        builder.Entity<ModerationDecisionAudit>(entity =>
+        {
+            entity.ToTable("moderation_decision_audits", table =>
+            {
+                table.HasCheckConstraint("CK_moderation_audits_old_status_open", "\"OldStatus\" = 0");
+                table.HasCheckConstraint("CK_moderation_audits_new_status_terminal", "\"NewStatus\" IN (1, 2)");
+            });
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.ReportId, item.CreatedAt, item.Id });
+            entity.HasOne<Report>().WithMany().HasForeignKey(item => item.ReportId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<SavedEvent>(entity =>
