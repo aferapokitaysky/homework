@@ -11,7 +11,14 @@ const maxPages = 1000;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const apiBase = (process.env.CORE_API_BASE_URL || "http://localhost:8080/api/v1").replace(/\/$/, "");
   const siteUrl = serverSiteUrl();
-  const result: MetadataRoute.Sitemap = [{ url: siteUrl.toString(), changeFrequency: "weekly", priority: 1 }];
+  const result: MetadataRoute.Sitemap = [
+    { url: siteUrl.toString(), changeFrequency: "weekly", priority: 1 },
+    ...["about", "support", "privacy", "terms", "cookies", "community-guidelines"].map((path) => ({
+      url: new URL(`/${path}`, siteUrl).toString(),
+      changeFrequency: "yearly" as const,
+      priority: 0.3,
+    })),
+  ];
 
   for (let page = 1; page <= maxPages; page += 1) {
     const response = await fetch(`${apiBase}/events?page=${page}&pageSize=${pageSize}`, {
