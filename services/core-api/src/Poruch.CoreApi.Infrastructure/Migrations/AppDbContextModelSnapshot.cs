@@ -476,6 +476,9 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RecipientUserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PublishedAt", "NextAttemptAt", "LockedUntil");

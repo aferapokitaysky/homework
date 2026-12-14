@@ -5,6 +5,7 @@ public sealed class OutboxEvent
     public Guid Id { get; set; }
     public string EventType { get; set; } = string.Empty;
     public Guid AggregateId { get; set; }
+    public Guid? RecipientUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public int AttemptCount { get; set; }
     public DateTimeOffset NextAttemptAt { get; set; }

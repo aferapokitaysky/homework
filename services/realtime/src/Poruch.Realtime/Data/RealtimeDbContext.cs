@@ -5,6 +5,7 @@ namespace Poruch.Realtime.Data;
 public sealed class RealtimeDbContext(DbContextOptions<RealtimeDbContext> options) : DbContext(options)
 {
     public DbSet<ChatMessage> Messages => Set<ChatMessage>();
+    public DbSet<ProcessedDomainEvent> ProcessedDomainEvents => Set<ProcessedDomainEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,5 +24,13 @@ public sealed class RealtimeDbContext(DbContextOptions<RealtimeDbContext> option
             .HasDatabaseName("ux_chat_messages_event_sender_client");
         message.HasIndex(item => new { item.EventId, item.CreatedAt, item.Id })
             .HasDatabaseName("ix_chat_messages_event_created_id");
+
+        var processedEvent = modelBuilder.Entity<ProcessedDomainEvent>();
+        processedEvent.ToTable("processed_domain_events");
+        processedEvent.HasKey(item => item.Id);
+        processedEvent.Property(item => item.Id).HasColumnName("id");
+        processedEvent.Property(item => item.ProcessedAt)
+            .HasColumnName("processed_at")
+            .HasColumnType("timestamp with time zone");
     }
 }

@@ -1,0 +1,26 @@
+namespace Poruch.Realtime.Messaging;
+
+public sealed record DomainEventEnvelope(
+    Guid EventId,
+    string EventType,
+    int SchemaVersion,
+    DateTimeOffset OccurredAt,
+    Guid AggregateId,
+    Guid? RecipientUserId);
+
+internal static class DomainEventTypes
+{
+    public const string EventCancelled = "event.cancelled";
+    public const string MembershipApproved = "membership.approved";
+    public const string MembershipRejected = "membership.rejected";
+
+    public static readonly string[] Supported =
+    [
+        EventCancelled,
+        MembershipApproved,
+        MembershipRejected
+    ];
+
+    public static bool IsMembershipDecision(string eventType) =>
+        eventType is MembershipApproved or MembershipRejected;
+}

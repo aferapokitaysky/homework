@@ -181,8 +181,20 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
                 return Conflict(new ProblemDetails { Status = 409, Title = "Event capacity has been reached" });
         }
 
+        var now = DateTimeOffset.UtcNow;
         participation.Status = request.Status;
-        participation.UpdatedAt = DateTimeOffset.UtcNow;
+        participation.UpdatedAt = now;
+        db.OutboxEvents.Add(new OutboxEvent
+        {
+            Id = Guid.NewGuid(),
+            EventType = request.Status == ParticipationStatus.Approved
+                ? "membership.approved"
+                : "membership.rejected",
+            AggregateId = participation.Id,
+            RecipientUserId = participation.UserId,
+            CreatedAt = now,
+            NextAttemptAt = now
+        });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Ok(ToResponse(participation));

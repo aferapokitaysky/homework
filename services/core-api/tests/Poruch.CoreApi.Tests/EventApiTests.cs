@@ -88,6 +88,64 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task ModeratingParticipationWritesRecipientDecisionToOutbox()
+    {
+        using var organizer = CreateClient();
+        using var approvedParticipant = CreateClient();
+        using var rejectedParticipant = CreateClient();
+        await Register(organizer, "decision-owner");
+        var approvedUserId = await Register(approvedParticipant, "decision-approved");
+        var rejectedUserId = await Register(rejectedParticipant, "decision-rejected");
+        var approvedEventId = await CreateEvent(organizer, "Approved request", "music", "Public", null);
+        var rejectedEventId = await CreateEvent(organizer, "Rejected request", "music", "Public", null);
+
+        using var approvedRequestResponse = await PostJson(
+            approvedParticipant,
+            $"/api/v1/events/{approvedEventId}/participation-requests",
+            new { });
+        using var rejectedRequestResponse = await PostJson(
+            rejectedParticipant,
+            $"/api/v1/events/{rejectedEventId}/participation-requests",
+            new { });
+        Assert.Equal(HttpStatusCode.Created, approvedRequestResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, rejectedRequestResponse.StatusCode);
+        using var approvedRequestJson = JsonDocument.Parse(await approvedRequestResponse.Content.ReadAsStringAsync());
+        using var rejectedRequestJson = JsonDocument.Parse(await rejectedRequestResponse.Content.ReadAsStringAsync());
+        var approvedRequestId = approvedRequestJson.RootElement.GetProperty("id").GetGuid();
+        var rejectedRequestId = rejectedRequestJson.RootElement.GetProperty("id").GetGuid();
+        var csrf = await GetCsrfToken(organizer);
+
+        using var approvedResponse = await PatchJson(
+            organizer,
+            $"/api/v1/participation-requests/{approvedRequestId}",
+            new { status = "Approved" },
+            csrf);
+        using var rejectedResponse = await PatchJson(
+            organizer,
+            $"/api/v1/participation-requests/{rejectedRequestId}",
+            new { status = "Rejected" },
+            csrf);
+        Assert.Equal(HttpStatusCode.OK, approvedResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, rejectedResponse.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var messages = await database.OutboxEvents
+            .Where(item => item.EventType.StartsWith("membership."))
+            .ToListAsync();
+
+        var approved = Assert.Single(messages, item => item.AggregateId == approvedRequestId);
+        Assert.Equal("membership.approved", approved.EventType);
+        Assert.Equal(approvedUserId, approved.RecipientUserId);
+        Assert.Null(approved.PublishedAt);
+
+        var rejected = Assert.Single(messages, item => item.AggregateId == rejectedRequestId);
+        Assert.Equal("membership.rejected", rejected.EventType);
+        Assert.Equal(rejectedUserId, rejected.RecipientUserId);
+        Assert.Null(rejected.PublishedAt);
+    }
+
+    [Fact]
     public async Task EventResponsesIncludeVenueAttendanceAndViewerRequestStatus()
     {
         using var organizer = CreateClient();
