@@ -32,6 +32,8 @@ public sealed class EventDemandsController(
 
         var cityKey = string.IsNullOrWhiteSpace(city) ? null : EventDemandConcept.Normalize(city);
         var categoryKey = string.IsNullOrWhiteSpace(category) ? null : EventDemandConcept.Normalize(category);
+        var viewerId = CurrentUserId();
+        var viewerUserId = viewerId.GetValueOrDefault();
         var query = db.EventDemands.AsNoTracking();
         if (cityKey is not null) query = query.Where(item => item.CityKey == cityKey);
         if (categoryKey is not null) query = query.Where(item => item.CategoryKey == categoryKey);
@@ -41,7 +43,9 @@ public sealed class EventDemandsController(
             .Select(item => new
             {
                 Demand = item,
-                VoteCount = db.EventDemandVotes.Count(vote => vote.EventDemandId == item.Id)
+                VoteCount = db.EventDemandVotes.Count(vote => vote.EventDemandId == item.Id),
+                HasVoted = viewerId.HasValue && db.EventDemandVotes.Any(vote =>
+                    vote.EventDemandId == item.Id && vote.UserId == viewerUserId)
             })
             .OrderByDescending(item => item.VoteCount)
             .ThenByDescending(item => item.Demand.CreatedAt)
@@ -54,6 +58,7 @@ public sealed class EventDemandsController(
                 item.Demand.Category,
                 item.Demand.City,
                 item.VoteCount,
+                item.HasVoted,
                 item.Demand.CreatedAt))
             .ToListAsync(cancellationToken);
 
@@ -67,7 +72,7 @@ public sealed class EventDemandsController(
         var demand = await db.EventDemands.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == demandId, cancellationToken);
         if (demand is null) return NotFound();
-        return Ok(await ToResponse(demand, cancellationToken));
+        return Ok(await ToResponse(demand, CurrentUserId(), cancellationToken));
     }
 
     [HttpPost]
@@ -88,7 +93,9 @@ public sealed class EventDemandsController(
             return BadRequest(new ProblemDetails { Status = 400, Title = "Demand fields must contain non-whitespace text" });
 
         var existing = await FindByConcept(titleKey, categoryKey, cityKey, cancellationToken);
-        if (existing is not null) return Ok(await ToResponse(existing, cancellationToken));
+        var userId = CurrentUserId();
+        if (userId is null) return Unauthorized();
+        if (existing is not null) return Ok(await ToResponse(existing, userId, cancellationToken));
 
         var demand = new EventDemand
         {
@@ -99,7 +106,7 @@ public sealed class EventDemandsController(
             CategoryKey = categoryKey,
             City = city,
             CityKey = cityKey,
-            CreatedByUserId = CurrentUserId()!.Value,
+            CreatedByUserId = userId.Value,
             CreatedAt = timeProvider.GetUtcNow()
         };
 
@@ -113,10 +120,10 @@ public sealed class EventDemandsController(
             db.Entry(demand).State = EntityState.Detached;
             var concurrentDemand = await FindByConcept(titleKey, categoryKey, cityKey, cancellationToken);
             if (concurrentDemand is null) throw;
-            return Ok(await ToResponse(concurrentDemand, cancellationToken));
+            return Ok(await ToResponse(concurrentDemand, userId, cancellationToken));
         }
 
-        return Created($"/api/v1/event-demands/{demand.Id}", await ToResponse(demand, cancellationToken));
+        return Created($"/api/v1/event-demands/{demand.Id}", await ToResponse(demand, userId, cancellationToken));
     }
 
     [HttpPut("{demandId:guid}/vote")]
@@ -200,10 +207,16 @@ public sealed class EventDemandsController(
         db.EventDemands.FromSqlInterpolated($"SELECT * FROM event_demands WHERE \"Id\" = {id} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
-    private async Task<EventDemandResponse> ToResponse(EventDemand demand, CancellationToken cancellationToken)
+    private async Task<EventDemandResponse> ToResponse(
+        EventDemand demand,
+        Guid? viewerId,
+        CancellationToken cancellationToken)
     {
         var count = await db.EventDemandVotes.CountAsync(vote => vote.EventDemandId == demand.Id, cancellationToken);
-        return new EventDemandResponse(demand.Id, demand.Title, demand.Category, demand.City, count, demand.CreatedAt);
+        var hasVoted = viewerId.HasValue && await db.EventDemandVotes.AnyAsync(vote =>
+            vote.EventDemandId == demand.Id && vote.UserId == viewerId.Value, cancellationToken);
+        return new EventDemandResponse(
+            demand.Id, demand.Title, demand.Category, demand.City, count, hasVoted, demand.CreatedAt);
     }
 
     private Guid? CurrentUserId() =>

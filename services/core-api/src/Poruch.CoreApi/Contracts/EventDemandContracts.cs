@@ -13,6 +13,7 @@ public sealed record EventDemandResponse(
     string Category,
     string City,
     int VoteCount,
+    bool HasVoted,
     DateTimeOffset CreatedAt);
 
 public sealed record EventDemandPageResponse(

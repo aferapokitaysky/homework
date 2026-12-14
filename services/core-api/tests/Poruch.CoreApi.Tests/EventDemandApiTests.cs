@@ -126,10 +126,17 @@ public sealed class EventDemandApiTests : IClassFixture<PostgresFixture>, IDispo
         var demand = Assert.Single(json.RootElement.GetProperty("items").EnumerateArray());
         Assert.Equal(popular, demand.GetProperty("id").GetGuid());
         Assert.Equal(2, demand.GetProperty("voteCount").GetInt32());
+        Assert.False(demand.GetProperty("hasVoted").GetBoolean());
         Assert.False(demand.TryGetProperty("voters", out _));
         Assert.False(demand.TryGetProperty("userIds", out _));
         Assert.DoesNotContain(anotherCity, json.RootElement.GetProperty("items").EnumerateArray()
             .Select(item => item.GetProperty("id").GetGuid()));
+
+        using var voterResponse = await voter.GetAsync("/api/v1/event-demands?city=kremenchuk&category=SPORT");
+        Assert.Equal(HttpStatusCode.OK, voterResponse.StatusCode);
+        using var voterJson = JsonDocument.Parse(await voterResponse.Content.ReadAsStringAsync());
+        var voterDemand = Assert.Single(voterJson.RootElement.GetProperty("items").EnumerateArray());
+        Assert.True(voterDemand.GetProperty("hasVoted").GetBoolean());
     }
 
     [Fact]
