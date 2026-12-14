@@ -88,7 +88,15 @@ class EventIndexStore:
                     status = EXCLUDED.status
                 WHERE current.source_occurred_at < EXCLUDED.source_occurred_at
                    OR (current.source_occurred_at = EXCLUDED.source_occurred_at
-                       AND current.message_id <> EXCLUDED.message_id)
+                       AND (
+                           CASE WHEN current.status = 'public' THEN 0 ELSE 1 END
+                           < CASE WHEN EXCLUDED.status = 'public' THEN 0 ELSE 1 END
+                           OR (
+                               CASE WHEN current.status = 'public' THEN 0 ELSE 1 END
+                               = CASE WHEN EXCLUDED.status = 'public' THEN 0 ELSE 1 END
+                               AND current.message_id < EXCLUDED.message_id
+                           )
+                       ))
                 RETURNING event_id
                 """,
                 event_id,

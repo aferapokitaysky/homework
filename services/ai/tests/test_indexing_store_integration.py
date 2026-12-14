@@ -1,7 +1,7 @@
 import asyncio
 import os
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -49,7 +49,26 @@ def test_postgres_store_upserts_tombstones_and_rejects_stale_messages() -> None:
                 occurred_at=occurred_at,
                 status="private",
             )
+            assert applied is True
+            state = await store.get_state(event_id)
+            assert state is not None
+            assert state.status == "private"
+            assert state.content_hash is None
+
+            applied = await store.apply_event(
+                event_id=event_id,
+                message_id=later_message_id,
+                occurred_at=occurred_at,
+                status="public",
+                content_hash="b" * 64,
+                model="integration-test",
+                embedding=[0.02] * 768,
+            )
             assert applied is False
+            state = await store.get_state(event_id)
+            assert state is not None
+            assert state.status == "private"
+            assert state.content_hash is None
 
             applied = await store.apply_event(
                 event_id=event_id,
@@ -83,6 +102,64 @@ def test_postgres_store_upserts_tombstones_and_rejects_stale_messages() -> None:
                 event_id,
             )
             assert count == 0
+
+            reverse_event_id = uuid4()
+            try:
+                applied = await store.apply_event(
+                    event_id=reverse_event_id,
+                    message_id=first_message_id,
+                    occurred_at=occurred_at,
+                    status="private",
+                )
+                assert applied is True
+
+                applied = await store.apply_event(
+                    event_id=reverse_event_id,
+                    message_id=later_message_id,
+                    occurred_at=occurred_at,
+                    status="public",
+                    content_hash="c" * 64,
+                    model="integration-test",
+                    embedding=[0.03] * 768,
+                )
+                assert applied is False
+                state = await store.get_state(reverse_event_id)
+                assert state is not None
+                assert state.status == "private"
+                assert state.content_hash is None
+            finally:
+                await store._pool.execute(
+                    "DELETE FROM ai_index.event_index_state WHERE event_id = $1",
+                    reverse_event_id,
+                )
+
+            tie_event_id = uuid4()
+            low_message_id = UUID("00000000-0000-0000-0000-000000000001")
+            high_message_id = UUID("00000000-0000-0000-0000-000000000002")
+            try:
+                assert await store.apply_event(
+                    event_id=tie_event_id,
+                    message_id=high_message_id,
+                    occurred_at=occurred_at,
+                    status="private",
+                )
+                assert (
+                    await store.apply_event(
+                        event_id=tie_event_id,
+                        message_id=low_message_id,
+                        occurred_at=occurred_at,
+                        status="private",
+                    )
+                    is False
+                )
+                state = await store.get_state(tie_event_id)
+                assert state is not None
+                assert state.message_id == high_message_id
+            finally:
+                await store._pool.execute(
+                    "DELETE FROM ai_index.event_index_state WHERE event_id = $1",
+                    tie_event_id,
+                )
         finally:
             await store._pool.execute(
                 "DELETE FROM ai_index.event_index_state WHERE event_id = $1",

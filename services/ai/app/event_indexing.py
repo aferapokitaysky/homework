@@ -2,6 +2,7 @@ import logging
 from dataclasses import dataclass
 
 from app.event_embedder import GeminiEventEmbedder
+from app.event_ordering import incoming_event_wins
 from app.indexing_messages import (
     EventIndexMessage,
     InvalidEventMessage,
@@ -33,20 +34,20 @@ async def index_event_message(
             occurred_at=message.occurred_at,
             status="cancelled",
         )
-        return IndexResult(status="cancelled", indexed=False if applied else False)
+        return IndexResult(status="cancelled" if applied else "stale", indexed=False)
 
     event = message.event
     if event is None:
         raise ValueError("Indexing event is missing its event payload")
 
     if event.visibility.casefold() != "public":
-        await store.apply_event(
+        applied = await store.apply_event(
             event_id=message.aggregate_id,
             message_id=message.message_id,
             occurred_at=message.occurred_at,
             status="private",
         )
-        return IndexResult(status="private", indexed=False)
+        return IndexResult(status="private" if applied else "stale", indexed=False)
 
     document = sanitized_document_text(event)
     if not document:
@@ -59,13 +60,21 @@ async def index_event_message(
     )
     previous = await store.get_state(message.aggregate_id)
     if previous is not None:
-        if previous.occurred_at > message.occurred_at:
-            return IndexResult(status="stale", indexed=False)
-        if (
-            previous.occurred_at == message.occurred_at
-            and previous.message_id == message.message_id
+        if not incoming_event_wins(
+            occurred_at=message.occurred_at,
+            status="public",
+            message_id=message.message_id,
+            current_occurred_at=previous.occurred_at,
+            current_status=previous.status,
+            current_message_id=previous.message_id,
         ):
-            return IndexResult(status="duplicate", indexed=False)
+            if (
+                previous.occurred_at == message.occurred_at
+                and previous.status == "public"
+                and previous.message_id == message.message_id
+            ):
+                return IndexResult(status="duplicate", indexed=False)
+            return IndexResult(status="stale", indexed=False)
 
     embedding = None
     if (

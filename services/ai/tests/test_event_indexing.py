@@ -9,6 +9,7 @@ import pytest
 import app.event_embedder as event_embedder_module
 from app.event_embedder import GeminiEventEmbedder
 from app.event_indexing import index_event_message
+from app.event_ordering import incoming_event_wins
 from app.indexing_messages import (
     EventIndexMessage,
     InvalidEventMessage,
@@ -83,7 +84,23 @@ class FakeStore:
         return self.previous
 
     async def apply_event(self, **values: object) -> bool:
+        if self.previous is not None and not incoming_event_wins(
+            occurred_at=values["occurred_at"],
+            status=values["status"],
+            message_id=values["message_id"],
+            current_occurred_at=self.previous.occurred_at,
+            current_status=self.previous.status,
+            current_message_id=self.previous.message_id,
+        ):
+            return False
         self.writes.append(values)
+        self.previous = SimpleNamespace(
+            occurred_at=values["occurred_at"],
+            status=values["status"],
+            message_id=values["message_id"],
+            content_hash=values.get("content_hash"),
+            model=values.get("model"),
+        )
         return True
 
 
@@ -162,6 +179,64 @@ def test_gemini_document_excludes_contact_location_and_account_fields() -> None:
 def test_content_hash_includes_model_and_dimension_configuration() -> None:
     assert content_hash("event", "model-a", 768) != content_hash("event", "model-b", 768)
     assert content_hash("event", "model-a", 768) != content_hash("event", "model-a", 3072)
+
+
+def test_equal_timestamp_tombstone_wins_over_public_in_both_orders() -> None:
+    public_id = UUID("38123456-0000-0000-0000-000000000001")
+    tombstone_id = UUID("38123456-0000-0000-0000-000000000002")
+
+    assert incoming_event_wins(
+        OCCURRED_AT, "private", tombstone_id, OCCURRED_AT, "public", public_id
+    )
+    assert not incoming_event_wins(
+        OCCURRED_AT, "public", public_id, OCCURRED_AT, "private", tombstone_id
+    )
+
+
+def test_indexing_keeps_tombstone_when_public_message_arrives_after_it() -> None:
+    async def run() -> None:
+        store = FakeStore()
+        embedder = FakeEmbedder()
+        tombstone = make_message(visibility="Private")
+        public = make_message()
+
+        await index_event_message(tombstone, store, embedder, settings())
+        result = await index_event_message(public, store, embedder, settings())
+
+        assert result.status == "stale"
+        assert embedder.inputs == []
+        assert store.previous.status == "private"
+
+    asyncio.run(run())
+
+
+def test_indexing_applies_tombstone_when_public_message_arrives_first() -> None:
+    async def run() -> None:
+        store = FakeStore()
+        embedder = FakeEmbedder()
+
+        public_result = await index_event_message(make_message(), store, embedder, settings())
+        tombstone_result = await index_event_message(
+            make_message(visibility="Private"), store, embedder, settings()
+        )
+
+        assert public_result.indexed is True
+        assert tombstone_result.status == "private"
+        assert store.previous.status == "private"
+        assert len(embedder.inputs) == 1
+        assert store.writes[-1]["status"] == "private"
+
+    asyncio.run(run())
+
+
+def test_equal_timestamp_same_status_uses_uuid_tie_break() -> None:
+    lower_id = UUID("38123456-0000-0000-0000-000000000001")
+    higher_id = UUID("38123456-0000-0000-0000-000000000002")
+
+    assert incoming_event_wins(OCCURRED_AT, "public", higher_id, OCCURRED_AT, "public", lower_id)
+    assert not incoming_event_wins(
+        OCCURRED_AT, "public", lower_id, OCCURRED_AT, "public", higher_id
+    )
 
 
 def test_settings_reject_vector_dimension_incompatible_with_database_schema(
