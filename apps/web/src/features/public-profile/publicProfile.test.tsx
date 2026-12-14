@@ -9,6 +9,8 @@ const profileBase = {
   interests: ["music", "sport"],
   isFollowing: false,
   friendshipStatus: "None" as const,
+  organizerRatingAverage: null,
+  organizerRatingCount: 0,
 };
 
 describe("public profile API mapping", () => {
@@ -29,6 +31,13 @@ describe("public profile API mapping", () => {
   it("rejects malformed responses instead of guessing a friendship state", () => {
     expect(() => parsePublicProfile({ ...profileBase, friendshipStatus: "Blocked" })).toThrow("Некорректный профиль.");
     expect(() => parsePublicProfile({ ...profileBase, isFollowing: "false" })).toThrow("Некорректный профиль.");
+  });
+
+  it("rejects invalid organizer rating aggregates", () => {
+    expect(() => parsePublicProfile({ ...profileBase, organizerRatingAverage: 5.1 })).toThrow("Некорректный профиль.");
+    expect(() => parsePublicProfile({ ...profileBase, organizerRatingAverage: Number.NaN })).toThrow("Некорректный профиль.");
+    expect(() => parsePublicProfile({ ...profileBase, organizerRatingCount: -1 })).toThrow("Некорректный профиль.");
+    expect(() => parsePublicProfile({ ...profileBase, organizerRatingCount: 1.5 })).toThrow("Некорректный профиль.");
   });
 
   it("includes the owner visibility choice in the profile PATCH payload", () => {
@@ -66,6 +75,62 @@ describe("public profile card", () => {
     expect(render(null)).toContain("Интересы не указаны.");
     expect(render(null)).not.toContain("private@example.com");
     expect(render(null)).not.toContain("50.45");
+  });
+
+  it("shows a neutral state without public ratings and no decorative stars", () => {
+    const html = renderToStaticMarkup(
+      <PublicProfileCard profile={profileBase} busy={false} error="" onAction={vi.fn()} />,
+    );
+
+    expect(html).toContain("Пока нет публичных оценок");
+    expect(html).not.toContain('role="img"');
+    expect(html).not.toContain("★");
+  });
+
+  it("does not show an average when there are no public ratings", () => {
+    const html = renderToStaticMarkup(
+      <PublicProfileCard
+        profile={{ ...profileBase, organizerRatingAverage: 4.8, organizerRatingCount: 0 }}
+        busy={false}
+        error=""
+        onAction={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("Пока нет публичных оценок");
+    expect(html).not.toContain("4,8 из 5");
+    expect(html).not.toContain('role="img"');
+  });
+
+  it("formats fractional averages in ru-RU without rounding upward and labels stars accessibly", () => {
+    const html = renderToStaticMarkup(
+      <PublicProfileCard
+        profile={{ ...profileBase, organizerRatingAverage: 4.567, organizerRatingCount: 12 }}
+        busy={false}
+        error=""
+        onAction={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("4,56 из 5 · 12 оценок");
+    expect(html).toContain('aria-label="Оценка организатора: 4,56 из 5"');
+    expect((html.match(/--fill:/g) ?? [])).toHaveLength(5);
+    expect(html).toContain("--fill:56.7%");
+    expect(html).not.toContain("4,57 из 5");
+  });
+
+  it("keeps null average neutral even if a malformed API response reports a count", () => {
+    const html = renderToStaticMarkup(
+      <PublicProfileCard
+        profile={{ ...profileBase, organizerRatingAverage: null, organizerRatingCount: 4 }}
+        busy={false}
+        error=""
+        onAction={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("Пока нет публичных оценок");
+    expect(html).not.toContain('role="img"');
   });
 
   it("uses labelled actions and disables them while an update is pending", () => {

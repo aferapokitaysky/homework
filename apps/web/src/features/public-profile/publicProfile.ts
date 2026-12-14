@@ -7,6 +7,8 @@ export type PublicProfile = {
   interests: string[] | null;
   isFollowing: boolean;
   friendshipStatus: FriendshipStatus;
+  organizerRatingAverage: number | null;
+  organizerRatingCount: number;
 };
 
 export type PublicProfileAction = {
@@ -36,7 +38,11 @@ export function parsePublicProfile(value: unknown): PublicProfile {
     typeof profile.displayName !== "string" || !profile.displayName.trim() ||
     (profile.interests !== null && (!Array.isArray(profile.interests) || !profile.interests.every((item) => typeof item === "string"))) ||
     typeof profile.isFollowing !== "boolean" ||
-    typeof profile.friendshipStatus !== "string" || !statusSet.has(profile.friendshipStatus)
+    typeof profile.friendshipStatus !== "string" || !statusSet.has(profile.friendshipStatus) ||
+    (profile.organizerRatingAverage !== null &&
+      (typeof profile.organizerRatingAverage !== "number" || !Number.isFinite(profile.organizerRatingAverage) ||
+        profile.organizerRatingAverage < 1 || profile.organizerRatingAverage > 5)) ||
+    typeof profile.organizerRatingCount !== "number" || !Number.isInteger(profile.organizerRatingCount) || profile.organizerRatingCount < 0
   ) {
     throw new Error("Некорректный профиль.");
   }
@@ -47,6 +53,8 @@ export function parsePublicProfile(value: unknown): PublicProfile {
     interests: profile.interests as string[] | null,
     isFollowing: profile.isFollowing,
     friendshipStatus: profile.friendshipStatus as FriendshipStatus,
+    organizerRatingAverage: profile.organizerRatingAverage as number | null,
+    organizerRatingCount: profile.organizerRatingCount as number,
   };
 }
 
