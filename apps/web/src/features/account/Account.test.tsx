@@ -1,0 +1,46 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { Auth, isRegistrationPasswordValid, Profile } from "./Account";
+
+const user = {
+  id: "user-1",
+  email: "danilo@example.test",
+  displayName: "Данило",
+  roles: ["User"],
+};
+
+describe("экран входа и регистрации", () => {
+  it("оставляет доступный вход по email, Google-провайдеру и показывает ошибку входа", () => {
+    const html = renderToStaticMarkup(
+      <Auth close={vi.fn()} onUser={vi.fn()} initialError="Сессия завершилась. Войдите снова." />,
+    );
+
+    expect(html).toContain('type="email"');
+    expect(html).toContain('autocomplete="current-password"');
+    expect(html).toContain("Проверяем способы входа…");
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Сессия завершилась. Войдите снова.");
+  });
+
+  it("принимает только пароль от 12 символов с цифрой и буквами обоих регистров", () => {
+    expect(isRegistrationPasswordValid("MvpPassword2026")).toBe(true);
+    expect(isRegistrationPasswordValid("MvpPass2026")).toBe(false);
+    expect(isRegistrationPasswordValid("mvppassword2026")).toBe(false);
+    expect(isRegistrationPasswordValid("MvpPasswordOnly")).toBe(false);
+  });
+});
+
+describe("профиль пользователя", () => {
+  it("показывает состояния аккаунта и сохраняет приватность интересов при загрузке", () => {
+    const html = renderToStaticMarkup(
+      <Profile user={user} close={vi.fn()} onUser={vi.fn()} onOpenPublicProfile={vi.fn()} />,
+    );
+
+    expect(html).toContain("danilo@example.test");
+    expect(html).toContain("Загружаем интересы…");
+    expect(html).toContain("Отзывы о событиях");
+    expect(html).toContain("Подписки и заявки в друзья");
+    expect(html).toContain("По умолчанию их видите только вы.");
+    expect(html).not.toMatch(/type="checkbox" checked=""/);
+  });
+});
