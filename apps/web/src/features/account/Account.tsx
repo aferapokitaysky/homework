@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { base, errorText, RequestError, request, type User } from "@/lib/http";
 import { categories } from "@/lib/events";
 import { Dialog } from "../Dialog";
+import { PendingEventReviews } from "../reviews";
 import { SocialRelationships } from "./SocialRelationships";
 import { profileUpdatePayload } from "@/features/public-profile/publicProfile";
 
@@ -162,6 +163,8 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
         <span className="profile-avatar" aria-hidden="true">{user.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
         <div><strong>{user.displayName}</strong><span>{user.email}</span></div>
       </div>
+
+      <PendingEventReviews />
 
       <form className="stack profile-form" onSubmit={saveProfile}>
         <label htmlFor="profile-display-name">Имя в профиле
