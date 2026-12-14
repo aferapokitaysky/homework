@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Dialog } from "../Dialog";
 import { errorText, request } from "../../lib/http";
 import { categories } from "../../lib/events";
@@ -7,6 +7,56 @@ import styles from "./PublicProfileDialog.module.css";
 
 function interestLabel(interest: string) {
   return Object.entries(categories).find(([code]) => code === interest)?.[1] ?? interest;
+}
+
+function formatOrganizerRating(average: number) {
+  const lowerHundredth = Math.floor(average * 100) / 100;
+  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(lowerHundredth);
+}
+
+function ratingCountLabel(count: number) {
+  const lastTwoDigits = count % 100;
+  if (lastTwoDigits >= 11 && lastTwoDigits <= 14) return "оценок";
+
+  switch (count % 10) {
+    case 1: return "оценка";
+    case 2:
+    case 3:
+    case 4: return "оценки";
+    default: return "оценок";
+  }
+}
+
+function OrganizerRating({ average, count }: { average: number | null; count: number }) {
+  if (average === null || count === 0) {
+    return (
+      <section className={styles.rating} aria-labelledby="public-profile-rating">
+        <h4 id="public-profile-rating">Оценка организатора</h4>
+        <p className={styles.noRating}>Пока нет публичных оценок</p>
+      </section>
+    );
+  }
+
+  const formattedAverage = formatOrganizerRating(average);
+
+  return (
+    <section className={styles.rating} aria-labelledby="public-profile-rating">
+      <h4 id="public-profile-rating">Оценка организатора</h4>
+      <div className={styles.ratingValue}>
+        <p>{formattedAverage} из 5 · {count} {ratingCountLabel(count)}</p>
+        <span
+          className={styles.stars}
+          role="img"
+          aria-label={`Оценка организатора: ${formattedAverage} из 5`}
+        >
+          {Array.from({ length: 5 }, (_, index) => {
+            const fill = Math.max(0, Math.min(100, Math.floor((average - index) * 10000) / 100));
+            return <span key={index} className={styles.star} style={{ "--fill": `${fill}%` } as CSSProperties} aria-hidden="true" />;
+          })}
+        </span>
+      </div>
+    </section>
+  );
 }
 
 export function PublicProfileDialog({ userId, close }: { userId: string; close: () => void }) {
@@ -98,6 +148,8 @@ export function PublicProfileCard({
           <p>Интересы не указаны.</p>
         )}
       </section>
+
+      <OrganizerRating average={profile.organizerRatingAverage} count={profile.organizerRatingCount} />
 
       {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.actions}>
