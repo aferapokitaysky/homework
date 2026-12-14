@@ -1,0 +1,35 @@
+.map {
+  position: relative;
+  min-height: 330px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #e8eeea;
+}
+
+.map > :global(div) { min-height: 330px; }
+
+.loading,
+.fallback {
+  display: grid;
+  min-height: 330px;
+  place-items: center;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.attribution {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #fffE;
+  color: #40534e;
+  font-size: 10px;
+}
+
+@media (max-width: 640px) {
+  .map, .map > :global(div), .loading, .fallback { min-height: 250px; }
+}
