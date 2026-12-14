@@ -11,6 +11,8 @@ import { AdminPanel } from "@/features/admin/AdminPanel";
 import { request, type User } from "@/lib/http";
 import { ParticipationManagement } from "@/features/events/ParticipationManagement";
 import { EventInvitationInbox, EventInvitations } from "@/features/events/EventInvitations";
+import { ParticipationDecisionToast } from "@/features/notifications/ParticipationDecisionToast";
+import { applyParticipationDecision, type ParticipationDecision } from "@/features/notifications/participationDecision";
 import {
   demoEvents,
   filterEvents,
@@ -69,8 +71,13 @@ export function EventExplorer() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [reportEventId, setReportEventId] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+  const participationRequestIds = useRef(new Map<string, string>());
   const detailOpenerRef = useRef<HTMLElement | null>(null);
   const detailDialogRef = useNativeDialog(Boolean(selectedId), detailOpenerRef);
+
+  useEffect(() => {
+    participationRequestIds.current.clear();
+  }, [user?.id]);
 
   useEffect(() => {
     void request<User>("/me").then(setUser).catch(() => setUser(null));
@@ -295,6 +302,10 @@ export function EventExplorer() {
       const status = payload && typeof payload === "object"
         ? parseParticipationStatus((payload as Record<string, unknown>).status ?? (payload as Record<string, unknown>).Status)
         : null;
+      const requestId = payload && typeof payload === "object"
+        ? (payload as Record<string, unknown>).id ?? (payload as Record<string, unknown>).Id
+        : null;
+      if (typeof requestId === "string") participationRequestIds.current.set(event.id, requestId);
       setEvents((current) => current.map((item) => item.id === event.id
         ? { ...item, participationStatus: status ?? "Pending" }
         : item));
@@ -304,6 +315,18 @@ export function EventExplorer() {
     } finally {
       setParticipationBusy(false);
     }
+  };
+
+  const handleParticipationDecision = (decision: ParticipationDecision) => {
+    const eventId = Array.from(participationRequestIds.current)
+      .find(([, requestId]) => requestId.toLowerCase() === decision.requestId.toLowerCase())?.[0];
+    if (!eventId) {
+      void loadEvents(1, false);
+      return;
+    }
+
+    participationRequestIds.current.delete(eventId);
+    setEvents((current) => applyParticipationDecision(current, eventId, decision.decision));
   };
 
   const cancelEvent = async (event: LocalEvent) => {
@@ -429,6 +452,8 @@ export function EventExplorer() {
 
         <footer className="page-footer"><span>Места, где встречаются люди.</span><span>Сделано для жизни рядом <span className="footer-heart">♥</span></span></footer>
       </section>
+
+      {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} />}
 
       <dialog
         ref={detailDialogRef}
