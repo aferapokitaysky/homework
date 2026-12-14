@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import type { LocalEvent } from "@/lib/events";
+import { getDirectionsUrl, getEventStatus } from "./eventPresentation";
+
+const event: LocalEvent = {
+  id: "event-1",
+  title: "Вечер настольных игр",
+  description: "",
+  category: "Встречи",
+  startsAt: "2026-12-14T18:00:00.000Z",
+  endsAt: "2026-12-14T20:00:00.000Z",
+  venue: "Центр города",
+  latitude: 49.0628,
+  longitude: 33.4153,
+  attendees: 4,
+  capacity: 5,
+  visibility: "public",
+  isSaved: false,
+};
+
+describe("getEventStatus", () => {
+  it("reports registration before the event while places remain", () => {
+    expect(getEventStatus(event, Date.parse("2026-12-14T17:59:59Z")))
+      .toEqual({ status: "registration-open", label: "Регистрация открыта" });
+  });
+
+  it("reports a full event only before it starts", () => {
+    expect(getEventStatus({ ...event, attendees: 5 }, Date.parse("2026-12-14T17:59:59Z")))
+      .toEqual({ status: "full", label: "Мест нет" });
+    expect(getEventStatus({ ...event, attendees: 5 }, Date.parse("2026-12-14T18:00:00Z")))
+      .toEqual({ status: "in-progress", label: "Идёт сейчас" });
+  });
+
+  it("moves from in progress to completed at the event boundaries", () => {
+    expect(getEventStatus(event, Date.parse("2026-12-14T18:00:00Z")))
+      .toEqual({ status: "in-progress", label: "Идёт сейчас" });
+    expect(getEventStatus(event, Date.parse("2026-12-14T20:00:00Z")))
+      .toEqual({ status: "completed", label: "Завершено" });
+  });
+
+  it("does not show a potentially stale status when the end time is missing or invalid", () => {
+    expect(getEventStatus({ ...event, endsAt: undefined }, Date.parse("2026-12-14T19:00:00Z"))).toBeNull();
+    expect(getEventStatus({ ...event, endsAt: "invalid" }, Date.parse("2026-12-14T19:00:00Z"))).toBeNull();
+    expect(getEventStatus({ ...event, endsAt: "2026-12-14T17:00:00Z" }, Date.parse("2026-12-14T19:00:00Z"))).toBeNull();
+    expect(getEventStatus(event, 0)).toBeNull();
+  });
+
+  it("marks an event completed even if it was full", () => {
+    expect(getEventStatus({ ...event, attendees: 5 }, Date.parse("2026-12-14T20:00:00Z")))
+      .toEqual({ status: "completed", label: "Завершено" });
+  });
+});
+
+describe("getDirectionsUrl", () => {
+  it("builds destination-only Google and Apple Maps links", () => {
+    expect(getDirectionsUrl(event, "google"))
+      .toBe("https://www.google.com/maps/dir/?api=1&destination=49.0628%2C33.4153");
+    expect(getDirectionsUrl(event, "apple"))
+      .toBe("https://maps.apple.com/?daddr=49.0628%2C33.4153");
+  });
+
+  it("rejects coordinates outside valid geographic ranges", () => {
+    expect(getDirectionsUrl({ latitude: 91, longitude: 33 }, "google")).toBeNull();
+    expect(getDirectionsUrl({ latitude: 49, longitude: Number.NaN }, "apple")).toBeNull();
+  });
+});

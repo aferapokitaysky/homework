@@ -14,6 +14,8 @@ import { ParticipationManagement } from "@/features/events/ParticipationManageme
 import { EventInvitationInbox, EventInvitations } from "@/features/events/EventInvitations";
 import { ParticipationDecisionToast } from "@/features/notifications/ParticipationDecisionToast";
 import { applyParticipationDecision, type ParticipationDecision } from "@/features/notifications/participationDecision";
+import styles from "./EventExplorer.module.css";
+import { getDirectionsUrl, getEventStatus } from "./eventPresentation";
 import {
   demoEvents,
   filterEvents,
@@ -38,6 +40,7 @@ type CatalogMode = "nearby" | "recommended";
 
 export function EventExplorer() {
   const [events, setEvents] = useState<LocalEvent[]>(demoEvents);
+  const [currentTime, setCurrentTime] = useState(0);
   const [loading, setLoading] = useState(Boolean(apiBase));
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(1);
@@ -76,6 +79,21 @@ export function EventExplorer() {
   const participationRequestIds = useRef(new Map<string, string>());
   const detailOpenerRef = useRef<HTMLElement | null>(null);
   const detailDialogRef = useNativeDialog(Boolean(selectedId), detailOpenerRef);
+
+  useEffect(() => {
+    const updateCurrentTime = () => setCurrentTime(Date.now());
+    const updateCurrentTimeWhenVisible = () => {
+      if (document.visibilityState === "visible") updateCurrentTime();
+    };
+
+    updateCurrentTime();
+    const timer = window.setInterval(updateCurrentTime, 30_000);
+    document.addEventListener("visibilitychange", updateCurrentTimeWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateCurrentTimeWhenVisible);
+    };
+  }, []);
 
   useEffect(() => {
     participationRequestIds.current.clear();
@@ -267,15 +285,23 @@ export function EventExplorer() {
   };
 
   const filteredEvents = useMemo(() => {
-    const visible = filterEvents(events, { category: "Все события", query: "", day: "" });
+    const visible = filterEvents(events, { category: "Все события", query: "", day: "" }, new Date(0));
     if (mode === "recommended" && recommendedIds) {
       const order = new Map(recommendedIds.map((id, index) => [id, index]));
       return visible.filter((event) => order.has(event.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     }
-    return visible.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
-  }, [category, day, events, mode, query, recommendedIds]);
+    return visible.sort((a, b) => {
+      const aCompleted = getEventStatus(a, currentTime)?.status === "completed";
+      const bCompleted = getEventStatus(b, currentTime)?.status === "completed";
+      if (aCompleted !== bCompleted) return aCompleted ? 1 : -1;
+      return new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
+    });
+  }, [category, currentTime, day, events, mode, query, recommendedIds]);
 
   const selectedEvent = filteredEvents.find((event) => event.id === selectedId) ?? null;
+  const selectedEventStatus = selectedEvent ? getEventStatus(selectedEvent, currentTime) : null;
+  const googleMapsUrl = selectedEvent ? getDirectionsUrl(selectedEvent, "google") : null;
+  const appleMapsUrl = selectedEvent ? getDirectionsUrl(selectedEvent, "apple") : null;
 
   useEffect(() => {
     if (selectedId && !selectedEvent) setSelectedId(null);
@@ -443,7 +469,7 @@ export function EventExplorer() {
 
               {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Подбираем события…" : "Загружаем события…"}</p></div> : apiError ? <div className="state-card state-card--empty" role="alert"><h3>{apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}</h3><p>{apiError}</p><button onClick={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}>{apiError.startsWith("Войдите") ? "Войти" : "Повторить"}</button></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><span className="empty-spark">✳</span><h3>{savedOnly ? "Сохранённых событий пока нет" : "Пока ничего не нашлось"}</h3><p>{savedOnly ? "Отмечайте закладкой события, к которым хотите вернуться." : "Попробуйте другую категорию или дату."}</p><button onClick={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}>{savedOnly ? "К событиям" : "Сбросить фильтры"}</button></div> : (
                 <div className="event-list">
-                  {filteredEvents.map((event, index) => <EventCard key={event.id} event={event} selected={selectedId === event.id} index={index} onSelect={() => selectEvent(event.id)} />)}
+                  {filteredEvents.map((event, index) => <EventCard key={event.id} event={event} now={currentTime} selected={selectedId === event.id} index={index} onSelect={() => selectEvent(event.id)} />)}
                 </div>
               )}
               {!loading && !apiError && filteredEvents.length < totalEvents && <button className="load-more" type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Загружаем…" : "Показать ещё"}</button>}
@@ -466,18 +492,34 @@ export function EventExplorer() {
         onClick={(event) => { if (event.target === event.currentTarget) closeDetails(); }}
       >
         {selectedEvent && (
-          <section className="detail-sheet">
+          <section className={`detail-sheet ${styles.detailSheet}`}>
             <button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button>
             <span className={`event-category event-category--${slug(selectedEvent.category)}`}>
               {categoryIcon(selectedEvent.category)}{selectedEvent.category}
             </span>
             <h2 id="detail-title">{selectedEvent.title}</h2>
+            {selectedEventStatus && (
+              <span className={styles.statusBadge} data-status={selectedEventStatus.status}>
+                {selectedEventStatus.label}
+              </span>
+            )}
             <p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p>
             <div className="detail-meta">
               <span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span>
               <span><Icon name="pin" />{selectedEvent.venue}</span>
               <span><Icon name="people" />{selectedEvent.attendees} участников</span>
             </div>
+            <section className={styles.mapSection} aria-label="Маршрут к месту события">
+              <h3 className={styles.mapHeading}>Маршрут к месту</h3>
+              {googleMapsUrl && appleMapsUrl ? (
+                <div className={styles.mapActions}>
+                  <a className={styles.mapLink} href={googleMapsUrl} target="_blank" rel="noopener noreferrer">Маршрут в Google Maps</a>
+                  <a className={styles.mapLink} href={appleMapsUrl} target="_blank" rel="noopener noreferrer">Apple Maps</a>
+                </div>
+              ) : (
+                <p className={styles.mapUnavailable}>Для этого события не указаны корректные координаты места.</p>
+              )}
+            </section>
             <button className="button button--quiet detail-action" aria-pressed={selectedEvent.isSaved} disabled={savingEventId === selectedEvent.id} onClick={() => void toggleSavedEvent(selectedEvent)}>
               <Icon name="bookmark" />{savingEventId === selectedEvent.id ? "Сохраняем…" : selectedEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}
             </button>
@@ -540,10 +582,11 @@ export function EventExplorer() {
   );
 }
 
-function EventCard({ event, selected, index, onSelect }: { event: LocalEvent; selected: boolean; index: number; onSelect: () => void }) {
+function EventCard({ event, now, selected, index, onSelect }: { event: LocalEvent; now: number; selected: boolean; index: number; onSelect: () => void }) {
   const date = formatEventDate(event.startsAt);
+  const status = getEventStatus(event, now);
   const colors = ["card-art--orange", "card-art--blue", "card-art--lavender", "card-art--green", "card-art--pink"];
-  return <button className={`event-card${selected ? " event-card--selected" : ""}`} onClick={onSelect} style={{ animationDelay: `${index * 55}ms` }}><span className={`card-art ${colors[index % colors.length]}`}><span className="art-orbit" /><span className="art-shape">{categoryIcon(event.category)}</span><span className="date-badge"><strong>{date.day.split(" ")[0]}</strong><small>{date.day.split(" ")[1]}</small></span></span><span className="event-card-content"><span className={`event-category event-category--${slug(event.category)}`}>{event.category}</span><strong className="event-title">{event.title}</strong><span className="event-subtitle"><Icon name="pin" />{event.venue}</span><span className="event-card-bottom"><span><Icon name="clock" />{date.time}</span><span><Icon name="people" />{event.attendees}</span><span className="card-arrow">↗</span></span></span></button>;
+  return <button className={`event-card${selected ? " event-card--selected" : ""}`} onClick={onSelect} style={{ animationDelay: `${index * 55}ms` }}><span className={`card-art ${colors[index % colors.length]}`}><span className="art-orbit" /><span className="art-shape">{categoryIcon(event.category)}</span><span className="date-badge"><strong>{date.day.split(" ")[0]}</strong><small>{date.day.split(" ")[1]}</small></span></span><span className="event-card-content"><span className={`event-category event-category--${slug(event.category)}`}>{event.category}</span>{status && <span className={styles.statusBadge} data-status={status.status}>{status.label}</span>}<strong className="event-title">{event.title}</strong><span className="event-subtitle"><Icon name="pin" />{event.venue}</span><span className="event-card-bottom"><span><Icon name="clock" />{date.time}</span><span><Icon name="people" />{event.attendees}</span><span className="card-arrow">↗</span></span></span></button>;
 }
 
 function useNativeDialog(isOpen: boolean, openerRef: React.RefObject<HTMLElement | null>) {
