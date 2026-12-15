@@ -261,3 +261,17 @@
     width: 100%;
   }
 }
+
+.notice {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line, #e1e6ec);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--paper, #f4f6f8);
+  color: var(--muted, #657384);
+}
+
+.heading h3 svg,
+.empty svg {
+  color: var(--accent, #2466d1);
+}

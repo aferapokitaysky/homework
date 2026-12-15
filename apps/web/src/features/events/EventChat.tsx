@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircle, MessagesSquare, Send } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { chatError, isGuid, maxMessageBytes, mergeChatMessages, utf8Length, type ChatMessage } from "../../lib/chat";
 import { connectChat, type ChatState } from "../../lib/chatConnection";
@@ -9,16 +10,16 @@ export type EventChatProps = { eventId: string; userId: string };
 
 const statusLabels = {
   connecting: "Подключаемся…",
-  connected: "Подключено",
-  reconnecting: "Переподключаемся…",
-  error: "Нет соединения",
+  connected: "В сети",
+  reconnecting: "Восстанавливаем связь…",
+  error: "Нет связи",
 };
 
 const time = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function EventChat({ eventId, userId }: EventChatProps) {
-  if (!userId) return <p className={styles.gate} role="status">Войдите, чтобы открыть чат события.</p>;
-  if (!isGuid(eventId)) return <p className={styles.gate} role="status">Чат для этого события недоступен.</p>;
+  if (!userId) return <p className={styles.notice} role="status">Войдите, чтобы открыть чат события.</p>;
+  if (!isGuid(eventId)) return <p className={styles.notice} role="status">Чат для этого события недоступен.</p>;
   return <ChatRoom key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
 }
 
@@ -39,6 +40,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
       state: next => {
         setState(next);
         if (next.status === "error") {
+          setMessages([]);
           setSending(false);
           setSendError("");
         }
@@ -82,8 +84,8 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
   return (
     <section className={styles.room} aria-label="Чат события">
       <header className={styles.heading}>
-        <h3>Чат события</h3>
-        <span role="status" aria-live="polite" data-status={state.status}>{statusLabels[state.status]}</span>
+        <h3><MessagesSquare size={19} aria-hidden="true" />Чат события</h3>
+        <span role="status" data-status={state.status}>{statusLabels[state.status]}</span>
       </header>
       {state.status === "error" ? (
         <div className={styles.problem}>
@@ -110,7 +112,12 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
             {messages.length === 0 && (state.status === "connecting" || state.status === "reconnecting") && (
               <p className={styles.empty} role="status">Подключаемся к чату…</p>
             )}
-            {messages.length === 0 && state.status === "connected" && <p className={styles.empty}>Здесь пока нет сообщений.</p>}
+            {messages.length === 0 && state.status === "connected" && (
+              <p className={styles.empty}>
+                <MessageCircle size={24} aria-hidden="true" />
+                Здесь пока нет сообщений.
+              </p>
+            )}
             {messages.map(message => {
               const own = message.senderId === userId;
               return (
@@ -138,14 +145,15 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
               />
             </label>
             <div className={styles.actions}>
-              <span id={hint} className={tooLong ? styles.byteCountError : styles.byteCount} role={tooLong ? "alert" : undefined}>
+              <span id={hint} role={tooLong ? "alert" : undefined}>
                 {tooLong ? `Сообщение длиннее лимита на ${bytes - maxMessageBytes} байт` : `${bytes} из ${maxMessageBytes} байт`}
               </span>
               <button className="primary" type="submit" disabled={!canSend}>
+                <Send size={16} aria-hidden="true" />
                 {sending ? "Отправляем…" : "Отправить"}
               </button>
             </div>
-            {sendError && <p role="alert" className={styles.sendError}>{sendError}</p>}
+            {sendError && <p role="alert" className="error">{sendError}</p>}
           </form>
         </>
       )}

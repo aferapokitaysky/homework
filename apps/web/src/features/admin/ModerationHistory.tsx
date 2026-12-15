@@ -97,7 +97,6 @@ export function ModerationHistory({ reportId }: { reportId: string }) {
 function HistoryEntry({ item }: { item: ModerationDecisionAudit }) {
   return (
     <li>
-      <span className={styles.marker} aria-hidden="true" />
       <p><strong>{reportStatusLabel(item.oldStatus)}</strong><span aria-hidden="true"> → </span><strong>{reportStatusLabel(item.newStatus)}</strong></p>
       <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" })}</time>
       <span className={styles.actor}>Модератор · <code>{item.actorId}</code></span>
