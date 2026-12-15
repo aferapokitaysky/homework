@@ -340,7 +340,16 @@
   min-width: 0;
   gap: 7px;
   padding: 1px 2px 5px 0;
-  scrollbar-width: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #aebdce transparent;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+}
+
+.mapApp :global(.category-row) {
+  width: min(790px, calc(100vw - var(--rail-width) - 430px));
 }
 
 .mapApp :global(.category-chip),
@@ -432,6 +441,138 @@
   animation: preview-enter 220ms cubic-bezier(.2, .75, .25, 1) both;
 }
 
+.mapApp :global(.mini-route) {
+  min-height: 38px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid #d5e1f2;
+  border-radius: 8px;
+  background: #fff;
+  color: #1b56ae;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mapApp :global(.mini-route:hover) {
+  background: #f0f5fc;
+}
+
+.mapApp :global(.discovery-state) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 16px;
+  border-top: 1px solid #edf0f3;
+  color: #344252;
+}
+
+.mapApp :global(.discovery-state-copy) {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.mapApp :global(.discovery-state-copy strong) {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.mapApp :global(.discovery-state-copy span) {
+  color: #657384;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mapApp :global(.discovery-state button) {
+  min-height: 38px;
+  flex: none;
+  padding: 0 12px;
+  border: 1px solid #cbd8e8;
+  border-radius: 8px;
+  background: #fff;
+  color: #244f8e;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mapApp :global(.discovery-state button:hover) {
+  background: #f3f7fc;
+  border-color: #aebfd6;
+}
+
+.mapApp :global(.discovery-state button:focus-visible),
+.mapApp :global(.mini-route:focus-visible),
+.mapApp :global(.mini-open:focus-visible),
+.mapApp :global(.category-chip:focus-visible),
+.mapApp :global(.recommend-button:focus-visible),
+.mapApp :global(.view-switch button:focus-visible),
+.mapApp :global(.search-wrap input:focus-visible),
+.mapApp :global(.date-filter input:focus-visible) {
+  outline: 3px solid #2466d166;
+  outline-offset: 2px;
+}
+
+.mapApp :global(.results-layout--map-state .event-results) {
+  top: 232px;
+  right: 18px;
+  bottom: auto;
+  width: min(360px, calc(100vw - var(--rail-width) - 44px));
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fffffff2;
+  box-shadow: 0 8px 26px #17212b1c;
+}
+
+.mapApp :global(.results-layout--map-state .results-heading) {
+  display: none;
+}
+
+.mapApp :global(.results-layout--map-state .state-card) {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 0;
+}
+
+.mapApp :global(.results-layout--map-state .state-card p) {
+  margin: 0;
+  font-size: 13px;
+}
+
+.mapApp :global(.results-layout--list-mode .event-results) {
+  top: 244px;
+  right: 18px;
+  bottom: 18px;
+  width: min(430px, calc(100vw - var(--rail-width) - 42px));
+  height: auto;
+  min-height: 0;
+}
+
+.mapApp :global(.results-layout--list-mode .event-list) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow: auto;
+}
+
+.mapApp :global(.results-layout--map-state .discovery-state) {
+  border: 0;
+}
+
+.mapApp :global(.results-layout--map-state .map-selected) {
+  bottom: 18px;
+}
+
 .mapApp :global(.event-results) {
   position: absolute;
   top: 244px;
@@ -511,6 +652,12 @@
   bottom: 8px;
 }
 
+.mapApp :global(button:focus-visible),
+.mapApp :global(a:focus-visible) {
+  outline: 3px solid #2466d166;
+  outline-offset: 2px;
+}
+
 @keyframes preview-enter {
   from { opacity: 0; transform: translateY(8px) scale(.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -527,7 +674,7 @@
   }
 
   .mapApp :global(.category-row) {
-    width: min(690px, calc(100vw - var(--rail-width) - 410px));
+    width: min(690px, calc(100vw - var(--rail-width) - 390px));
   }
 
   .mapApp :global(.event-results) {
@@ -542,6 +689,19 @@
 
   .mapApp :global(.maplibregl-ctrl-bottom-right) {
     right: 340px;
+  }
+
+  .mapApp :global(.results-layout--map-state .event-results) {
+    top: 232px;
+    right: 14px;
+    width: min(330px, calc(100vw - var(--rail-width) - 32px));
+  }
+
+  .mapApp :global(.results-layout--list-mode .event-results) {
+    top: 244px;
+    right: 14px;
+    bottom: 14px;
+    width: min(380px, calc(100vw - var(--rail-width) - 32px));
   }
 }
 
@@ -732,10 +892,14 @@
     left: 10px;
     width: auto;
     gap: 6px;
+    overflow: hidden;
   }
 
   .mapApp :global(.category-scroll) {
     gap: 5px;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
   }
 
   .mapApp :global(.category-chip),
@@ -747,6 +911,7 @@
   }
 
   .mapApp :global(.results-layout--list) :global(.event-results),
+  .mapApp :global(.results-layout--list-mode) :global(.event-results),
   .mapApp :global(.event-results) {
     top: auto;
     right: 10px;
@@ -756,6 +921,34 @@
     height: min(36dvh, 300px);
     min-height: 160px;
     border-radius: 16px;
+  }
+
+  .mapApp :global(.results-layout--map-state .event-results) {
+    top: auto;
+    right: 10px;
+    bottom: calc(72px + env(safe-area-inset-bottom) + 8px);
+    left: 10px;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-height: 130px;
+  }
+
+  .mapApp :global(.results-layout--map-state .discovery-state) {
+    padding: 12px 13px;
+  }
+
+  .mapApp :global(.results-layout--map-state .discovery-state-copy strong) {
+    font-size: 13px;
+  }
+
+  .mapApp :global(.results-layout--map-state .discovery-state-copy span) {
+    font-size: 11px;
+  }
+
+  .mapApp :global(.results-layout--map-state .discovery-state button) {
+    min-height: 36px;
+    padding-inline: 10px;
   }
 
   .mapApp :global(.results-heading) {
@@ -800,6 +993,12 @@
     display: none;
   }
 
+  .mapApp :global(.results-layout--list-mode .event-list) {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+    padding: 2px 8px 8px;
+  }
+
   .mapApp :global(.map-selected) {
     right: 10px;
     bottom: calc(72px + env(safe-area-inset-bottom) + min(36dvh, 300px) + 18px);
@@ -810,6 +1009,10 @@
     min-height: 92px;
     gap: 8px;
     padding: 8px;
+  }
+
+  .mapApp :global(.mini-route) {
+    width: 100%;
   }
 
   .mapApp :global(.mini-icon) {
@@ -868,6 +1071,12 @@
   }
 
   .mapApp :global(.mini-open) {
+    min-height: 34px;
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+
+  .mapApp :global(.mini-route) {
     min-height: 34px;
     padding-inline: 8px;
     font-size: 10px;

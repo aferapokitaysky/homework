@@ -24,6 +24,10 @@ const clustersLayerId = "poruch-event-clusters";
 const clusterCountLayerId = "poruch-event-cluster-count";
 const eventsLayerId = "poruch-event-points";
 
+function mapMotionDuration(duration: number) {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : duration;
+}
+
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
 export function EventMap({ point,onPick,center,events, selectedId, onSelect, onBoundsChange, onUnavailable }: EventMapProps) {
@@ -118,8 +122,8 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
         });
       }
 
-      if (zoom >= 15 && map.getPitch() < 35) map.easeTo({ pitch: 48, duration: 500 });
-      if (zoom < 14.6 && map.getPitch() > 0) map.easeTo({ pitch: 0, duration: 350 });
+      if (zoom >= 15 && map.getPitch() < 35) map.easeTo({ pitch: 48, duration: mapMotionDuration(500) });
+      if (zoom < 14.6 && map.getPitch() > 0) map.easeTo({ pitch: 0, duration: mapMotionDuration(350) });
     };
 
     map.on("load", () => {
@@ -176,9 +180,9 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
         if (typeof clusterId !== "number" || !coordinates || !(source instanceof GeoJSONSource)) return;
 
         void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom, duration: 350 });
+          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom, duration: mapMotionDuration(350) });
         }).catch(() => {
-          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom: map.getZoom() + 1, duration: 250 });
+          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom: map.getZoom() + 1, duration: mapMotionDuration(250) });
         });
       });
       map.on("click", eventsLayerId, (event) => {
@@ -238,7 +242,7 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
         map.flyTo({
           center: [selectedEvent.longitude, selectedEvent.latitude],
           zoom: Math.max(map.getZoom(), 14),
-          duration: 400,
+          duration: mapMotionDuration(400),
         });
       }
     }
@@ -250,7 +254,7 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
  const marker=new Marker({color:"#ed4936"}).setLngLat(point).addTo(map);
  return ()=>{marker.remove()}
  },[point,loaded]);
- useEffect(()=>{if(center)mapRef.current?.flyTo({center,zoom:12.5,duration:450})},[center]);
+ useEffect(()=>{if(center)mapRef.current?.flyTo({center,zoom:12.5,duration:mapMotionDuration(450)})},[center]);
  return <>
   <div ref={containerRef} className="map-canvas" role="region" aria-label="Карта событий" aria-describedby="event-map-help" aria-busy={!loaded} />
   <span id="event-map-help" className="sr-only">Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.</span>

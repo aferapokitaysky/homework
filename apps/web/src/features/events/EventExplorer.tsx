@@ -18,6 +18,7 @@ import { applyParticipationDecision, type ParticipationDecision } from "@/featur
 import styles from "./EventExplorer.module.css";
 import { getDirectionsUrl, getEventStatus } from "./eventPresentation";
 import { createEventPreviewSummary, type EventPreviewSummary } from "./eventPreview";
+import { DiscoveryState } from "./DiscoveryState";
 import { parsePublicEvent } from "./publicEvent";
 import {
   demoEvents,
@@ -80,6 +81,7 @@ export function EventExplorer() {
   const [cancellingEvent, setCancellingEvent] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [reportEventId, setReportEventId] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const participationRequestIds = useRef(new Map<string, string>());
   const detailOpenerRef = useRef<HTMLElement | null>(null);
@@ -112,6 +114,17 @@ export function EventExplorer() {
       setAuthOpen(true);
       window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
     }
+  }, []);
+
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
   const openAuth = () => {
@@ -316,6 +329,9 @@ export function EventExplorer() {
   const detailEventStatus = detailEvent ? getEventStatus(detailEvent, currentTime) : null;
   const googleMapsUrl = detailEvent ? getDirectionsUrl(detailEvent, "google") : null;
   const appleMapsUrl = detailEvent ? getDirectionsUrl(detailEvent, "apple") : null;
+  const selectedMapsUrl = selectedEvent ? getDirectionsUrl(selectedEvent, "google") : null;
+  const compactMapState = mapAvailable && (loading || recommendationState === "loading"
+    || Boolean(apiError) || filteredEvents.length === 0);
 
   useEffect(() => {
     if (selectedId && !selectedEvent) setSelectedId(null);
@@ -489,25 +505,25 @@ export function EventExplorer() {
 
         <section className="explorer" aria-label="Поиск событий">
           <div className="toolbar">
-            <div className="search-wrap"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Событие, место или интерес" aria-label="Поиск событий" /><kbd>⌘ K</kbd></div>
+            <div className="search-wrap"><Icon name="search" /><input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Событие, место или интерес" aria-label="Поиск событий" /><kbd>⌘ K</kbd></div>
             <label className="date-filter"><Icon name="calendar" /><span className="sr-only">Дата события</span><input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></label>
             {!savedOnly && <div className="view-switch" aria-label="Вид каталога">
-              <button className={view === "map" ? "is-active" : ""} onClick={() => setView("map")} aria-label="Показать карту"><Icon name="map" /></button>
-              <button className={view === "list" ? "is-active" : ""} onClick={() => setView("list")} aria-label="Показать список"><Icon name="list" /></button>
+              <button className={view === "map" ? "is-active" : ""} onClick={() => setView("map")} aria-pressed={view === "map"} aria-label="Показать карту"><Icon name="map" /></button>
+              <button className={view === "list" ? "is-active" : ""} onClick={() => setView("list")} aria-pressed={view === "list"} aria-label="Показать список"><Icon name="list" /></button>
             </div>}
           </div>
 
           {!savedOnly && <div className="category-row">
             <div className="category-scroll">
-              {categories.map((item) => <button key={item} className={`category-chip${category === item ? " is-active" : ""}`} onClick={() => setCategory(item)}>{categoryIcon(item)}{item}</button>)}
+              {categories.map((item) => <button key={item} className={`category-chip${category === item ? " is-active" : ""}`} aria-pressed={category === item} onClick={() => setCategory(item)}>{categoryIcon(item)}{item}</button>)}
+              <button className={`recommend-button${mode === "recommended" ? " is-active" : ""}`} aria-pressed={mode === "recommended"} onClick={() => mode === "recommended" ? setMode("nearby") : void loadRecommendations()}><Icon name="spark" /> Рекомендации</button>
             </div>
-            <button className={`recommend-button${mode === "recommended" ? " is-active" : ""}`} onClick={() => mode === "recommended" ? setMode("nearby") : void loadRecommendations()}><Icon name="spark" /> Рекомендации</button>
           </div>}
 
           {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации появятся после подключения Core API."}</span><button onClick={() => setMode("nearby")}>К событиям рядом</button></div>}
           {statusMessage && <p className="form-message" role="status">{statusMessage}</p>}
-          <div className={`results-layout${savedOnly || view === "list" || !mapAvailable ? " results-layout--list" : ""}`}>
-            {!savedOnly && view === "map" && mapAvailable && (
+          <div className={`results-layout${!mapAvailable ? " results-layout--list" : ""}${view === "list" ? " results-layout--list-mode" : ""}${compactMapState ? " results-layout--map-state" : ""}`}>
+            {mapAvailable && (
               <div className="map-frame">
                 <EventMap events={filteredEvents} selectedId={selectedEvent?.id ?? null} onSelect={selectEvent} onBoundsChange={updateViewport} onUnavailable={() => setMapAvailable(false)} />
                 <div className="map-label">События на карте</div>
@@ -536,6 +552,7 @@ export function EventExplorer() {
                         )}
                       </div>
                       <button className="mini-open" type="button" onClick={() => openEventDetails(selectedEvent.id)}>Подробнее</button>
+                      {selectedMapsUrl && <a className="mini-route" href={selectedMapsUrl} target="_blank" rel="noopener noreferrer">Маршрут от моего места</a>}
                     </div>
                   </section>
                 )}
@@ -546,7 +563,22 @@ export function EventExplorer() {
             <section className="event-results" aria-label="Список мероприятий">
               <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>Показано {filteredEvents.length} из {totalEvents}{savedOnly ? " сохранённых" : " событий"}</p></div><span className="sort-label">Ближайшие</span></div>
 
-              {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Ищем подходящие события…" : "Загружаем события…"}</p></div> : apiError ? <div className="state-card state-card--empty" role="alert"><h3>{apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}</h3><p>{apiError}</p><button onClick={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}>{apiError.startsWith("Войдите") ? "Войти" : "Повторить"}</button></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><h3>{savedOnly ? "Сохранённых событий пока нет" : "Не нашли событий по этим условиям"}</h3><p>{savedOnly ? "Сохраняйте события, которые хотите посмотреть позже." : "Измените дату, категорию или запрос."}</p><button onClick={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}>{savedOnly ? "Открыть события" : "Сбросить фильтры"}</button></div> : (
+              {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Ищем подходящие события…" : "Загружаем события…"}</p></div> : apiError ? (
+                <DiscoveryState
+                  title={apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}
+                  message={apiError}
+                  actionLabel={apiError.startsWith("Войдите") ? "Войти" : "Повторить"}
+                  onAction={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}
+                  role="alert"
+                />
+              ) : filteredEvents.length === 0 ? (
+                <DiscoveryState
+                  title={savedOnly ? "Сохранённых событий пока нет" : "Не нашли событий по этим условиям"}
+                  message={savedOnly ? "Сохраняйте события, которые хотите посмотреть позже." : "Измените дату, категорию или запрос."}
+                  actionLabel={savedOnly ? "Открыть события" : "Сбросить фильтры"}
+                  onAction={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}
+                />
+              ) : (
                 <div className="event-list">
                   {filteredEvents.map((event) => <EventCard key={event.id} event={event} now={currentTime} selected={selectedId === event.id} onSelect={() => {
                     selectEvent(event.id);
@@ -601,8 +633,8 @@ export function EventExplorer() {
               <h3 className={styles.mapHeading}>Маршрут к месту</h3>
               {googleMapsUrl && appleMapsUrl ? (
                 <div className={styles.mapActions}>
-                  <a className={styles.mapLink} href={googleMapsUrl} target="_blank" rel="noopener noreferrer">Маршрут в Google Maps</a>
-                  <a className={styles.mapLink} href={appleMapsUrl} target="_blank" rel="noopener noreferrer">Apple Maps</a>
+                  <a className={styles.mapLink} href={googleMapsUrl} target="_blank" rel="noopener noreferrer">От моего места · Google Maps</a>
+                  <a className={styles.mapLink} href={appleMapsUrl} target="_blank" rel="noopener noreferrer">От моего места · Apple Карты</a>
                 </div>
               ) : (
                 <p className={styles.mapUnavailable}>Для этого события не указаны корректные координаты места.</p>
