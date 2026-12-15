@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText, request } from "@/lib/http";
 import {
+  appendSocialPage,
   friendRequestsPath,
   mergeSocialPageResults,
   parseSocialPage,
@@ -58,20 +59,25 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [failedSections, setFailedSections] = useState<Section[]>([]);
+  const requestVersion = useRef(0);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
+    const version = ++requestVersion.current;
     const results = await Promise.allSettled(sections.map(({ id }) => loadSection(userId, id, 1, signal)));
-    if (signal?.aborted) return;
+    if (signal?.aborted || version !== requestVersion.current) return;
 
     const sectionResults = results.map((result, index) => [sections[index].id, result] as const);
     const settled = mergeSocialPageResults(emptyPages, sectionResults);
-    setPages(current => mergeSocialPageResults(current, sectionResults).pages);
+    setPages(settled.pages);
     setFailedSections(settled.failed);
     setError(settled.failed.length ? "Не удалось загрузить некоторые списки связей." : "");
   }, [userId]);
 
   useEffect(() => {
     const controller = new AbortController();
+    requestVersion.current++;
+    setPages(emptyPages);
+    setFailedSections([]);
     setLoading(true);
     setError("");
     void refresh(controller.signal)
@@ -86,6 +92,8 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
     setError("");
     try {
       await action();
+      setPages(emptyPages);
+      setFailedSections([]);
       await refresh();
     } catch (cause) {
       setError(errorText(cause));
@@ -100,12 +108,16 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
     if (busy || loading || sectionPage.items.length >= sectionPage.total) return;
     setBusy(true);
     setError("");
+    const version = requestVersion.current;
     try {
       const next = await loadSection(userId, section, sectionPage.page + 1);
-      setPages(current => ({
-        ...current,
-        [section]: { ...next, items: [...current[section].items, ...next.items] },
-      }));
+      if (version !== requestVersion.current) return;
+      const combined = appendSocialPage(sectionPage, next);
+      if (!combined) {
+        setError("Не удалось загрузить следующую страницу. Обновите список.");
+        return;
+      }
+      setPages(current => ({ ...current, [section]: combined }));
     } catch (cause) {
       setError(errorText(cause));
     } finally {

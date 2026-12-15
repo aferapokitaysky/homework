@@ -205,6 +205,12 @@
   color: #fff;
 }
 
+.actions .secondary {
+  border-color: var(--line, #e1e6ec);
+  background: var(--surface, #fff);
+  color: #344252;
+}
+
 .actions .primary:hover:not(:disabled) {
   border-color: var(--accent-hover, #1a55b8);
   background: var(--accent-hover, #1a55b8);
