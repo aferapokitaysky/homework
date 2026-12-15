@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
@@ -14,7 +14,7 @@ namespace Poruch.CoreApi.Controllers;
 [ApiController]
 [Route("api/v1/users")]
 [Authorize]
-public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
+public sealed class PublicProfilesController(AppDbContext db, TimeProvider timeProvider) : ControllerBase
 {
     [HttpGet("{userId:guid}/profile")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -88,13 +88,17 @@ public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
         IReadOnlyList<PublicProfileEventHistoryItem>? eventHistory = null;
         if (profile.ShowEventHistoryOnProfile)
         {
+            var now = timeProvider.GetUtcNow();
             var history = await db.Events.AsNoTracking()
-                .Where(eventRecord => eventRecord.Visibility == EventVisibility.Public &&
+                .Where(eventRecord => eventRecord.EndsAt <= now &&
+                    eventRecord.Visibility == EventVisibility.Public &&
                     eventRecord.Status == EventStatus.Published &&
                     (eventRecord.OrganizerId == userId ||
                      db.ParticipationRequests.Any(request => request.EventId == eventRecord.Id &&
                          request.UserId == userId && request.Status == ParticipationStatus.Approved)))
                 .OrderByDescending(eventRecord => eventRecord.StartsAt)
+                .ThenBy(eventRecord => eventRecord.Id)
+                .Take(20)
                 .Select(eventRecord => new
                 {
                     eventRecord.Id,

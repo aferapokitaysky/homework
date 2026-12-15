@@ -3,6 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Poruch.CoreApi.Domain;
+using Poruch.CoreApi.Infrastructure;
 
 namespace Poruch.CoreApi.Tests;
 
@@ -254,6 +258,7 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         await RequestAndApprove(participant, owner, cancelledEventId);
         using var cancelled = await Send(owner, HttpMethod.Delete, $"/api/v1/events/{cancelledEventId}", await Csrf(owner));
         Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+
         await AssertContactsHidden(participant, ownerId);
     }
 
@@ -293,6 +298,56 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         using var cancelled = await Send(owner, HttpMethod.Delete, $"/api/v1/events/{cancelledEventId}", await Csrf(owner));
         Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
 
+        var endedAt = DateTimeOffset.UtcNow.AddDays(-2);
+        var oldStartedAt = DateTimeOffset.UtcNow.AddDays(-30);
+        var futureStartsAt = DateTimeOffset.UtcNow.AddDays(1);
+        var olderEventIds = Enumerable.Range(0, 22).Select(_ => Guid.NewGuid()).ToArray();
+        var futureEventId = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var selectedEvents = await db.Events
+                .Where(item => new[] { ownedEventId, approvedEventId, privateEventId, statusEventId, cancelledEventId }
+                    .Contains(item.Id))
+                .ToListAsync();
+            foreach (var item in selectedEvents)
+            {
+                item.StartsAt = endedAt;
+                item.EndsAt = endedAt.AddHours(1);
+            }
+
+            db.Events.AddRange(olderEventIds.Select(id => new EventRecord
+            {
+                Id = id,
+                OrganizerId = ownerId,
+                Title = $"Old public event {id:N}",
+                Description = "History limit test",
+                Category = "gathering",
+                StartsAt = oldStartedAt,
+                EndsAt = oldStartedAt.AddHours(1),
+                Visibility = EventVisibility.Public,
+                Status = EventStatus.Published,
+                Capacity = 10,
+                PublicLatitude = 50.45,
+                PublicLongitude = 30.52
+            }).Append(new EventRecord
+            {
+                Id = futureEventId,
+                OrganizerId = ownerId,
+                Title = "Future public event",
+                Description = "Future event exclusion test",
+                Category = "gathering",
+                StartsAt = futureStartsAt,
+                EndsAt = futureStartsAt.AddHours(1),
+                Visibility = EventVisibility.Public,
+                Status = EventStatus.Published,
+                Capacity = 10,
+                PublicLatitude = 50.45,
+                PublicLongitude = 30.52
+            }));
+            await db.SaveChangesAsync();
+        }
+
         var ownProfile = await ReadProfile(owner, "/api/v1/me/profile");
         Assert.False(ownProfile.GetProperty("showEventHistoryOnProfile").GetBoolean());
         var hidden = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
@@ -310,20 +365,32 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
 
         var publicProfile = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
         var items = publicProfile.GetProperty("eventHistory").EnumerateArray().ToArray();
-        Assert.Equal(3, items.Length);
+        Assert.Equal(20, items.Length);
         Assert.Contains(items, item => item.GetProperty("eventId").GetGuid() == ownedEventId &&
             item.GetProperty("role").GetString() == "Organizer");
         Assert.Contains(items, item => item.GetProperty("eventId").GetGuid() == approvedEventId &&
             item.GetProperty("role").GetString() == "Organizer");
         Assert.DoesNotContain(items, item => new[] { privateEventId, cancelledEventId }
             .Contains(item.GetProperty("eventId").GetGuid()));
+        Assert.DoesNotContain(items, item => item.GetProperty("eventId").GetGuid() == futureEventId);
+        var historyTimes = items.Select(item => item.GetProperty("startsAt").GetDateTimeOffset()).ToArray();
+        Assert.Equal(historyTimes.OrderByDescending(value => value), historyTimes);
+        for (var index = 1; index < items.Length; index++)
+        {
+            var previous = items[index - 1];
+            var current = items[index];
+            if (previous.GetProperty("startsAt").GetDateTimeOffset() == current.GetProperty("startsAt").GetDateTimeOffset())
+                Assert.True(string.CompareOrdinal(
+                    previous.GetProperty("eventId").GetGuid().ToString("N"),
+                    current.GetProperty("eventId").GetGuid().ToString("N")) < 0);
+        }
 
         var approvedProfile = await ReadProfile(owner, $"/api/v1/users/{participantId}/profile");
         var participantHistory = approvedProfile.GetProperty("eventHistory").EnumerateArray().ToArray();
         Assert.Single(participantHistory);
         Assert.Contains(participantHistory, item => item.GetProperty("eventId").GetGuid() == approvedEventId &&
             item.GetProperty("role").GetString() == "Participant");
-        Assert.DoesNotContain(participantHistory, item => new[] { privateEventId, statusEventId, cancelledEventId }
+        Assert.DoesNotContain(participantHistory, item => new[] { privateEventId, statusEventId, cancelledEventId, futureEventId }
             .Contains(item.GetProperty("eventId").GetGuid()));
 
         var pendingProfile = await ReadProfile(owner, $"/api/v1/users/{pendingParticipantId}/profile");
