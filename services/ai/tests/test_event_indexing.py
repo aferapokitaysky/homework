@@ -127,6 +127,47 @@ def test_message_parser_accepts_existing_pascal_case_outbox_envelope() -> None:
     assert message.event.title == "Настільні ігри"
 
 
+def test_message_parser_accepts_core_outbox_payload_wrapper() -> None:
+    body = {
+        "EventId": str(MESSAGE_ID),
+        "EventType": "event.created",
+        "SchemaVersion": 1,
+        "OccurredAt": OCCURRED_AT.isoformat(),
+        "AggregateId": str(EVENT_ID),
+        "Payload": {
+            "event": {
+                "visibility": "Public",
+                "title": "Настільні ігри",
+                "description": "Зустріч у суботу",
+                "category": "games",
+                "startsAt": "2026-12-19T18:00:00+02:00",
+            }
+        },
+    }
+
+    message = EventIndexMessage.parse_body(json.dumps(body).encode(), "event.created")
+
+    assert message.event is not None
+    assert message.event.title == "Настільні ігри"
+
+
+def test_private_tombstone_accepts_visibility_without_event_details() -> None:
+    body = {
+        "EventId": str(MESSAGE_ID),
+        "EventType": "event.updated",
+        "SchemaVersion": 1,
+        "OccurredAt": OCCURRED_AT.isoformat(),
+        "AggregateId": str(EVENT_ID),
+        "Payload": {"event": {"visibility": "Private"}},
+    }
+
+    message = EventIndexMessage.parse_body(json.dumps(body).encode(), "event.updated")
+
+    assert message.event is not None
+    assert message.event.visibility == "Private"
+    assert message.event.title == ""
+
+
 def test_message_parser_rejects_routing_key_mismatch() -> None:
     body = {
         "EventId": str(MESSAGE_ID),
@@ -304,6 +345,29 @@ def test_private_event_deletes_embedding_without_calling_gemini() -> None:
         assert embedder.inputs == []
         assert store.writes[0]["status"] == "private"
         assert store.writes[0].get("embedding") is None
+
+    asyncio.run(run())
+
+
+def test_private_tombstone_never_sends_event_details_to_embedder() -> None:
+    async def run() -> None:
+        body = {
+            "EventId": str(MESSAGE_ID),
+            "EventType": "event.updated",
+            "SchemaVersion": 1,
+            "OccurredAt": OCCURRED_AT.isoformat(),
+            "AggregateId": str(EVENT_ID),
+            "Payload": {"event": {"visibility": "Private"}},
+        }
+        message = EventIndexMessage.parse_body(json.dumps(body).encode(), "event.updated")
+        store = FakeStore()
+        embedder = FakeEmbedder()
+
+        result = await index_event_message(message, store, embedder, settings())
+
+        assert result.status == "private"
+        assert store.writes[0]["status"] == "private"
+        assert embedder.inputs == []
 
     asyncio.run(run())
 
