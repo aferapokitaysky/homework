@@ -60,6 +60,10 @@ public sealed class CoreApiFlowTests : IClassFixture<PostgresFixture>, IDisposab
         }, csrfToken);
         Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
         await AssertAuthResponseHasNoJwt(registerResponse);
+        var cookieHeader = Assert.Single(registerResponse.Headers.GetValues("Set-Cookie"), value =>
+            value.StartsWith("poruch.session=", StringComparison.Ordinal));
+        Assert.Contains("httponly", cookieHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=lax", cookieHeader, StringComparison.OrdinalIgnoreCase);
         var sessionCookie = registerResponse.Headers.GetValues("Set-Cookie")
             .Select(value => value.Split(';', 2)[0])
             .Single(value => value.StartsWith("poruch.session=", StringComparison.Ordinal));

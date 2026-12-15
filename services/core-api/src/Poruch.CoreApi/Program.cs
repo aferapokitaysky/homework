@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using System.Security.Claims;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -16,11 +17,34 @@ using Poruch.CoreApi.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"]
-    ?? Path.Combine(Path.GetTempPath(), "poruch", "data-protection");
-builder.Services.AddDataProtection()
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+if (string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("DataProtection:KeysPath must point to persistent storage outside Development.");
+
+    dataProtectionKeysPath = Path.Combine(Path.GetTempPath(), "poruch", "data-protection");
+}
+
+var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("Poruch")
     .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+
+if (!builder.Environment.IsDevelopment())
+{
+    var certificatePath = builder.Configuration["DataProtection:CertificatePath"];
+    if (string.IsNullOrWhiteSpace(certificatePath) || !File.Exists(certificatePath))
+        throw new InvalidOperationException("DataProtection:CertificatePath must point to a mounted PFX certificate outside Development.");
+
+    var certificate = X509CertificateLoader.LoadPkcs12FromFile(
+        certificatePath,
+        builder.Configuration["DataProtection:CertificatePassword"],
+        X509KeyStorageFlags.EphemeralKeySet);
+    if (!certificate.HasPrivateKey || certificate.NotAfter <= DateTime.UtcNow)
+        throw new InvalidOperationException("The Data Protection certificate must be valid and include its private key.");
+
+    dataProtection.ProtectKeysWithCertificate(certificate);
+}
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
