@@ -110,8 +110,8 @@ public sealed class MyReviewHistoryApiTests : IClassFixture<PostgresFixture>, ID
         Assert.Equal("Approved comment", items[0].GetProperty("comment").GetString());
         Assert.Equal("Public", items[0].GetProperty("visibility").GetString());
         Assert.Equal("Approved", items[0].GetProperty("moderationStatus").GetString());
-        Assert.Equal(now, items[0].GetProperty("createdAt").GetDateTimeOffset());
-        Assert.Equal(now.AddSeconds(1), items[0].GetProperty("updatedAt").GetDateTimeOffset());
+        AssertDatabaseTimestamp(now, items[0].GetProperty("createdAt").GetDateTimeOffset());
+        AssertDatabaseTimestamp(now.AddSeconds(1), items[0].GetProperty("updatedAt").GetDateTimeOffset());
 
         Assert.Equal("Private", items[1].GetProperty("visibility").GetString());
         Assert.Equal("Pending", items[1].GetProperty("moderationStatus").GetString());
@@ -221,6 +221,9 @@ public sealed class MyReviewHistoryApiTests : IClassFixture<PostgresFixture>, ID
         db.EventReviews.Add(review);
         await db.SaveChangesAsync();
     }
+
+    private static void AssertDatabaseTimestamp(DateTimeOffset expected, DateTimeOffset actual) =>
+        Assert.InRange(Math.Abs((actual - expected).Ticks), 0, 10);
 
     private static async Task<string> Csrf(HttpClient client)
     {
