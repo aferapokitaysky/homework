@@ -19,6 +19,7 @@ export function AdminPanel({ close }: { close: () => void }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
   const [busyId, setBusyId] = useState("");
   const [decision, setDecision] = useState<{ id: string; status: Decision } | null>(null);
   const [resolution, setResolution] = useState("");
@@ -33,6 +34,7 @@ export function AdminPanel({ close }: { close: () => void }) {
     requestRef.current = controller;
     setLoading(true);
     setLoadError("");
+    setActionMessage("");
     try {
       const result = await listReports(page, controller.signal);
       setItems(result.items);
@@ -62,9 +64,11 @@ export function AdminPanel({ close }: { close: () => void }) {
     if (!decision || busyId) return;
     setBusyId(decision.id);
     setActionError("");
+    setActionMessage("");
     try {
       const updated = await moderateReport(decision.id, decision.status, resolution);
       setItems(current => current.map(report => report.id === updated.id ? updated : report));
+      setActionMessage(decision.status === "Resolved" ? "Жалоба рассмотрена." : "Жалоба отклонена.");
       setDecision(null);
       setResolution("");
     } catch (error) {
@@ -79,6 +83,7 @@ export function AdminPanel({ close }: { close: () => void }) {
     setDecision(null);
     setResolution("");
     setActionError("");
+    setActionMessage("");
   }
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -86,16 +91,25 @@ export function AdminPanel({ close }: { close: () => void }) {
   const lastItem = Math.min(page * pageSize, total);
 
   return (
-    <Dialog close={close} title="Панель модерации">
-      <section className={styles.panel} aria-label="Панель модерации">
+    <Dialog close={close} title="Модерация">
+      <section className={styles.panel} aria-label="Модерация жалоб">
         <header className={styles.heading}>
           <div>
-            <p className={styles.eyebrow}>РАБОЧЕЕ ПРОСТРАНСТВО</p>
-            <h2>Модерация</h2>
-            <p className={styles.description}>Жалобы и публичные отзывы пользователей.</p>
+            <h2>{activeTab === "reports" ? "Жалобы" : "Отзывы"}</h2>
+            <p className={styles.description}>
+              {activeTab === "reports"
+                ? "Проверьте обращение и сохраните решение."
+                : "Проверяйте отзывы, на которые поступили жалобы."}
+            </p>
           </div>
           {activeTab === "reports" && (
-            <button className={styles.refresh} type="button" onClick={() => void refresh()} disabled={loading}>
+            <button
+              className={styles.refresh}
+              type="button"
+              onClick={() => void refresh()}
+              disabled={loading}
+              aria-label={loading ? "Обновление списка жалоб" : "Обновить список жалоб"}
+            >
               <RefreshCw aria-hidden="true" size={16} className={loading ? styles.spinning : undefined} />
               <span>{loading ? "Обновляем" : "Обновить"}</span>
             </button>
@@ -130,6 +144,8 @@ export function AdminPanel({ close }: { close: () => void }) {
           <span className={styles.total}>{total} {reportCountWord(total)}</span>
         </div>
 
+        {actionMessage && <p className={styles.success} role="status">{actionMessage}</p>}
+
         {actionError && (
           <div className={styles.alert} role="alert">
             <AlertCircle aria-hidden="true" size={18} />
@@ -143,7 +159,7 @@ export function AdminPanel({ close }: { close: () => void }) {
             <span>Загружаем жалобы…</span>
           </div>
         ) : loadError ? (
-          <div className={styles.state}>
+          <div className={styles.state} role="alert">
             <span className={styles.stateIcon}><AlertCircle aria-hidden="true" size={21} /></span>
             <h3>Не удалось загрузить очередь</h3>
             <p>{loadError}</p>
@@ -152,7 +168,7 @@ export function AdminPanel({ close }: { close: () => void }) {
             </button>
           </div>
         ) : items.length === 0 ? (
-          <div className={styles.state}>
+          <div className={styles.state} role="status">
             <span className={styles.stateIcon}><Check aria-hidden="true" size={21} /></span>
             <h3>Жалоб пока нет</h3>
             <p>Когда появятся обращения, они будут показаны здесь.</p>
@@ -184,8 +200,7 @@ export function AdminPanel({ close }: { close: () => void }) {
                     </div>
                     <div className={styles.reportMeta}>
                       <span>{reportTargetLabel(report.targetType)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className={styles.targetId}>ID {report.targetId}</span>
+                      <span className={styles.targetId}>ID: {report.targetId}</span>
                     </div>
                     <p className={styles.reason}>{report.reason}</p>
 
@@ -199,7 +214,7 @@ export function AdminPanel({ close }: { close: () => void }) {
                     <ModerationHistory reportId={report.id} />
 
                     {report.status === "Open" && (isEditing ? (
-                      <form className={styles.decisionForm} onSubmit={decide}>
+                      <form className={styles.decisionForm} onSubmit={decide} aria-busy={isBusy}>
                         <label htmlFor={`resolution-${report.id}`}>
                           {decision.status === "Resolved" ? "Решение" : "Причина отклонения"}
                         </label>
@@ -233,7 +248,7 @@ export function AdminPanel({ close }: { close: () => void }) {
                           className={styles.resolve}
                           type="button"
                           disabled={Boolean(busyId)}
-                        onClick={() => { returnFocusId.current = report.id; setActionError(""); setResolution(""); setDecision({ id: report.id, status: "Resolved" }); }}
+                          onClick={() => { returnFocusId.current = report.id; setActionError(""); setActionMessage(""); setResolution(""); setDecision({ id: report.id, status: "Resolved" }); }}
                         >
                           <Check aria-hidden="true" size={16} /> Решить
                         </button>
@@ -241,7 +256,7 @@ export function AdminPanel({ close }: { close: () => void }) {
                           className={styles.dismiss}
                           type="button"
                           disabled={Boolean(busyId)}
-                          onClick={() => { returnFocusId.current = report.id; setActionError(""); setResolution(""); setDecision({ id: report.id, status: "Dismissed" }); }}
+                          onClick={() => { returnFocusId.current = report.id; setActionError(""); setActionMessage(""); setResolution(""); setDecision({ id: report.id, status: "Dismissed" }); }}
                         >
                           <X aria-hidden="true" size={16} /> Отклонить
                         </button>

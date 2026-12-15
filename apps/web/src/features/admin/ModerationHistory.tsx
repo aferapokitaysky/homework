@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
-import { AlertCircle, ChevronLeft, ChevronRight, History, RefreshCw } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, History, RefreshCw } from "lucide-react";
 import { listModerationHistory, reportError, type ModerationDecisionAudit, type ModerationHistoryPage } from "./reports";
 import { reportStatusLabel } from "./moderationPresentation";
 import styles from "./ModerationHistory.module.css";
@@ -54,6 +54,7 @@ export function ModerationHistory({ reportId }: { reportId: string }) {
       <summary>
         <History aria-hidden="true" size={15} />
         <span>История решений</span>
+        <ChevronDown aria-hidden="true" size={15} />
       </summary>
       {open && (
         <div className={styles.content} aria-busy={loading}>
@@ -99,7 +100,7 @@ function HistoryEntry({ item }: { item: ModerationDecisionAudit }) {
     <li>
       <p><strong>{reportStatusLabel(item.oldStatus)}</strong><span aria-hidden="true"> → </span><strong>{reportStatusLabel(item.newStatus)}</strong></p>
       <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" })}</time>
-      <span className={styles.actor}>Модератор · <code>{item.actorId}</code></span>
+      <span className={styles.actor}>ID модератора: <code>{item.actorId}</code></span>
     </li>
   );
 }
