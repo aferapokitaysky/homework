@@ -558,6 +558,8 @@ export function EventExplorer() {
               <div className="map-frame">
                 <EventMap events={filteredEvents} selectedId={selectedEvent?.id ?? null} onSelect={selectEvent} onBoundsChange={updateViewport} onUnavailable={() => setMapAvailable(false)} />
                 <div className="map-label">События на карте</div>
+                <div className="map-scale">3D-здания при приближении</div>
+                <div className="map-credit">© OpenStreetMap · OpenFreeMap</div>
                 {selectedEvent && view === "map" && (
                   <section key={selectedEvent.id} className="map-selected" aria-label={`Предпросмотр события «${selectedEvent.title}»`}>
                     <div className="mini-card">

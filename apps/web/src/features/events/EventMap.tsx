@@ -156,7 +156,7 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
         source: eventsSourceId,
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": ["step", ["get", "point_count"], "#739a7c", 25, "#416e67", 100, "#294e4b"],
+          "circle-color": ["step", ["get", "point_count"], "#4779c5", 25, "#315f9f", 100, "#244b7f"],
           "circle-radius": ["step", ["get", "point_count"], 17, 25, 21, 100, 26],
           "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 2,
@@ -180,9 +180,9 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
         source: eventsSourceId,
         filter: ["!", ["has", "point_count"]],
         paint: {
-          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#294e4b", "#c9e565"],
-          "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 11, 7],
-          "circle-stroke-color": ["case", ["boolean", ["feature-state", "selected"], false], "#f2b456", "#ffffff"],
+          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#174c9e", "#2466d1"],
+          "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 10, 7],
+          "circle-stroke-color": "#ffffff",
           "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 3, 2],
         },
       });

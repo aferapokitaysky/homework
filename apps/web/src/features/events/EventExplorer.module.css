@@ -275,6 +275,19 @@
   display: none;
 }
 
+.mapApp :global(.map-scale) {
+  top: auto;
+  right: 402px;
+  bottom: 18px;
+  border-color: #dce3e9;
+  box-shadow: 0 4px 15px #17212b12;
+  backdrop-filter: blur(14px);
+}
+
+.mapApp :global(.map-credit) {
+  left: calc(var(--rail-width) + 8px);
+}
+
 .mapApp :global(.map-selected) {
   right: 430px;
   bottom: 18px;
@@ -500,6 +513,7 @@
   }
 
   .mapApp :global(.map-selected) { right: 382px; }
+  .mapApp :global(.map-scale) { right: 352px; }
 
   .mapApp :global(.maplibregl-ctrl-bottom-right) {
     right: 340px;
@@ -520,6 +534,8 @@
 }
 
 @media (max-width: 640px) {
+  .mapApp :global(.map-scale) { display: none; }
+
   .mapApp {
     --rail-width: 0px;
     min-height: 0;
