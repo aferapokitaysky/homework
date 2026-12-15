@@ -258,6 +258,102 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
     }
 
     [Fact]
+    public async Task EventHistoryIsHiddenByDefaultAndOptInReturnsOnlyAllowedFieldsAndEvents()
+    {
+        using var owner = CreateClient();
+        using var participant = CreateClient();
+        using var pendingParticipant = CreateClient();
+        using var withdrawnParticipant = CreateClient();
+        var ownerId = await Register(owner, "history-owner");
+        var participantId = await Register(participant, "history-approved");
+        var pendingParticipantId = await Register(pendingParticipant, "history-pending");
+        var withdrawnParticipantId = await Register(withdrawnParticipant, "history-withdrawn");
+        await SetEventHistoryVisibility(participant, true);
+        await SetEventHistoryVisibility(pendingParticipant, true);
+        await SetEventHistoryVisibility(withdrawnParticipant, true);
+
+        var ownedEventId = await CreateEvent(owner, "Організована зустріч", "gathering", "Public");
+        var approvedEventId = await CreateEvent(owner, "Публічний концерт", "music", "Public");
+        var privateEventId = await CreateEvent(owner, "Приватна зустріч", "gathering", "Private");
+        var statusEventId = await CreateEvent(owner, "Зустріч зі змішаними заявками", "sport", "Public");
+        var cancelledEventId = await CreateEvent(owner, "Скасована зустріч", "food", "Public");
+
+        await RequestAndApprove(participant, owner, approvedEventId);
+        var rejectedRequestId = await RequestParticipation(participant, statusEventId);
+        await RequestAndApprove(participant, owner, privateEventId);
+        await RequestParticipation(pendingParticipant, statusEventId);
+        var withdrawnRequestId = await RequestParticipation(withdrawnParticipant, statusEventId);
+        using var rejected = await Patch(owner, $"/api/v1/participation-requests/{rejectedRequestId}",
+            new { status = "Rejected" }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        using var withdrawal = await Send(withdrawnParticipant, HttpMethod.Delete,
+            $"/api/v1/participation-requests/{withdrawnRequestId}", await Csrf(withdrawnParticipant));
+        Assert.Equal(HttpStatusCode.NoContent, withdrawal.StatusCode);
+        await RequestAndApprove(participant, owner, cancelledEventId);
+        using var cancelled = await Send(owner, HttpMethod.Delete, $"/api/v1/events/{cancelledEventId}", await Csrf(owner));
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+
+        var ownProfile = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.False(ownProfile.GetProperty("showEventHistoryOnProfile").GetBoolean());
+        var hidden = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
+        Assert.Equal(JsonValueKind.Null, hidden.GetProperty("eventHistory").ValueKind);
+
+        using var enableHistory = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showEventHistoryOnProfile = true
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, enableHistory.StatusCode);
+        using var ownJson = JsonDocument.Parse(await enableHistory.Content.ReadAsStringAsync());
+        Assert.True(ownJson.RootElement.GetProperty("showEventHistoryOnProfile").GetBoolean());
+
+        var publicProfile = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
+        var items = publicProfile.GetProperty("eventHistory").EnumerateArray().ToArray();
+        Assert.Equal(3, items.Length);
+        Assert.Contains(items, item => item.GetProperty("eventId").GetGuid() == ownedEventId &&
+            item.GetProperty("role").GetString() == "Organizer");
+        Assert.Contains(items, item => item.GetProperty("eventId").GetGuid() == approvedEventId &&
+            item.GetProperty("role").GetString() == "Organizer");
+        Assert.DoesNotContain(items, item => new[] { privateEventId, cancelledEventId }
+            .Contains(item.GetProperty("eventId").GetGuid()));
+
+        var approvedProfile = await ReadProfile(owner, $"/api/v1/users/{participantId}/profile");
+        var participantHistory = approvedProfile.GetProperty("eventHistory").EnumerateArray().ToArray();
+        Assert.Single(participantHistory);
+        Assert.Contains(participantHistory, item => item.GetProperty("eventId").GetGuid() == approvedEventId &&
+            item.GetProperty("role").GetString() == "Participant");
+        Assert.DoesNotContain(participantHistory, item => new[] { privateEventId, statusEventId, cancelledEventId }
+            .Contains(item.GetProperty("eventId").GetGuid()));
+
+        var pendingProfile = await ReadProfile(owner, $"/api/v1/users/{pendingParticipantId}/profile");
+        Assert.Empty(pendingProfile.GetProperty("eventHistory").EnumerateArray());
+        var withdrawnProfile = await ReadProfile(owner, $"/api/v1/users/{withdrawnParticipantId}/profile");
+        Assert.Empty(withdrawnProfile.GetProperty("eventHistory").EnumerateArray());
+
+        var allowedFields = new[] { "eventId", "slug", "title", "category", "startsAt", "role" };
+        foreach (var item in items)
+        {
+            Assert.Equal(allowedFields.Order(), item.EnumerateObject().Select(property => property.Name).Order());
+            Assert.DoesNotContain(item.EnumerateObject(), property =>
+                property.Name.Contains("address", StringComparison.OrdinalIgnoreCase) ||
+                property.Name.Contains("latitude", StringComparison.OrdinalIgnoreCase) ||
+                property.Name.Contains("longitude", StringComparison.OrdinalIgnoreCase) ||
+                property.Name.Contains("participant", StringComparison.OrdinalIgnoreCase));
+        }
+
+        using var disableHistory = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showEventHistoryOnProfile = false
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, disableHistory.StatusCode);
+        var hiddenAgain = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
+        Assert.Equal(JsonValueKind.Null, hiddenAgain.GetProperty("eventHistory").ValueKind);
+    }
+
+    [Fact]
     public async Task InvalidContactsAreRejectedWithoutChangingStoredValues()
     {
         using var owner = CreateClient();
@@ -359,6 +455,26 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
         return requestId;
     }
+
+    private static async Task<Guid> RequestParticipation(HttpClient participant, Guid eventId)
+    {
+        using var request = await Post(participant, $"/api/v1/events/{eventId}/participation-requests", new { }, await Csrf(participant));
+        Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+        using var json = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static async Task SetEventHistoryVisibility(HttpClient client, bool visible)
+    {
+        using var response = await Patch(client, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showEventHistoryOnProfile = visible
+        }, await Csrf(client));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
 
     private static async Task<Guid> Register(HttpClient client, string prefix)
     {

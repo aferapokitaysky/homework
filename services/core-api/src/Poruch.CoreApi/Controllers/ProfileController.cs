@@ -71,6 +71,8 @@ public sealed class ProfileController(UserManager<ApplicationUser> users) : Cont
         }
         if (request.ShowContactsToFriendsAndParticipants is { } showContacts)
             user.ShowContactsToFriendsAndParticipants = showContacts;
+        if (request.ShowEventHistoryOnProfile is { } showEventHistory)
+            user.ShowEventHistoryOnProfile = showEventHistory;
         var result = await users.UpdateAsync(user);
         if (!result.Succeeded)
             return BadRequest(new ProblemDetails { Status = 400, Title = "Profile update failed" });
@@ -81,7 +83,7 @@ public sealed class ProfileController(UserManager<ApplicationUser> users) : Cont
     private static ProfileResponse ToResponse(ApplicationUser user) =>
         new(user.Id, user.DisplayName, user.Interests, user.ShowInterestsOnProfile,
             user.ContactEmail, user.ContactPhone, user.ContactTelegram,
-            user.ShowContactsToFriendsAndParticipants);
+            user.ShowContactsToFriendsAndParticipants, user.ShowEventHistoryOnProfile);
 
     private static bool TryNormalizeContacts(ProfileContactsUpdate contacts,
         out (string? ContactEmail, string? Phone, string? Telegram) normalized)
