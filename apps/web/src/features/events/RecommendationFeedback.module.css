@@ -1,0 +1,63 @@
+.control {
+  display: grid;
+  gap: 8px;
+}
+
+.reasons,
+.message {
+  margin: 0;
+  color: #536274;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid #d7dee7;
+  border-radius: 8px;
+  background: #fff;
+  color: #344252;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.actions button:hover:not(:disabled) {
+  border-color: #a9c3ea;
+  background: #f7faff;
+}
+
+.actions button[aria-pressed="true"] {
+  border-color: #a9c3ea;
+  background: #eaf1fd;
+  color: #1b56ae;
+}
+
+.actions button:focus-visible {
+  outline: 3px solid #2466d155;
+  outline-offset: 2px;
+}
+
+.actions button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.actions svg {
+  width: 15px;
+  height: 15px;
+}
+
+.message {
+  color: #475569;
+}
