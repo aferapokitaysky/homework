@@ -1,44 +1,22 @@
-.history {
-  margin-top: 13px;
-  border-top: 1px solid #e7ece9;
-  padding-top: 11px;
-}
-
-.history summary {
-  display: inline-flex;
-  min-height: 36px;
-  align-items: center;
-  gap: 8px;
-  border-radius: 7px;
-  color: #405753;
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-  list-style: none;
-}
-
+.history { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.history summary { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; border-radius: 7px; color: #344252; font-size: 13px; font-weight: 650; cursor: pointer; list-style: none; }
 .history summary::-webkit-details-marker { display: none; }
-.history summary::before { content: "+"; width: 15px; color: #73827e; text-align: center; }
-.history[open] summary::before { content: "−"; }
-.history summary:focus-visible,
-.pagination button:focus-visible,
-.state button:focus-visible { outline: 3px solid #8fc8b1; outline-offset: 3px; }
-
-.content { padding: 5px 0 0 4px; }
-.timeline { display: grid; gap: 0; margin: 0; padding: 0 0 0 10px; list-style: none; }
-.timeline li { position: relative; display: grid; gap: 4px; padding: 0 0 17px 16px; border-left: 1px solid #d9e5df; }
-.timeline li:last-child { border-left-color: transparent; padding-bottom: 4px; }
-.marker { position: absolute; top: 3px; left: -5px; width: 9px; height: 9px; border: 2px solid #f8faf9; border-radius: 50%; background: #4c9d7e; box-shadow: 0 0 0 1px #4c9d7e; }
-.timeline p { margin: 0; color: #405753; font-size: 12px; }
-.timeline time,.actor { color: #73827e; font-size: 11px; }
-.actor code { overflow-wrap: anywhere; color: #50605d; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.empty,.state { margin: 0; padding: 8px 0; color: #73827e; font-size: 12px; }
+.history summary:focus-visible, .pagination button:focus-visible, .state button:focus-visible { outline: 3px solid #2466d155; outline-offset: 3px; }
+.content { padding: 5px 0 0; }
+.timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.timeline li { display: grid; gap: 5px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.timeline li:last-child { border-bottom: 0; }
+.timeline p { margin: 0; color: var(--ink); font-size: 13px; }
+.timeline time, .actor { color: var(--muted); font-size: 12px; }
+.actor code { overflow-wrap: anywhere; color: #536274; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.empty, .state { margin: 0; padding: 8px 0; color: var(--muted); font-size: 13px; }
 .state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.state p { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: #904a39; }
-.state button,.pagination button { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 6px; padding: 0 9px; border: 1px solid #d9e2de; border-radius: 8px; background: #fff; color: #405753; font: inherit; font-size: 11px; cursor: pointer; }
-.state button:disabled,.pagination button:disabled { cursor: not-allowed; opacity: .5; }
-.spinner { width: 14px; height: 14px; border: 2px solid #d9e5df; border-top-color: #4c9d7e; border-radius: 50%; animation: spin .8s linear infinite; }
-.pagination { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 8px; color: #73827e; font-size: 11px; }
+.state p { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: var(--danger); }
+.state button, .pagination button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: #344252; font: inherit; font-size: 12px; cursor: pointer; }
+.state button:hover:not(:disabled), .pagination button:hover:not(:disabled) { border-color: #b8c9e2; background: #f6f8fa; }
+.state button:disabled, .pagination button:disabled { cursor: not-allowed; opacity: .5; }
+.spinner { width: 16px; height: 16px; border: 2px solid #dfe6ef; border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+.pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }

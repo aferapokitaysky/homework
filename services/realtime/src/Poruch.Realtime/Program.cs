@@ -86,7 +86,9 @@ builder.Services.AddMemoryCache();
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 builder.Services.AddSingleton<RoomConnectionRegistry>();
 builder.Services.AddScoped<ParticipationDecisionNotificationHandler>();
+builder.Services.AddScoped<ReviewRequestNotificationHandler>();
 builder.Services.AddSingleton<IUserNotificationSender, SignalRUserNotificationSender>();
+builder.Services.AddSingleton<IReviewRequestNotificationSender, SignalRReviewRequestNotificationSender>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<DomainEventConsumerService>();
 builder.Services.AddHttpClient("core", client =>
