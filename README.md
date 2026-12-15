@@ -21,9 +21,11 @@
 
 ### Локальний запуск
 
-1. Скопіюйте `.env.example` у `.env` і змініть локальні паролі та токени.
+1. Скопіюйте `.env.example` у `.env` і задайте унікальні випадкові значення для локальних паролів, токенів і `GARAGE_S3_ACCESS_KEY`/`GARAGE_S3_SECRET_KEY`. Не додавайте `.env` до Git.
 2. Запустіть `docker compose up --build`.
 3. Відкрийте `http://localhost:8080`.
+
+Локальні аватари зберігаються у приватному Garage у Docker volumes. Garage не публікує порт назовні; API повертає зображення через авторизований маршрут. Локальна конфігурація одновузлова, без надлишковості.
 
 Google OAuth вимкнений, доки не задано `GOOGLE_CLIENT_ID` і `GOOGLE_CLIENT_SECRET`. У Google Cloud додайте redirect URI `PUBLIC_ORIGIN/api/v1/auth/google/callback`; для локального запуску це `http://localhost:8080/api/v1/auth/google/callback`. Для production задайте HTTPS `PUBLIC_ORIGIN` і збережіть OAuth секрет у менеджері секретів.
 

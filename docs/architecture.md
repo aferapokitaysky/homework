@@ -18,7 +18,7 @@
 | PostgreSQL Realtime | Окрема база `poruch_realtime`, схема `realtime`, обліковий запис `POSTGRES_REALTIME_USER` |
 | RabbitMQ | Доставка `event.cancelled`, `membership.approved`, `membership.rejected` і `membership.revoked` із Core API до всіх екземплярів Realtime |
 | Redis | кеш, rate limit і SignalR backplane; не джерело бізнес-даних |
-| MinIO (пізніше) | Приватне S3-сумісне сховище зображень |
+| Garage | Локальне приватне S3-сумісне сховище аватарів; API працює через S3 abstraction |
 | Nginx | Reverse proxy/API gateway та межа TLS у production |
 
 У поточному Compose PostgreSQL init script створює окрему базу `poruch_realtime` та окремого користувача для Realtime. Сервіси не читають таблиці один одного напряму.
@@ -99,6 +99,6 @@ MapLibre GL JS завантажує vector tiles тільки для видим�
 
 ## Розгортання та спостережуваність
 
-Docker Compose описує web, API, realtime, AI, PostgreSQL, Redis, RabbitMQ та Nginx. Core і Realtime мають `/health/live` та `/health/ready`; AI має такі самі маршрути. MinIO не входить у поточний Compose. Політику логування та correlation ID слід звіряти з реалізацією перед розгортанням.
+Docker Compose описує web, API, realtime, AI, PostgreSQL, Redis, RabbitMQ, Garage та Nginx. Core і Realtime мають `/health/live` та `/health/ready`; AI має такі самі маршрути. Garage зберігає файли у локальних volumes і доступний лише у внутрішній мережі; його локальна конфігурація одновузлова і не забезпечує надлишковість. У production застосунок може використовувати сумісне S3-сховище через ту саму abstraction. Політику логування та correlation ID слід звіряти з реалізацією перед розгортанням.
 
 Kubernetes, власний tile server, Kafka і gRPC не входять до першого етапу. Їх можна додати лише за окремою навчальною вимогою.
