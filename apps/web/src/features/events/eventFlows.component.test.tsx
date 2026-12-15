@@ -24,6 +24,7 @@ describe("экраны событий", () => {
     expect(html).toContain("Найти адрес на карте");
     expect(html).toContain('aria-label="Место на карте"');
     expect(html).toContain("Где встречаемся");
+    expect(html).toContain("Опубликовать событие");
     expect(html).toContain("Создать событие");
   });
 
