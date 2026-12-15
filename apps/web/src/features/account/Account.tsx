@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { base, errorText, RequestError, request, type User } from "@/lib/http";
 import { categories } from "@/lib/events";
 import { Dialog } from "../Dialog";
 import { PendingEventReviews } from "../reviews";
 import { SocialRelationships } from "./SocialRelationships";
 import { profileUpdatePayload } from "@/features/public-profile/publicProfile";
+import { ProfileContactsSection, type ProfileContactsValue } from "@/features/profile/ProfileContactsSection";
+import { profileContactsUpdatePayload } from "@/features/profile/profilePayload";
 import styles from "./Account.module.css";
 
-type Props = { close: () => void; onUser: (user: User | null) => void };
+type AuthProps = { close: () => void; onUser: (user: User | null) => void };
 
 export function isRegistrationPasswordValid(password: string): boolean {
   return password.length >= 12 && /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password);
 }
 
-export function Auth({ close, onUser, initialError = "" }: Props & { initialError?: string }) {
+export function Auth({ close, onUser, initialError = "" }: AuthProps & { initialError?: string }) {
   const [register, setRegister] = useState(false);
   const [googleAvailable, setGoogleAvailable] = useState(false);
   const [providersLoading, setProvidersLoading] = useState(true);
@@ -117,11 +120,30 @@ export function Auth({ close, onUser, initialError = "" }: Props & { initialErro
   );
 }
 
-export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefreshKey = 0 }: Props & { user: User; onOpenPublicProfile: (userId: string) => void; reviewRefreshKey?: number }) {
+export function Profile({ user: _user, close, onUser: _onUser, onOpenPublicProfile: _onOpenPublicProfile }: { user: User; close: () => void; onUser: (user: User | null) => void; onOpenPublicProfile: (userId: string) => void; reviewRefreshKey?: number }) {
+  const router = useRouter();
+  const navigationStarted = useRef(false);
+  useEffect(() => {
+    if (navigationStarted.current) return;
+    navigationStarted.current = true;
+    close();
+    router.push("/profile");
+  }, [close, router]);
+  return null;
+}
+
+export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKey = 0 }: { user: User; onUser: (user: User | null) => void; onOpenPublicProfile: (userId: string) => void; reviewRefreshKey?: number }) {
   const [section, setSection] = useState<"profile" | "connections" | "reviews">("profile");
   const [displayName, setDisplayName] = useState(user.displayName);
   const [interests, setInterests] = useState<string[] | null>(null);
   const [showInterestsOnProfile, setShowInterestsOnProfile] = useState(false);
+  const [showEventHistoryOnProfile, setShowEventHistoryOnProfile] = useState(false);
+  const [profileContacts, setProfileContacts] = useState<ProfileContactsValue>({
+    contactEmail: "",
+    contactPhone: "",
+    contactTelegram: "",
+    showContactsToFriendsAndParticipants: false,
+  });
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -131,16 +153,34 @@ export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefres
   const loadProfile = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
     try {
-      const profile = await request<{ interests: string[]; showInterestsOnProfile?: boolean }>("/me/profile", "GET", undefined, signal);
+      const profile = await request<{
+        interests: string[];
+        showInterestsOnProfile?: boolean;
+        contactEmail?: string | null;
+        phone?: string | null;
+        telegram?: string | null;
+        showContactsToFriendsAndParticipants?: boolean;
+        showEventHistoryOnProfile?: boolean;
+      }>("/me/profile", "GET", undefined, signal);
       if (signal?.aborted) return;
       setInterests(profile.interests);
       setShowInterestsOnProfile(profile.showInterestsOnProfile === true);
+      setShowEventHistoryOnProfile(profile.showEventHistoryOnProfile === true);
+      setProfileContacts({
+        contactEmail: profile.contactEmail ?? "",
+        contactPhone: profile.phone ?? "",
+        contactTelegram: profile.telegram?.replace(/^@/, "") ?? "",
+        showContactsToFriendsAndParticipants: profile.showContactsToFriendsAndParticipants === true,
+      });
     } catch (cause) {
-      if (!signal?.aborted) setLoadError(errorText(cause));
+      if (!signal?.aborted) {
+        if (cause instanceof RequestError && cause.status === 401) onUser(null);
+        else setLoadError(errorText(cause));
+      }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [onUser]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,7 +208,42 @@ export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefres
       onUser({ ...user, displayName: nextDisplayName });
       setSaved(true);
     } catch (cause) {
-      setSaveError(errorText(cause));
+      if (cause instanceof RequestError && cause.status === 401) onUser(null);
+      else setSaveError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveContacts(contacts: ProfileContactsValue) {
+    if (busy || !interests) return;
+    setBusy(true);
+    try {
+      await request("/me/profile", "PATCH", profileContactsUpdatePayload({
+        displayName: displayName.trim(),
+        interests,
+        showInterestsOnProfile,
+      }, contacts));
+      setProfileContacts(contacts);
+    } catch (cause) {
+      if (cause instanceof RequestError && cause.status === 401) onUser(null);
+      throw cause;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateEventHistoryVisibility(showEventHistory: boolean) {
+    if (busy || loading || loadError) return;
+    setBusy(true);
+    setSaveError("");
+    setSaved(false);
+    try {
+      await request("/me/profile", "PATCH", { showEventHistoryOnProfile: showEventHistory });
+      setShowEventHistoryOnProfile(showEventHistory);
+    } catch (cause) {
+      if (cause instanceof RequestError && cause.status === 401) onUser(null);
+      else setSaveError(errorText(cause));
     } finally {
       setBusy(false);
     }
@@ -189,7 +264,7 @@ export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefres
   }
 
   return (
-    <Dialog close={close} title="Ваш аккаунт">
+    <div className={styles.profilePage}>
       <div className={styles.profile} aria-busy={loading || busy}>
         <section className={styles.identity} aria-label="Данные аккаунта">
           <span className={styles.avatar} aria-hidden="true">{user.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
@@ -202,13 +277,14 @@ export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefres
             ["connections", "Связи"],
             ["reviews", "Оценить события"],
           ] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
+            <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
               {label}
             </button>
           ))}
         </nav>
 
-        {section === "profile" && <form className={styles.profileForm} onSubmit={saveProfile} aria-labelledby="profile-section-title">
+        {section === "profile" && <>
+        <form className={styles.profileForm} onSubmit={saveProfile} aria-labelledby="profile-section-title">
           <div className={styles.sectionHeading}>
             <h3 id="profile-section-title">Личные данные</h3>
             <p>Имя видно другим участникам. Email используется для входа и остаётся приватным.</p>
@@ -274,7 +350,27 @@ export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefres
           <button className={styles.primary} type="submit" disabled={!interests || loading || busy}>
             {busy ? "Сохраняем…" : "Сохранить изменения"}
           </button>
-        </form>}
+        </form>
+        <div className={styles.profileContactsSection}>
+          <ProfileContactsSection value={profileContacts} onSave={saveContacts} isSaving={busy || loading || !interests} />
+        </div>
+        <section className={styles.historySettings} aria-labelledby="profile-history-title">
+          <div className={styles.sectionHeading}>
+            <h3 id="profile-history-title">История мероприятий</h3>
+            <p>Показываются только прошедшие публичные мероприятия, максимум 20. Приватные встречи не попадут в профиль.</p>
+          </div>
+          <label className={styles.visibility}>
+            <input
+              type="checkbox"
+              name="showEventHistoryOnProfile"
+              checked={showEventHistoryOnProfile}
+              disabled={loading || busy || Boolean(loadError)}
+              onChange={(event) => void updateEventHistoryVisibility(event.target.checked)}
+            />
+            <span><strong>Показывать историю в публичном профиле</strong><small>По умолчанию история скрыта.</small></span>
+          </label>
+        </section>
+        </>}
 
         {section === "connections" && <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />}
         {section === "reviews" && <PendingEventReviews refreshKey={reviewRefreshKey} />}
@@ -285,6 +381,6 @@ export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefres
           </button>
         </footer>
       </div>
-    </Dialog>
+      </div>
   );
 }
