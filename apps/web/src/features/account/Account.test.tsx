@@ -40,7 +40,7 @@ describe("профиль пользователя", () => {
     expect(html).toContain("Загружаем интересы…");
     expect(html).toContain('aria-label="Разделы профиля"');
     expect(html).toContain("Связи");
-    expect(html).toContain("Отзывы");
+    expect(html).toContain("Оценить события");
     expect(html).toContain("Личные данные");
     expect(html).toContain("Email используется для входа и остаётся приватным.");
     expect(html).toContain("По умолчанию их видите только вы.");
