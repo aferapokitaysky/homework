@@ -68,6 +68,41 @@
   line-height: 1.55;
 }
 
+.adminTabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 4px;
+  border: 1px solid #e2e8e5;
+  border-radius: 12px;
+  background: #f0f4f1;
+}
+
+.adminTabs button {
+  min-height: 38px;
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #637570;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.adminTabs button[aria-pressed="true"] {
+  border-color: #e1e8e3;
+  background: #fff;
+  color: #29443e;
+  box-shadow: 0 1px 3px rgb(29 56 48 / 7%);
+}
+
+.adminTabs button:focus-visible {
+  outline: 3px solid #739b88;
+  outline-offset: 2px;
+}
+
 .refresh,
 .retry,
 .submit,
