@@ -117,7 +117,7 @@ export function Auth({ close, onUser, initialError = "" }: Props & { initialErro
   );
 }
 
-export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { user: User; onOpenPublicProfile: (userId: string) => void }) {
+export function Profile({ user, close, onUser, onOpenPublicProfile, reviewRefreshKey = 0 }: Props & { user: User; onOpenPublicProfile: (userId: string) => void; reviewRefreshKey?: number }) {
   const [section, setSection] = useState<"profile" | "connections" | "reviews">("profile");
   const [displayName, setDisplayName] = useState(user.displayName);
   const [interests, setInterests] = useState<string[] | null>(null);
@@ -277,7 +277,7 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
         </form>}
 
         {section === "connections" && <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />}
-        {section === "reviews" && <PendingEventReviews />}
+        {section === "reviews" && <PendingEventReviews refreshKey={reviewRefreshKey} />}
         <footer className={styles.profileFooter}>
           {section !== "profile" && <button className={styles.signOut} type="button" onClick={() => setSection("profile")}>Настройки профиля</button>}
           <button className={styles.signOut} type="button" disabled={busy} onClick={() => void signOut()}>

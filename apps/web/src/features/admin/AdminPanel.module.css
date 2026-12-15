@@ -68,6 +68,41 @@
   line-height: 1.55;
 }
 
+.adminTabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 4px;
+  border: 1px solid #e2e8e5;
+  border-radius: 12px;
+  background: #f0f4f1;
+}
+
+.adminTabs button {
+  min-height: 38px;
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #637570;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.adminTabs button[aria-pressed="true"] {
+  border-color: #e1e8e3;
+  background: #fff;
+  color: #29443e;
+  box-shadow: 0 1px 3px rgb(29 56 48 / 7%);
+}
+
+.adminTabs button:focus-visible {
+  outline: 3px solid #739b88;
+  outline-offset: 2px;
+}
+
 .refresh,
 .retry,
 .submit,
@@ -507,6 +542,38 @@
     gap: 6px;
   }
 }
+
+:global(dialog):has(.panel) > :global(.sheet) {
+  border-color: var(--line);
+  border-radius: 16px;
+  background: #f8fafc;
+  box-shadow: 0 24px 80px rgb(23 33 43 / 22%);
+}
+
+.eyebrow { color: var(--muted); font-size: 12px; letter-spacing: .02em; }
+.heading { border-color: var(--line); }
+.heading h2, .listHeader h3, .state h3 { color: var(--ink); }
+.description, .total, .date, .targetId, .state p, .fieldHint, .pagination { color: var(--muted); }
+.refresh, .cancel, .pagination button { border-color: var(--line); color: #344252; }
+.refresh:hover:not(:disabled), .cancel:hover:not(:disabled), .pagination button:hover:not(:disabled) { border-color: #b8c9e2; background: #f2f6fc; }
+.stateIcon { background: var(--accent-soft); color: var(--accent); }
+.spinner { border-color: #dfe6ef; border-top-color: var(--accent); }
+.retry, .resolve, .submit { background: var(--accent); }
+.retry:hover, .submit:hover:not(:disabled), .resolve:hover:not(:disabled) { background: var(--accent-hover); }
+.report { border-color: var(--line); border-radius: 12px; box-shadow: 0 1px 2px rgb(23 33 43 / 4%); }
+.reportMeta { color: var(--muted); }
+.reason { color: #344252; }
+.resolution { border-left-color: #a9c3ea; background: var(--accent-soft); color: #475569; }
+.resolution strong { color: #344252; }
+.actions, .decisionForm { border-color: #edf0f3; }
+.dismiss { border-color: var(--line); }
+.dismiss:hover:not(:disabled) { border-color: #e4b9b9; background: var(--danger-soft); color: var(--danger); }
+.decisionForm label { color: #344252; }
+.decisionForm textarea { border-color: #d7dee7; border-radius: 8px; background: #fff; color: #344252; }
+.decisionForm textarea:focus-visible { outline-color: #2466d155; }
+.decisionForm textarea:disabled { background: #f3f6f9; }
+.cancel { border-color: var(--line); }
+.pagination button { border-color: var(--line); }
 
 @media (prefers-reduced-motion: reduce) {
   .spinning,

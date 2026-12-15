@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircle, MessagesSquare, Send } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { chatError, isGuid, maxMessageBytes, mergeChatMessages, utf8Length, type ChatMessage } from "../../lib/chat";
 import { connectChat, type ChatState } from "../../lib/chatConnection";
@@ -17,8 +18,8 @@ const statusLabels = {
 const time = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function EventChat({ eventId, userId }: EventChatProps) {
-  if (!userId) return <p role="status">Войдите, чтобы открыть чат.</p>;
-  if (!isGuid(eventId)) return <p role="status">Для этого события чат недоступен.</p>;
+  if (!userId) return <p className={styles.notice} role="status">Войдите, чтобы открыть чат.</p>;
+  if (!isGuid(eventId)) return <p className={styles.notice} role="status">Для этого события чат недоступен.</p>;
   return <ChatRoom key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
 }
 
@@ -83,7 +84,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
   return (
     <section className={styles.room} aria-label="Чат события">
       <header className={styles.heading}>
-        <h3>Чат события</h3>
+        <h3><MessagesSquare size={19} aria-hidden="true" />Чат события</h3>
         <span role="status" data-status={state.status}>{statusLabels[state.status]}</span>
       </header>
       {state.status === "error" ? (
@@ -107,7 +108,12 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
               follow.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 36;
             }}
           >
-            {messages.length === 0 && state.status === "connected" && <p className={styles.empty}>Сообщений пока нет.</p>}
+            {messages.length === 0 && state.status === "connected" && (
+              <p className={styles.empty}>
+                <MessageCircle size={24} aria-hidden="true" />
+                Сообщений пока нет.
+              </p>
+            )}
             {messages.map(message => {
               const own = message.senderId === userId;
               return (
@@ -122,7 +128,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
             })}
           </div>
           <form className={styles.composer} onSubmit={submit}>
-            <label className="field">Сообщение
+            <label>Сообщение
               <textarea
                 rows={2}
                 required
@@ -135,10 +141,11 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
               />
             </label>
             <div className={styles.actions}>
-              <span id={hint} className={tooLong ? "error" : undefined} role={tooLong ? "alert" : undefined}>
+              <span id={hint} role={tooLong ? "alert" : undefined}>
                 {tooLong ? `Сократите на ${bytes - maxMessageBytes} байт` : `${bytes} / ${maxMessageBytes} байт`}
               </span>
               <button className="primary" type="submit" disabled={!canSend}>
+                <Send size={16} aria-hidden="true" />
                 {sending ? "Отправляем…" : "Отправить"}
               </button>
             </div>

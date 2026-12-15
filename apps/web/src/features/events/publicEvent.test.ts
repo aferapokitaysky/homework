@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventIdFromSlug, eventSlug, parsePublicEvent, parsePublicEventRating } from "./publicEvent";
+import { eventIdFromSlug, eventPath, eventSlug, isCanonicalEventSlug, parsePublicEvent, parsePublicEventReviews } from "./publicEvent";
 
 const event = {
   id: "46b72b3a-42d7-49fa-86e9-72ee742f09ba",
@@ -36,6 +36,16 @@ describe("public event pages", () => {
     expect(eventIdFromSlug("not-an-event-id")).toBeNull();
   });
 
+  it("percent-encodes canonical paths so Cyrillic slugs are safe in redirect headers", () => {
+    const path = eventPath(event.title, event.id);
+
+    expect(path).toBe(`/events/${encodeURIComponent(eventSlug(event.title, event.id))}`);
+    expect(path).not.toMatch(/[^\x00-\x7F]/);
+    expect(isCanonicalEventSlug(eventSlug(event.title, event.id), event.title, event.id)).toBe(true);
+    expect(isCanonicalEventSlug(encodeURIComponent(eventSlug(event.title, event.id)), event.title, event.id)).toBe(true);
+    expect(isCanonicalEventSlug("other-event", event.title, event.id)).toBe(false);
+  });
+
   it("parses public organizer details and keeps ratings independent", () => {
     const parsed = parsePublicEvent({
       ...event,
@@ -53,10 +63,47 @@ describe("public event pages", () => {
     });
   });
 
-  it("reads event review aggregates without accepting invalid values", () => {
-    expect(parsePublicEventRating({ eventRatingAverage: 4.25, eventRatingCount: 4 })).toEqual({ average: 4.25, count: 4 });
-    expect(parsePublicEventRating({ eventRatingAverage: 8, eventRatingCount: 3 })).toEqual({ average: null, count: 3 });
-    expect(parsePublicEventRating({ eventRatingAverage: 5, eventRatingCount: -1 })).toEqual({ average: null, count: 0 });
+  it("parses recent public reviews and keeps event and organizer ratings separate", () => {
+    expect(parsePublicEventReviews({
+      items: [{
+        id: "306b0434-6b72-4ce9-ad5d-448557ca2f0d",
+        userId: "3d7396d3-3c13-4eae-aad2-fda90e264ac0",
+        displayName: "Анна",
+        eventRating: 5,
+        organizerRating: 4,
+        comment: "  Было здорово.  ",
+        createdAt: "2026-12-14T18:30:00Z",
+      }],
+      total: 4,
+      eventRatingAverage: 4.75,
+      eventRatingCount: 4,
+      organizerRatingAverage: 4.5,
+      organizerRatingCount: 4,
+    })).toEqual({
+      items: [{
+        id: "306b0434-6b72-4ce9-ad5d-448557ca2f0d",
+        userId: "3d7396d3-3c13-4eae-aad2-fda90e264ac0",
+        displayName: "Анна",
+        eventRating: 5,
+        organizerRating: 4,
+        comment: "Было здорово.",
+        createdAt: "2026-12-14T18:30:00Z",
+      }],
+      total: 4,
+      eventRating: { average: 4.75, count: 4 },
+      organizerRating: { average: 4.5, count: 4 },
+    });
+  });
+
+  it("drops malformed public review records and rejects an invalid reviews response", () => {
+    const parsed = parsePublicEventReviews({
+      items: [{ id: "private", userId: "user", displayName: "Скрыто", eventRating: 5, organizerRating: 5, createdAt: "2026-12-14T18:30:00Z" }],
+      total: 1,
+    });
+
+    expect(parsed?.items).toEqual([]);
+    expect(parsePublicEventReviews({ items: [], total: -1 })).toBeNull();
+    expect(parsePublicEventReviews(null)).toBeNull();
   });
 
 });
