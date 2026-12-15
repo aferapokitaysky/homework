@@ -1,14 +1,24 @@
-.room {
+.room,
+.composer,
+.problem {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   min-width: 0;
-  color: #172228;
-  background: #fff;
-  font-size: 14px;
-  line-height: 1.45;
 }
 
-.heading, .actions, .bubble header {
+.room {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.heading,
+.actions,
+.bubble header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -16,64 +26,172 @@
   gap: 6px 12px;
 }
 
-.room h3, .room p { margin: 0; }
-.heading h3 { font-size: 18px; letter-spacing: -.025em; }
-.heading span, .actions span, .bubble header { font-size: 12px; }
-.heading span, .empty, .bubble time { color: #546169; }
+.heading h3,
+.heading span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heading h3 {
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+.heading svg,
+.empty svg,
+.bubble strong {
+  color: var(--accent-hover);
+}
+
+.heading span {
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 650;
+}
+
 .heading span::before {
   content: "";
-  display: inline-block;
-  margin-right: 6px;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #ed4936;
+  background: currentColor;
 }
-.heading span[data-status="connected"]::before { background: #14745d; }
+
+.heading [data-status="connected"] {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.heading [data-status="error"] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.notice,
+.log {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--muted);
+}
 
 .log {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 112px;
+  min-height: 128px;
   max-height: min(42dvh, 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px;
-  border-radius: 16px;
-  background: #f4f6f6;
 }
 
-.empty { margin: auto !important; }
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: auto;
+}
+
 .bubble {
+  flex: none;
   width: fit-content;
   max-width: 92%;
   padding: 10px 13px;
   border-radius: 14px 14px 14px 3px;
-  background: #fff;
+  background: var(--surface);
+  box-shadow: 0 1px 3px #17212b10;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
+
 .bubble[data-own="true"] {
   align-self: flex-end;
   border-radius: 14px 14px 3px;
-  background: #172228;
-  color: white;
+  background: var(--accent-soft);
+  border: 1px solid #d3e2fa;
 }
-.bubble[data-own="true"] time { color: #d6dfe2; }
-.bubble p { white-space: pre-wrap; margin-top: 4px; }
-.composer, .problem { display: grid; gap: 10px; min-width: 0; }
-.problem { justify-items: start; }
-.composer label { display: grid; gap: 6px; }
+
+.bubble header,
+.actions span {
+  color: #526175;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bubble p {
+  white-space: pre-wrap;
+  margin-top: 4px;
+}
+
+.problem {
+  justify-items: start;
+}
+
+.composer {
+  padding: 12px;
+  border: 1px solid #c4ceda;
+  border-radius: var(--radius-md);
+}
+
+.composer label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+  font-size: 13px;
+}
+
 .composer textarea {
   width: 100%;
   min-width: 0;
-  padding: 11px 12px;
-  color: inherit;
-  font: inherit;
   font-size: 16px;
-  border: 1px solid #899396;
-  border-radius: 12px;
+  font-weight: 450;
   resize: vertical;
 }
-.room :focus-visible { outline: 2px solid #ed4936; outline-offset: 2px; }
-.room button:disabled { opacity: .55; cursor: not-allowed; }
+
+.composer:has(textarea:focus) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #2466d126;
+}
+
+.composer:has(textarea:focus) textarea {
+  outline: none;
+}
+
+.composer:has([aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+
+.actions span[role="alert"] {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.room :is(button, .log):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bubble:last-child {
+    animation: arrive 180ms ease-out;
+  }
+
+  .composer {
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room button {
+    transition: none;
+  }
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(5px); }
+}

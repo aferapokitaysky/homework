@@ -175,11 +175,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasKey(item => item.Id);
             entity.Property(item => item.EventType).HasMaxLength(100).IsRequired();
             entity.Property(item => item.RecipientUserId);
+            entity.Property(item => item.Payload).HasColumnType("jsonb");
             entity.Property(item => item.LastError).HasMaxLength(200);
             entity.HasIndex(item => new { item.PublishedAt, item.NextAttemptAt, item.LockedUntil });
             entity.HasIndex(item => new { item.AggregateId, item.EventType })
                 .IsUnique()
                 .HasFilter("\"EventType\" = 'event.completed'");
+            entity.HasIndex(item => new { item.AggregateId, item.RecipientUserId })
+                .IsUnique()
+                .HasFilter("\"EventType\" = 'review.requested'");
         });
 
         builder.Entity<EventDemand>(entity =>

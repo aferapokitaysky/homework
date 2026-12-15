@@ -709,6 +709,9 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("NextAttemptAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Payload")
+                        .HasColumnType("jsonb");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -720,6 +723,10 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.HasIndex("AggregateId", "EventType")
                         .IsUnique()
                         .HasFilter("\"EventType\" = 'event.completed'");
+
+                    b.HasIndex("AggregateId", "RecipientUserId")
+                        .IsUnique()
+                        .HasFilter("\"EventType\" = 'review.requested'");
 
                     b.HasIndex("PublishedAt", "NextAttemptAt", "LockedUntil");
 
