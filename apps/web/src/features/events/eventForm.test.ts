@@ -39,6 +39,45 @@ describe("event form payload", () => {
       .toContain("координаты");
   });
 
+  it("requires selecting a new point after changing the venue text", () => {
+    const result = prepareEventPayload(
+      { ...values, venue: "Новая улица, Кременчук" },
+      null,
+      { latitude: "", longitude: "" },
+      false,
+      now,
+    );
+
+    expect(result.payload).toBeNull();
+    expect(result.error).toBe("Отметьте место на карте или укажите корректные координаты.");
+  });
+
+  it("accepts the coordinates restored from a newly selected address", () => {
+    const result = prepareEventPayload(
+      { ...values, venue: "Новая улица, Кременчук" },
+      [33.4149, 49.0628],
+      { latitude: "", longitude: "" },
+      false,
+      now,
+    );
+
+    expect(result.payload).toMatchObject({ venue: "Новая улица, Кременчук", latitude: 49.0628, longitude: 33.4149 });
+    expect(result.error).toBeNull();
+  });
+
+  it("accepts valid manually entered coordinates after changing the address", () => {
+    const result = prepareEventPayload(
+      { ...values, venue: "Новое место" },
+      null,
+      { latitude: "49.0628", longitude: "33.4149" },
+      true,
+      now,
+    );
+
+    expect(result.payload).toMatchObject({ venue: "Новое место", latitude: 49.0628, longitude: 33.4149 });
+    expect(result.error).toBeNull();
+  });
+
   it("rejects whitespace-only names and invalid capacity", () => {
     expect(prepareEventPayload({ ...values, title: "   " }, [30, 50], { latitude: "", longitude: "" }, false, now).error)
       .toContain("от 3 до 120");
