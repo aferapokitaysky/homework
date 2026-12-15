@@ -443,7 +443,7 @@ export function EventExplorer() {
   };
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${styles.mapApp}`}>
       <aside className="rail" aria-label="Главная навигация">
         <a className="brand-lockup" href="#top" aria-label="Поруч — главная">
           <span className="brand-mark"><span>п</span></span>
@@ -457,7 +457,7 @@ export function EventExplorer() {
           )}
         </nav>
         <div className="rail-spacer" />
-        <div className="rail-city"><Icon name="pin" /><span><strong>Киев</strong><small>Украина</small></span><span className="city-online" aria-label="Карта доступна" /></div>
+        <div className="rail-city"><Icon name="pin" /><span><strong>Киев</strong><small>Украина</small></span></div>
         <button className="account-shortcut" onClick={() => user ? setProfileOpen(true) : openAuth()} aria-label={user ? `Открыть профиль ${user.displayName}` : "Войти в аккаунт"}>
           <span className="avatar-button">{user?.displayName.trim().charAt(0).toLocaleUpperCase("ru") || "?"}</span>
           <span className="account-shortcut-copy"><strong>{user?.displayName ?? "Войти"}</strong><small>{user ? "Профиль и связи" : "Войти или создать аккаунт"}</small></span>
@@ -544,7 +544,7 @@ export function EventExplorer() {
             )}
 
             <section className="event-results" aria-label="Список мероприятий">
-              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>Показано {filteredEvents.length} из {totalEvents}{savedOnly ? " сохранённых" : " событий"}</p></div><span className="sort-label">Скоро</span></div>
+              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>Показано {filteredEvents.length} из {totalEvents}{savedOnly ? " сохранённых" : " событий"}</p></div><span className="sort-label">Ближайшие</span></div>
 
               {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Ищем подходящие события…" : "Загружаем события…"}</p></div> : apiError ? <div className="state-card state-card--empty" role="alert"><h3>{apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}</h3><p>{apiError}</p><button onClick={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}>{apiError.startsWith("Войдите") ? "Войти" : "Повторить"}</button></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><h3>{savedOnly ? "Сохранённых событий пока нет" : "Не нашли событий по этим условиям"}</h3><p>{savedOnly ? "Сохраняйте события, которые хотите посмотреть позже." : "Измените дату, категорию или запрос."}</p><button onClick={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}>{savedOnly ? "Открыть события" : "Сбросить фильтры"}</button></div> : (
                 <div className="event-list">
