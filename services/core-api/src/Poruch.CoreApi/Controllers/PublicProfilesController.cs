@@ -8,13 +8,17 @@ using Microsoft.EntityFrameworkCore;
 using Poruch.CoreApi.Contracts;
 using Poruch.CoreApi.Domain;
 using Poruch.CoreApi.Infrastructure;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Poruch.CoreApi.Controllers;
 
 [ApiController]
 [Route("api/v1/users")]
 [Authorize]
-public sealed class PublicProfilesController(AppDbContext db, TimeProvider timeProvider) : ControllerBase
+public sealed class PublicProfilesController(
+    AppDbContext db,
+    TimeProvider timeProvider,
+    IAvatarObjectStore avatars) : ControllerBase
 {
     [HttpGet("{userId:guid}/profile")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -32,6 +36,8 @@ public sealed class PublicProfilesController(AppDbContext db, TimeProvider timeP
                 user.Interests,
                 user.ShowInterestsOnProfile,
                 user.ShowEventHistoryOnProfile,
+                user.Bio,
+                user.AvatarObjectKey,
                 Contacts = new
                 {
                     IsVisible = user.ShowContactsToFriendsAndParticipants && viewerId != userId &&
@@ -130,7 +136,25 @@ public sealed class PublicProfilesController(AppDbContext db, TimeProvider timeP
             profile.Contacts.IsVisible ? profile.Contacts.ContactEmail : null,
             profile.Contacts.IsVisible ? profile.Contacts.Phone : null,
             profile.Contacts.IsVisible ? profile.Contacts.Telegram : null,
-            eventHistory));
+            eventHistory,
+            profile.Bio,
+            profile.AvatarObjectKey is null ? null : $"/api/v1/users/{profile.Id:D}/avatar"));
+    }
+
+    [HttpGet("{userId:guid}/avatar")]
+    [AllowAnonymous]
+    [EnableRateLimiting("avatar-read")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Avatar(Guid userId, CancellationToken cancellationToken)
+    {
+        var key = await db.Users.AsNoTracking().Where(user => user.Id == userId)
+            .Select(user => user.AvatarObjectKey).SingleOrDefaultAsync(cancellationToken);
+        if (key is null) return NotFound();
+        var content = await avatars.GetAsync(key, cancellationToken);
+        if (content is null) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+        return File(content, "image/webp");
     }
 
     private static string CreateEventSlug(string title, Guid eventId)

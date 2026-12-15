@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Poruch.CoreApi.Domain;
 
 namespace Poruch.CoreApi.Contracts;
@@ -128,14 +129,15 @@ public sealed record ModerationDecisionAuditResponse(
     DateTimeOffset CreatedAt);
 
 public sealed record UpdateProfileRequest(
-    [param: Required, MinLength(2), MaxLength(80)] string DisplayName,
-    [param: Required, MaxLength(20)] IReadOnlyList<string> Interests,
-    bool ShowInterestsOnProfile = false,
+    [param: MinLength(2), MaxLength(80)] string? DisplayName = null,
+    [param: MaxLength(20)] IReadOnlyList<string>? Interests = null,
+    bool? ShowInterestsOnProfile = null,
     ProfileContactsUpdate? Contacts = null,
     bool? ShowContactsToFriendsAndParticipants = null,
-    bool? ShowEventHistoryOnProfile = null);
+    bool? ShowEventHistoryOnProfile = null,
+    string? Bio = null);
 
-public sealed record ProfileContactsUpdate(string? ContactEmail, string? Phone, string? Telegram);
+public sealed record ProfileContactsUpdate(JsonElement ContactEmail, JsonElement Phone, JsonElement Telegram);
 
 public sealed record ProfileResponse(
     Guid Id,
@@ -146,7 +148,9 @@ public sealed record ProfileResponse(
     string? Phone,
     string? Telegram,
     bool ShowContactsToFriendsAndParticipants,
-    bool ShowEventHistoryOnProfile);
+    bool ShowEventHistoryOnProfile,
+    string? Bio,
+    string? AvatarUrl);
 
 public sealed record PublicProfileEventHistoryItem(
     Guid EventId,
@@ -167,7 +171,9 @@ public sealed record PublicProfileResponse(
     string? ContactEmail,
     string? Phone,
     string? Telegram,
-    IReadOnlyList<PublicProfileEventHistoryItem>? EventHistory);
+    IReadOnlyList<PublicProfileEventHistoryItem>? EventHistory,
+    string? Bio,
+    string? AvatarUrl);
 
 public sealed record AiEventCandidate(Guid EventId, string Title, string Description, string Category, DateTimeOffset StartsAt, double? DistanceKm);
 

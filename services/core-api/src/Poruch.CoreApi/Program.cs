@@ -30,6 +30,7 @@ builder.Services.AddOptions<EventDemandOptions>()
     .ValidateOnStart();
 builder.Services.AddHostedService<OutboxPublisherService>();
 builder.Services.AddScoped<EventCompletionProcessor>();
+builder.Services.AddSingleton<AvatarImageProcessor>();
 builder.Services.AddHostedService<EventCompletionWorker>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -207,6 +208,24 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("avatar-write", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromHours(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("avatar-read", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 120,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
             AutoReplenishment = true
