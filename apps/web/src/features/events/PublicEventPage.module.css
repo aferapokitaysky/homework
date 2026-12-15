@@ -255,6 +255,55 @@
   overflow-wrap: anywhere;
 }
 
+.participation {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.participationCopy h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 760;
+}
+
+.participationCopy p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.participation .button {
+  width: 100%;
+  min-height: 48px;
+  font-size: 14px;
+}
+
+.participation .button:disabled {
+  background: #eef2f5;
+  color: var(--muted);
+  cursor: default;
+}
+
+.participationLoading {
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.participationMessage {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .address {
   position: absolute;
   bottom: 22px;

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { PublicEventMap } from "@/features/events/PublicEventMap";
+import { PublicEventParticipation } from "@/features/events/PublicEventParticipation";
 import { PublicEventShare } from "@/features/events/PublicEventShare";
 import { eventIdFromSlug, eventPath, isCanonicalEventSlug, parsePublicEvent, parsePublicEventReviews, type PublicEventReview, type PublicEventReviewsPage } from "@/features/events/publicEvent";
 import { getDirectionsUrl, getEventStatus } from "@/features/events/eventPresentation";
@@ -177,6 +178,7 @@ export default async function PublicEventPage({ params }: PageProps) {
                 <dd>{event.attendees} из {event.capacity}</dd>
               </div>
             </dl>
+            <PublicEventParticipation key={event.id} event={event} eventStatus={eventStatus?.status ?? null} />
           </article>
 
           <section className={styles.address} aria-label="Место события">

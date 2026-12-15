@@ -29,6 +29,10 @@ const eventsLayerId = "poruch-event-points";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function EventMap({ point,onPick,center,events, selectedId, reducedMotion = false, mapLabel = "Карта событий", mapDescription = "Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.", onSelect, onBoundsChange, onUnavailable }: EventMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const initialCenter = useRef<[number,number]>(point??center??[30.5234,50.4501]);
@@ -127,11 +131,11 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
       }
 
       if (zoom >= 15 && map.getPitch() < 35) {
-        if (reducedMotionRef.current) map.setPitch(48);
+        if (reducedMotionRef.current || prefersReducedMotion()) map.setPitch(48);
         else map.easeTo({ pitch: 48, duration: 320 });
       }
       if (zoom < 14.6 && map.getPitch() > 0) {
-        if (reducedMotionRef.current) map.setPitch(0);
+        if (reducedMotionRef.current || prefersReducedMotion()) map.setPitch(0);
         else map.easeTo({ pitch: 0, duration: 240 });
       }
     };
@@ -191,11 +195,11 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
 
         void source.getClusterExpansionZoom(clusterId).then((zoom) => {
           const camera = { center: [coordinates[0], coordinates[1]] as [number, number], zoom };
-          if (reducedMotionRef.current) map.jumpTo(camera);
+          if (reducedMotionRef.current || prefersReducedMotion()) map.jumpTo(camera);
           else map.easeTo({ ...camera, duration: 300 });
         }).catch(() => {
           const camera = { center: [coordinates[0], coordinates[1]] as [number, number], zoom: map.getZoom() + 1 };
-          if (reducedMotionRef.current) map.jumpTo(camera);
+          if (reducedMotionRef.current || prefersReducedMotion()) map.jumpTo(camera);
           else map.easeTo({ ...camera, duration: 220 });
         });
       });
@@ -257,7 +261,7 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
           center: [selectedEvent.longitude, selectedEvent.latitude] as [number, number],
           zoom: Math.max(map.getZoom(), 14),
         };
-        if (reducedMotionRef.current) map.jumpTo(camera);
+        if (reducedMotionRef.current || prefersReducedMotion()) map.jumpTo(camera);
         else map.flyTo({ ...camera, duration: 320 });
       }
     }
@@ -272,7 +276,7 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
  useEffect(()=>{
   if (!center || !mapRef.current) return;
   const camera = { center, zoom: 12.5 };
-  if (reducedMotionRef.current) mapRef.current.jumpTo(camera);
+  if (reducedMotionRef.current || prefersReducedMotion()) mapRef.current.jumpTo(camera);
   else mapRef.current.flyTo({ ...camera, duration: 350 });
  },[center]);
  return <>

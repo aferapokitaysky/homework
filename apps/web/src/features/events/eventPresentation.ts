@@ -35,6 +35,6 @@ export function getDirectionsUrl(event: Pick<LocalEvent, "latitude" | "longitude
 
   const destination = `${latitude},${longitude}`;
   return provider === "google"
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
-    : `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}`;
+    ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent("My Location")}&destination=${encodeURIComponent(destination)}`
+    : `https://maps.apple.com/?saddr=${encodeURIComponent("Current Location")}&daddr=${encodeURIComponent(destination)}`;
 }
