@@ -44,6 +44,7 @@ describe("профиль пользователя", () => {
     expect(html).toContain("Личные данные");
     expect(html).toContain("Email используется для входа и остаётся приватным.");
     expect(html).toContain("По умолчанию их видите только вы.");
+    expect(html).toContain('aria-current="page"');
     expect(html).not.toMatch(/type="checkbox" checked=""/);
   });
 });

@@ -202,7 +202,7 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
             ["connections", "Связи"],
             ["reviews", "Отзывы"],
           ] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+            <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
               {label}
             </button>
           ))}

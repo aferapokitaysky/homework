@@ -142,7 +142,7 @@ export function PublicProfileCard({
     <div className={styles.profile} aria-busy={busy}>
       <header className={styles.identity}>
         <span className={styles.avatar} aria-hidden="true">{profile.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
-        <div><h3>{profile.displayName}</h3><p>Профиль участника Poruch</p></div>
+        <div><h3>{profile.displayName}</h3><p>Профиль участника «Поруч»</p></div>
       </header>
 
       {friendshipMessage && <p className={styles.relationshipStatus} role="status">{friendshipMessage}</p>}
