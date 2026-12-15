@@ -14,6 +14,7 @@ namespace Poruch.CoreApi.Controllers;
 public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
 {
     [HttpGet("{userId:guid}/profile")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<PublicProfileResponse>> Get(Guid userId, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var viewerId))
@@ -26,7 +27,23 @@ public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
                 user.Id,
                 user.DisplayName,
                 user.Interests,
-                user.ShowInterestsOnProfile
+                user.ShowInterestsOnProfile,
+                Contacts = new
+                {
+                    IsVisible = user.ShowContactsToFriendsAndParticipants && viewerId != userId &&
+                    (db.Friendships.Any(friendship => friendship.Status == FriendshipStatus.Accepted &&
+                        ((friendship.UserIdA == viewerId && friendship.UserIdB == user.Id) ||
+                         (friendship.UserIdB == viewerId && friendship.UserIdA == user.Id))) ||
+                     db.ParticipationRequests.Any(request => request.UserId == viewerId &&
+                        request.Status == ParticipationStatus.Approved &&
+                        db.Events.Any(eventRecord => eventRecord.Id == request.EventId &&
+                            eventRecord.OrganizerId == user.Id &&
+                            eventRecord.Visibility == EventVisibility.Public &&
+                            eventRecord.Status == EventStatus.Published))),
+                    user.ContactEmail,
+                    Phone = user.ContactPhone,
+                    Telegram = user.ContactTelegram
+                }
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (profile is null) return NotFound();
@@ -71,7 +88,10 @@ public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
             isFollowing,
             friendshipStatus,
             organizerRatings?.Average,
-            organizerRatings?.Count ?? 0));
+            organizerRatings?.Count ?? 0,
+            profile.Contacts.IsVisible ? profile.Contacts.ContactEmail : null,
+            profile.Contacts.IsVisible ? profile.Contacts.Phone : null,
+            profile.Contacts.IsVisible ? profile.Contacts.Telegram : null));
     }
 
     private static (Guid UserIdA, Guid UserIdB) OrderPair(Guid first, Guid second) =>

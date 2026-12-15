@@ -31,6 +31,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(user => user.DisplayName).HasMaxLength(80).IsRequired();
             entity.Property(user => user.Interests).HasColumnType("text[]").IsRequired();
             entity.Property(user => user.ShowInterestsOnProfile).HasDefaultValue(false).IsRequired();
+            entity.Property(user => user.ContactEmail).HasMaxLength(254);
+            entity.Property(user => user.ContactPhone).HasMaxLength(16);
+            entity.Property(user => user.ContactTelegram).HasMaxLength(33);
+            entity.Property(user => user.ShowContactsToFriendsAndParticipants).HasDefaultValue(false).IsRequired();
             entity.HasIndex(user => user.NormalizedEmail).IsUnique();
         });
 
@@ -54,6 +58,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasKey(item => item.Id);
             entity.HasIndex(item => new { item.EventId, item.UserId }).IsUnique();
             entity.HasIndex(item => new { item.EventId, item.Status });
+            entity.HasIndex(item => new { item.UserId, item.Status, item.EventId });
         });
 
         builder.Entity<Report>(entity =>
