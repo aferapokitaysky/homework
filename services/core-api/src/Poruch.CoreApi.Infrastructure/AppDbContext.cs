@@ -19,6 +19,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EventReview> EventReviews => Set<EventReview>();
     public DbSet<EventReviewEligibility> EventReviewEligibilities => Set<EventReviewEligibility>();
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
+    public DbSet<EventDemand> EventDemands => Set<EventDemand>();
+    public DbSet<EventDemandVote> EventDemandVotes => Set<EventDemandVote>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -173,11 +175,47 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasKey(item => item.Id);
             entity.Property(item => item.EventType).HasMaxLength(100).IsRequired();
             entity.Property(item => item.RecipientUserId);
+            entity.Property(item => item.Payload).HasColumnType("jsonb");
             entity.Property(item => item.LastError).HasMaxLength(200);
             entity.HasIndex(item => new { item.PublishedAt, item.NextAttemptAt, item.LockedUntil });
             entity.HasIndex(item => new { item.AggregateId, item.EventType })
                 .IsUnique()
                 .HasFilter("\"EventType\" = 'event.completed'");
+            entity.HasIndex(item => new { item.AggregateId, item.RecipientUserId })
+                .IsUnique()
+                .HasFilter("\"EventType\" = 'review.requested'");
+        });
+
+        builder.Entity<EventDemand>(entity =>
+        {
+            entity.ToTable("event_demands", table =>
+            {
+                table.HasCheckConstraint("CK_event_demands_title_key_not_empty", "char_length(\"TitleKey\") >= 3");
+                table.HasCheckConstraint("CK_event_demands_category_key_not_empty", "char_length(\"CategoryKey\") >= 2");
+                table.HasCheckConstraint("CK_event_demands_city_key_not_empty", "char_length(\"CityKey\") >= 2");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Title).HasMaxLength(120).IsRequired();
+            entity.Property(item => item.TitleKey).HasMaxLength(120).IsRequired();
+            entity.Property(item => item.Category).HasMaxLength(60).IsRequired();
+            entity.Property(item => item.CategoryKey).HasMaxLength(60).IsRequired();
+            entity.Property(item => item.City).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.CityKey).HasMaxLength(100).IsRequired();
+            entity.HasIndex(item => new { item.CityKey, item.CategoryKey, item.TitleKey }).IsUnique();
+            entity.HasIndex(item => new { item.CityKey, item.CategoryKey, item.CreatedAt });
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<EventDemandVote>(entity =>
+        {
+            entity.ToTable("event_demand_votes");
+            entity.HasKey(item => new { item.EventDemandId, item.UserId });
+            entity.HasIndex(item => new { item.UserId, item.CreatedAt });
+            entity.HasOne<EventDemand>().WithMany().HasForeignKey(item => item.EventDemandId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
