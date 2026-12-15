@@ -52,3 +52,5 @@
   .actions { display: grid; grid-template-columns: 1fr; }
   .actions button { width: 100%; }
 }
+
+.bio { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }

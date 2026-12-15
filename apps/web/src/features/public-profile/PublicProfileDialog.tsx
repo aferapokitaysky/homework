@@ -1,3 +1,4 @@
+import { ProfileAvatar, profileAvatarUrl } from "@/features/profile/ProfileAvatar";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -213,9 +214,10 @@ export function PublicProfileCard({
   return (
     <div className={styles.profile} aria-busy={busy}>
       <header className={styles.identity}>
-        <span className={styles.avatar} aria-hidden="true">{profile.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
+        <ProfileAvatar className={styles.avatar} name={profile.displayName} url={profileAvatarUrl(profile.id, profile.avatarUrl)} />
         <div><h3>{profile.displayName}</h3><p>Профиль участника «Поруч»</p></div>
       </header>
+      {profile.bio && <p className={styles.bio}>{profile.bio}</p>}
 
       {friendshipMessage && <p className={styles.relationshipStatus} role="status">{friendshipMessage}</p>}
 
