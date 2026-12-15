@@ -61,7 +61,7 @@ describe("public profile API mapping", () => {
 });
 
 describe("public profile card", () => {
-  it("renders a neutral identical state for hidden and empty interests", () => {
+  it("distinguishes hidden interests from an empty public list without exposing private fields", () => {
     const render = (interests: string[] | null) => renderToStaticMarkup(
       <PublicProfileCard
         profile={{ ...profileBase, interests }}
@@ -71,8 +71,8 @@ describe("public profile card", () => {
       />,
     );
 
-    expect(render(null)).toBe(render([]));
-    expect(render(null)).toContain("Интересы не указаны.");
+    expect(render(null)).toContain("Владелец скрыл интересы в публичном профиле.");
+    expect(render([])).toContain("Владелец пока не добавил интересы.");
     expect(render(null)).not.toContain("private@example.com");
     expect(render(null)).not.toContain("50.45");
   });
@@ -146,5 +146,19 @@ describe("public profile card", () => {
     expect(html).toContain("aria-busy=\"true\"");
     expect(html).toContain("disabled=\"\"");
     expect(html).toContain("Сохраняем…");
+  });
+
+  it("states the accepted friendship clearly", () => {
+    const html = renderToStaticMarkup(
+      <PublicProfileCard
+        profile={{ ...profileBase, friendshipStatus: "Accepted" }}
+        busy={false}
+        error=""
+        onAction={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("Вы в друзьях.");
+    expect(html).toContain('aria-label="Действия с профилем"');
   });
 });

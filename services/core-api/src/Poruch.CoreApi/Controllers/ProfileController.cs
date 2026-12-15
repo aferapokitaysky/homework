@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +13,9 @@ namespace Poruch.CoreApi.Controllers;
 [Authorize]
 public sealed class ProfileController(UserManager<ApplicationUser> users) : ControllerBase
 {
+    private static readonly Regex PhonePattern = new(@"^\+[1-9][0-9]{7,14}$", RegexOptions.Compiled);
+    private static readonly Regex TelegramPattern = new(@"^[A-Za-z][A-Za-z0-9_]{4,31}$", RegexOptions.Compiled);
+
     [HttpGet]
     public async Task<IActionResult> Get()
     {
@@ -33,6 +38,19 @@ public sealed class ProfileController(UserManager<ApplicationUser> users) : Cont
         if (displayName.Length is < 2 or > 80)
             return BadRequest(new ProblemDetails { Status = 400, Title = "Display name must contain between 2 and 80 characters" });
 
+        (string? ContactEmail, string? Phone, string? Telegram)? contacts = null;
+        if (request.Contacts is not null)
+        {
+            if (!TryNormalizeContacts(request.Contacts, out var normalizedContacts))
+                return BadRequest(new ProblemDetails
+                {
+                    Status = 400,
+                    Title = "Contact details are invalid",
+                    Detail = "Use a valid contact email, an E.164 phone number, and a Telegram username."
+                });
+            contacts = normalizedContacts;
+        }
+
         var interests = request.Interests
             .Select(item => item.Trim())
             .Where(item => item.Length > 0)
@@ -45,6 +63,14 @@ public sealed class ProfileController(UserManager<ApplicationUser> users) : Cont
         user.DisplayName = displayName;
         user.Interests = interests;
         user.ShowInterestsOnProfile = request.ShowInterestsOnProfile;
+        if (contacts is { } value)
+        {
+            user.ContactEmail = value.ContactEmail;
+            user.ContactPhone = value.Phone;
+            user.ContactTelegram = value.Telegram;
+        }
+        if (request.ShowContactsToFriendsAndParticipants is { } showContacts)
+            user.ShowContactsToFriendsAndParticipants = showContacts;
         var result = await users.UpdateAsync(user);
         if (!result.Succeeded)
             return BadRequest(new ProblemDetails { Status = 400, Title = "Profile update failed" });
@@ -53,5 +79,35 @@ public sealed class ProfileController(UserManager<ApplicationUser> users) : Cont
     }
 
     private static ProfileResponse ToResponse(ApplicationUser user) =>
-        new(user.Id, user.DisplayName, user.Interests, user.ShowInterestsOnProfile);
+        new(user.Id, user.DisplayName, user.Interests, user.ShowInterestsOnProfile,
+            user.ContactEmail, user.ContactPhone, user.ContactTelegram,
+            user.ShowContactsToFriendsAndParticipants);
+
+    private static bool TryNormalizeContacts(ProfileContactsUpdate contacts,
+        out (string? ContactEmail, string? Phone, string? Telegram) normalized)
+    {
+        var email = NormalizeOptional(contacts.ContactEmail);
+        var phone = NormalizeOptional(contacts.Phone);
+        var telegram = NormalizeOptional(contacts.Telegram);
+        if (telegram?.StartsWith('@') == true)
+            telegram = telegram[1..];
+
+        var validEmail = email is null || email.Length <= 254 && new EmailAddressAttribute().IsValid(email);
+        var validPhone = phone is null || phone.Length <= 16 && PhonePattern.IsMatch(phone);
+        var validTelegram = telegram is null || telegram.Length <= 32 && TelegramPattern.IsMatch(telegram);
+        if (!validEmail || !validPhone || !validTelegram)
+        {
+            normalized = default;
+            return false;
+        }
+
+        normalized = (email, phone, telegram is null ? null : $"@{telegram}");
+        return true;
+    }
+
+    private static string? NormalizeOptional(string? value)
+    {
+        var normalized = value?.Trim();
+        return string.IsNullOrEmpty(normalized) ? null : normalized;
+    }
 }

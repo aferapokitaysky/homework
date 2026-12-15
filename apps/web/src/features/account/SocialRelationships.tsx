@@ -7,6 +7,7 @@ import {
   relationshipActions,
   relationshipState,
   relationshipStatus,
+  socialEmptyState,
   socialListPath,
   type SocialPages,
   type SocialPage,
@@ -150,7 +151,7 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
       {loading ? <p className={styles.message}>Загружаем связи…</p> : failedSections.includes(active)
         ? <p className={styles.message}>Список не загружен. Повторите попытку.</p>
         : people.length === 0
-        ? <p className={styles.message}>{active === "incoming" || active === "outgoing" ? "Заявок пока нет." : "В этом списке пока никого нет."}</p>
+        ? <p className={styles.message}>{socialEmptyState(active)}</p>
         : <ul className={styles.people}>{people.map(person => {
           const date = formattedDate(person.connectedAt, active);
           return <li key={person.id}>

@@ -92,7 +92,6 @@ legend { padding: 0 6px; color: #344252; font-size: 13px; font-weight: 700; }
 .rail-city > span:nth-child(2) { display: grid; gap: 3px; }
 .rail-city strong { color: var(--ink); font-size: 13px; }
 .rail-city small { color: var(--muted); font-size: 12px; }
-.city-online { display: none; }
 .account-shortcut { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
 .account-shortcut:hover { background: #f6f8fa; border-color: #cbd5e1; }
 .account-shortcut-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
@@ -233,7 +232,6 @@ h1 span { color: var(--accent); font-family: inherit; font-style: normal; font-w
 .loader { width: 22px; height: 22px; border: 2px solid #dfe6ef; border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .state-card--empty h3 { margin: 2px 0 0; color: #344252; font-size: 16px; }
-.empty-spark { display: none; }
 .state-card--empty button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #344252; font-size: 13px; font-weight: 650; cursor: pointer; }
 .load-more { width: calc(100% - 28px); min-height: 42px; margin: 0 14px 14px; border: 1px solid #d5e1f2; border-radius: 8px; background: #f7faff; color: #1b56ae; font-size: 13px; font-weight: 700; cursor: pointer; }
 .load-more:hover:not(:disabled) { background: var(--accent-soft); }
