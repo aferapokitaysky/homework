@@ -89,6 +89,19 @@ export function mergeSocialPageResults(
   return { pages, failed };
 }
 
+export function appendSocialPage(current: SocialPage, next: SocialPage): SocialPage | null {
+  if (next.page !== current.page + 1) return null;
+
+  const seen = new Set(current.items.map(person => person.id));
+  const newItems = next.items.filter(person => {
+    if (seen.has(person.id)) return false;
+    seen.add(person.id);
+    return true;
+  });
+
+  return { ...next, items: [...current.items, ...newItems] };
+}
+
 export function socialListPath(userId: string, list: SocialList, page = 1) {
   return `/users/${encodeURIComponent(userId)}/${list}?page=${page}&pageSize=50`;
 }
@@ -116,16 +129,33 @@ export function friendPath(userId: string) {
 export function parseSocialPage(value: unknown): SocialPage {
   if (!value || typeof value !== "object") return { items: [], page: 1, pageSize: 50, total: 0 };
   const page = value as Record<string, unknown>;
-  const items = Array.isArray(page.items) ? page.items.flatMap((item): SocialUser[] => {
+  const validPagination = Number.isSafeInteger(page.page)
+    && Number(page.page) >= 1
+    && Number.isSafeInteger(page.pageSize)
+    && Number(page.pageSize) >= 1
+    && Number.isSafeInteger(page.total)
+    && Number(page.total) >= 0;
+  if (!Array.isArray(page.items) || !validPagination) {
+    return { items: [], page: 1, pageSize: 50, total: 0 };
+  }
+
+  const items = page.items.flatMap((item): SocialUser[] => {
     if (!item || typeof item !== "object") return [];
     const user = item as Record<string, unknown>;
     if (typeof user.id !== "string" || typeof user.displayName !== "string" || typeof user.connectedAt !== "string") return [];
     return [{ id: user.id, displayName: user.displayName, connectedAt: user.connectedAt }];
-  }) : [];
+  });
+  const seen = new Set<string>();
+  const uniqueItems = items.filter(item => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+
   return {
-    items,
-    page: typeof page.page === "number" && page.page >= 1 ? page.page : 1,
-    pageSize: typeof page.pageSize === "number" && page.pageSize >= 1 ? page.pageSize : 50,
-    total: typeof page.total === "number" && page.total >= 0 ? page.total : items.length,
+    items: uniqueItems,
+    page: Number(page.page),
+    pageSize: Number(page.pageSize),
+    total: Number(page.total),
   };
 }

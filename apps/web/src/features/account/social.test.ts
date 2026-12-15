@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appendSocialPage,
   friendPath,
   mergeSocialPageResults,
   relationshipActions,
@@ -71,6 +72,36 @@ describe("social connection page parsing", () => {
       pageSize: 50,
       total: 51,
     });
+  });
+
+  it("removes duplicate users from a page while preserving their first position", () => {
+    const person = { id: "user-1", displayName: "Анна", connectedAt: "2026-12-14T10:00:00Z" };
+
+    expect(parseSocialPage({ items: [person, { ...person, displayName: "Другая запись" }], page: 1, pageSize: 50, total: 2 }))
+      .toEqual({ items: [person], page: 1, pageSize: 50, total: 2 });
+  });
+
+  it("rejects invalid pagination metadata instead of accepting impossible page numbers", () => {
+    for (const value of [0, -1, 1.5, Number.POSITIVE_INFINITY, Number.NaN]) {
+      expect(parseSocialPage({ items: [], page: value, pageSize: value, total: value })).toEqual({
+        items: [], page: 1, pageSize: 50, total: 0,
+      });
+    }
+  });
+
+  it("appends only the expected next page and drops duplicates across pages", () => {
+    const first = { id: "user-1", displayName: "Анна", connectedAt: "2026-12-14T10:00:00Z" };
+    const shared = { id: "user-2", displayName: "Илья", connectedAt: "2026-12-13T10:00:00Z" };
+    const current = { items: [first, shared], page: 1, pageSize: 2, total: 3 };
+    const next = {
+      items: [{ ...shared, displayName: "Устаревшее имя" }, { id: "user-3", displayName: "Оля", connectedAt: "2026-12-12T10:00:00Z" }],
+      page: 2,
+      pageSize: 2,
+      total: 3,
+    };
+
+    expect(appendSocialPage(current, next)).toEqual({ ...next, items: [first, shared, next.items[1]] });
+    expect(appendSocialPage(current, { ...next, page: 3 })).toBeNull();
   });
 
   it("falls back to an empty page for malformed top-level data", () => {
