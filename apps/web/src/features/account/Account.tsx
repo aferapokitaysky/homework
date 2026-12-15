@@ -118,6 +118,8 @@ export function Auth({ close, onUser, initialError = "" }: Props & { initialErro
 }
 
 export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { user: User; onOpenPublicProfile: (userId: string) => void }) {
+  const [section, setSection] = useState<"profile" | "connections" | "reviews">("profile");
+  const [displayName, setDisplayName] = useState(user.displayName);
   const [interests, setInterests] = useState<string[] | null>(null);
   const [showInterestsOnProfile, setShowInterestsOnProfile] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -150,8 +152,8 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
     event.preventDefault();
     if (busy || !interests) return;
 
-    const displayName = String(new FormData(event.currentTarget).get("displayName") ?? "").trim();
-    if (displayName.length < 2) {
+    const nextDisplayName = displayName.trim();
+    if (nextDisplayName.length < 2) {
       setSaveError("Введите имя из двух или более символов.");
       setSaved(false);
       return;
@@ -161,8 +163,9 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
     setSaveError("");
     setSaved(false);
     try {
-      await request("/me/profile", "PATCH", profileUpdatePayload(displayName, interests, showInterestsOnProfile));
-      onUser({ ...user, displayName });
+      await request("/me/profile", "PATCH", profileUpdatePayload(nextDisplayName, interests, showInterestsOnProfile));
+      setDisplayName(nextDisplayName);
+      onUser({ ...user, displayName: nextDisplayName });
       setSaved(true);
     } catch (cause) {
       setSaveError(errorText(cause));
@@ -190,15 +193,25 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
       <div className={styles.profile} aria-busy={loading || busy}>
         <section className={styles.identity} aria-label="Данные аккаунта">
           <span className={styles.avatar} aria-hidden="true">{user.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
-          <div><strong>{user.displayName}</strong><span>{user.email}</span></div>
+          <div><strong>{displayName}</strong><span>{user.email}</span></div>
         </section>
 
-        <PendingEventReviews />
+        <nav className={styles.profileNav} aria-label="Разделы профиля">
+          {([
+            ["profile", "Профиль"],
+            ["connections", "Связи"],
+            ["reviews", "Отзывы"],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+              {label}
+            </button>
+          ))}
+        </nav>
 
-        <form className={styles.profileForm} onSubmit={saveProfile}>
+        {section === "profile" && <form className={styles.profileForm} onSubmit={saveProfile} aria-labelledby="profile-section-title">
           <div className={styles.sectionHeading}>
-            <h3>Профиль</h3>
-            <p>Эти данные можно изменить в любой момент.</p>
+            <h3 id="profile-section-title">Личные данные</h3>
+            <p>Имя видно другим участникам. Email используется для входа и остаётся приватным.</p>
           </div>
 
           <label className={styles.field} htmlFor="profile-display-name">
@@ -209,8 +222,9 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
               required
               minLength={2}
               maxLength={80}
-              defaultValue={user.displayName}
-              onChange={() => {
+              value={displayName}
+              onChange={(event) => {
+                setDisplayName(event.target.value);
                 setSaved(false);
                 setSaveError("");
               }}
@@ -260,12 +274,16 @@ export function Profile({ user, close, onUser, onOpenPublicProfile }: Props & { 
           <button className={styles.primary} type="submit" disabled={!interests || loading || busy}>
             {busy ? "Сохраняем…" : "Сохранить изменения"}
           </button>
-        </form>
+        </form>}
 
-        <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />
-        <button className={styles.signOut} type="button" disabled={busy} onClick={() => void signOut()}>
-          {busy ? "Подождите…" : "Выйти из аккаунта"}
-        </button>
+        {section === "connections" && <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />}
+        {section === "reviews" && <PendingEventReviews />}
+        <footer className={styles.profileFooter}>
+          {section !== "profile" && <button className={styles.signOut} type="button" onClick={() => setSection("profile")}>Настройки профиля</button>}
+          <button className={styles.signOut} type="button" disabled={busy} onClick={() => void signOut()}>
+            {busy ? "Подождите…" : "Выйти из аккаунта"}
+          </button>
+        </footer>
       </div>
     </Dialog>
   );

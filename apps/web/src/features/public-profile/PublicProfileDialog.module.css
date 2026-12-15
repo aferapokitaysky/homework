@@ -2,6 +2,7 @@
 .identity { display: flex; align-items: center; gap: 14px; }
 .identity h3 { margin: 0; color: #263d37; font-size: 18px; letter-spacing: -.35px; }
 .identity p { margin: 5px 0 0; color: #718583; font-size: 12px; }
+.relationshipStatus { margin: -8px 0 0; color: #526862; font-size: 13px; line-height: 1.5; }
 .avatar { display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; border-radius: 50%; background: #e8f0e3; color: #46644e; font-size: 20px; font-weight: 700; }
 .interests { display: grid; gap: 10px; padding-top: 17px; border-top: 1px solid #e9eeea; }
 .interests h4 { margin: 0; color: #395759; font-size: 13px; }

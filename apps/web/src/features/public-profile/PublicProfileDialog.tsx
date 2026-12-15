@@ -132,6 +132,11 @@ export function PublicProfileCard({
   onAction: (action: ReturnType<typeof publicProfileActions>[number]) => void;
 }) {
   const visibleInterests = profile.interests?.filter((interest) => interest.trim().length > 0) ?? [];
+  const friendshipMessage = profile.friendshipStatus === "PendingIncoming"
+    ? "Этот участник отправил вам заявку в друзья."
+    : profile.friendshipStatus === "PendingOutgoing"
+      ? "Заявка в друзья отправлена."
+      : profile.friendshipStatus === "Accepted" ? "Вы в друзьях." : null;
 
   return (
     <div className={styles.profile} aria-busy={busy}>
@@ -140,19 +145,23 @@ export function PublicProfileCard({
         <div><h3>{profile.displayName}</h3><p>Профиль участника Poruch</p></div>
       </header>
 
+      {friendshipMessage && <p className={styles.relationshipStatus} role="status">{friendshipMessage}</p>}
+
       <section className={styles.interests} aria-labelledby="public-profile-interests">
         <h4 id="public-profile-interests">Интересы</h4>
-        {visibleInterests.length > 0 ? (
+        {profile.interests === null ? (
+          <p>Владелец скрыл интересы в публичном профиле.</p>
+        ) : visibleInterests.length > 0 ? (
           <ul>{visibleInterests.map((interest) => <li key={interest}>{interestLabel(interest)}</li>)}</ul>
         ) : (
-          <p>Интересы не указаны.</p>
+          <p>Владелец пока не добавил интересы.</p>
         )}
       </section>
 
       <OrganizerRating average={profile.organizerRatingAverage} count={profile.organizerRatingCount} />
 
       {error && <p className={styles.error} role="alert">{error}</p>}
-      <div className={styles.actions}>
+      <div className={styles.actions} role="group" aria-label="Действия с профилем">
         {publicProfileActions(profile).map((action) => (
           <button
             key={action.id}
@@ -160,6 +169,7 @@ export function PublicProfileCard({
             type="button"
             disabled={busy}
             onClick={() => onAction(action)}
+            aria-label={`${action.label}: ${profile.displayName}`}
           >{busy ? "Сохраняем…" : action.label}</button>
         ))}
       </div>
