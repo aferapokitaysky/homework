@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { base, errorText, RequestError, request, type User } from "@/lib/http";
 import { categories } from "@/lib/events";
 import { Dialog } from "../Dialog";
-import { PendingEventReviews } from "../reviews";
+import { MyReviewHistory, PendingEventReviews } from "../reviews";
 import { SocialRelationships } from "./SocialRelationships";
 import { profileUpdatePayload } from "@/features/public-profile/publicProfile";
 import { ProfileContactsSection, type ProfileContactsValue } from "@/features/profile/ProfileContactsSection";
@@ -14,6 +14,15 @@ type AuthProps = { close: () => void; onUser: (user: User | null) => void };
 
 export function isRegistrationPasswordValid(password: string): boolean {
   return password.length >= 12 && /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password);
+}
+
+export function profileHistoryVisibilityPayload(
+  displayName: string,
+  interests: string[],
+  showInterestsOnProfile: boolean,
+  showEventHistoryOnProfile: boolean,
+) {
+  return { displayName, interests, showInterestsOnProfile, showEventHistoryOnProfile };
 }
 
 export function Auth({ close, onUser, initialError = "" }: AuthProps & { initialError?: string }) {
@@ -234,13 +243,25 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
   }
 
   async function updateEventHistoryVisibility(showEventHistory: boolean) {
-    if (busy || loading || loadError) return;
+    const nextDisplayName = displayName.trim();
+    if (busy || loading || loadError || !interests || nextDisplayName.length < 2) {
+      setSaveError("Сначала укажите имя и загрузите интересы профиля.");
+      return;
+    }
     setBusy(true);
     setSaveError("");
     setSaved(false);
     try {
-      await request("/me/profile", "PATCH", { showEventHistoryOnProfile: showEventHistory });
+      await request("/me/profile", "PATCH", profileHistoryVisibilityPayload(
+        nextDisplayName,
+        interests,
+        showInterestsOnProfile,
+        showEventHistory,
+      ));
       setShowEventHistoryOnProfile(showEventHistory);
+      setDisplayName(nextDisplayName);
+      onUser({ ...user, displayName: nextDisplayName });
+      setSaved(true);
     } catch (cause) {
       if (cause instanceof RequestError && cause.status === 401) onUser(null);
       else setSaveError(errorText(cause));
@@ -373,7 +394,10 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
         </>}
 
         {section === "connections" && <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />}
-        {section === "reviews" && <PendingEventReviews refreshKey={reviewRefreshKey} />}
+        {section === "reviews" && <>
+          <PendingEventReviews refreshKey={reviewRefreshKey} />
+          <MyReviewHistory />
+        </>}
         <footer className={styles.profileFooter}>
           {section !== "profile" && <button className={styles.signOut} type="button" onClick={() => setSection("profile")}>Настройки профиля</button>}
           <button className={styles.signOut} type="button" disabled={busy} onClick={() => void signOut()}>
