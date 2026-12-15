@@ -400,7 +400,11 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         using var ownJson = JsonDocument.Parse(await enableHistory.Content.ReadAsStringAsync());
         Assert.True(ownJson.RootElement.GetProperty("showEventHistoryOnProfile").GetBoolean());
 
-        var publicProfile = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
+        using var publicProfileResponse = await participant.GetAsync($"/api/v1/users/{ownerId}/profile");
+        Assert.Equal(HttpStatusCode.OK, publicProfileResponse.StatusCode);
+        Assert.True(publicProfileResponse.Headers.CacheControl?.NoStore);
+        using var publicProfileJson = JsonDocument.Parse(await publicProfileResponse.Content.ReadAsStringAsync());
+        var publicProfile = publicProfileJson.RootElement;
         var items = publicProfile.GetProperty("eventHistory").EnumerateArray().ToArray();
         Assert.Equal(20, items.Length);
         Assert.Contains(items, item => item.GetProperty("eventId").GetGuid() == ownedEventId &&
