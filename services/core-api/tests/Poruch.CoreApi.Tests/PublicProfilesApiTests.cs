@@ -224,16 +224,6 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal("+380501234567", updatedContacts.GetProperty("phone").GetString());
         Assert.Equal("@meet_user", updatedContacts.GetProperty("telegram").GetString());
 
-        using var clearEmail = await Patch(owner, "/api/v1/me/profile", new
-        {
-            contacts = new { contactEmail = (string?)null }
-        }, await Csrf(owner));
-        Assert.Equal(HttpStatusCode.OK, clearEmail.StatusCode);
-        var clearedEmail = await ReadProfile(owner, "/api/v1/me/profile");
-        Assert.Null(clearedEmail.GetProperty("contactEmail").GetString());
-        Assert.Equal("+380501234567", clearedEmail.GetProperty("phone").GetString());
-        Assert.Equal("@meet_user", clearedEmail.GetProperty("telegram").GetString());
-
         var friendId = await CurrentUserId(friend);
         using var request = await Post(owner, $"/api/v1/users/{friendId}/friend-requests", await Csrf(owner));
         Assert.Equal(HttpStatusCode.Created, request.StatusCode);
@@ -256,6 +246,16 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         using var removed = await Send(owner, HttpMethod.Delete, $"/api/v1/users/{friendId}/friend", await Csrf(owner));
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
         await AssertContactsHidden(friend, ownerId);
+
+        using var clearEmail = await Patch(owner, "/api/v1/me/profile", new
+        {
+            contacts = new { contactEmail = (string?)null }
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, clearEmail.StatusCode);
+        var clearedEmail = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.Null(clearedEmail.GetProperty("contactEmail").GetString());
+        Assert.Equal("+380501234567", clearedEmail.GetProperty("phone").GetString());
+        Assert.Equal("@meet_user", clearedEmail.GetProperty("telegram").GetString());
     }
 
     [Fact]

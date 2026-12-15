@@ -91,7 +91,7 @@ public sealed class ProfileContactPrivacyEdgeTests : IClassFixture<PostgresFixtu
     }
 
     [Fact]
-    public async Task PartialContactsPatchReplacesContactSetAndClearsOmittedFields()
+    public async Task PartialContactsPatchChangesOnlyExplicitFields()
     {
         using var owner = CreateClient();
         await Register(owner, "replace-contacts");
@@ -102,14 +102,14 @@ public sealed class ProfileContactPrivacyEdgeTests : IClassFixture<PostgresFixtu
             displayName = "Test participant",
             interests = Array.Empty<string>(),
             showInterestsOnProfile = false,
-            contacts = new { contactEmail = "new@example.test" }
+            contacts = new { contactEmail = "new@example.test", phone = (string?)null }
         }, await Csrf(owner));
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
 
         var profile = await ReadProfile(owner, "/api/v1/me/profile");
         Assert.Equal("new@example.test", profile.GetProperty("contactEmail").GetString());
         Assert.Null(profile.GetProperty("phone").GetString());
-        Assert.Null(profile.GetProperty("telegram").GetString());
+        Assert.Equal("@old_user", profile.GetProperty("telegram").GetString());
     }
 
     [Fact]
