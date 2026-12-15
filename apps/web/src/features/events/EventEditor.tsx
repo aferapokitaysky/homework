@@ -76,6 +76,14 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
     setCoordinates((current) => ({ ...current, [field]: value }));
   }
 
+  function updateVenue(value: string) {
+    setVenue(value);
+    setPoint(null);
+    setCoordinates({ latitude: "", longitude: "" });
+    setManual(false);
+    setError("");
+  }
+
   return (
     <Dialog title={event ? "Изменить событие" : "Создать событие"} close={close}>
       <div className={styles.editor}>
@@ -128,7 +136,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
           <h3><MapPin size={18} aria-hidden="true" />Где встречаемся</h3>
           <VenueSearch
             value={venue}
-            onChange={setVenue}
+            onChange={updateVenue}
             onSelect={(suggestion) => {
               const location = toEventLocation(suggestion);
               setVenue(location.venue);

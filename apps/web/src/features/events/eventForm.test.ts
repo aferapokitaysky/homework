@@ -39,6 +39,19 @@ describe("event form payload", () => {
       .toContain("координаты");
   });
 
+  it("requires selecting a new point after changing the venue text", () => {
+    const result = prepareEventPayload(
+      { ...values, venue: "Новая улица, Кременчук" },
+      null,
+      { latitude: "", longitude: "" },
+      false,
+      now,
+    );
+
+    expect(result.payload).toBeNull();
+    expect(result.error).toBe("Отметьте место на карте или укажите корректные координаты.");
+  });
+
   it("rejects whitespace-only names and invalid capacity", () => {
     expect(prepareEventPayload({ ...values, title: "   " }, [30, 50], { latitude: "", longitude: "" }, false, now).error)
       .toContain("от 3 до 120");
