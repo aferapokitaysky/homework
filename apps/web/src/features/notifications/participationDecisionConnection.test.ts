@@ -74,4 +74,30 @@ describe("SignalR-уведомления об участии", () => {
     hub.onclose.mock.calls[0][0]();
     expect(onUnavailable).toHaveBeenCalledOnce();
   });
+
+  it("получает адресный запрос отзыва по той же connection и игнорирует дубликаты", async () => {
+    hub.start.mockResolvedValue(undefined);
+    hub.stop.mockResolvedValue(undefined);
+    const onReviewRequested = vi.fn();
+    const subscription = connectParticipationDecisionNotifications(vi.fn(), vi.fn(), onReviewRequested);
+    const registration = hub.on.mock.calls.find(([name]) => name === "ReviewRequested");
+    expect(registration).toBeDefined();
+    const receive = registration![1];
+    const event = {
+      notificationId: "11111111-1111-4111-8111-111111111111",
+      eventId: "22222222-2222-4222-8222-222222222222",
+      title: "Вечер настольных игр",
+      endsAt: "2026-12-14T20:00:00Z",
+    };
+
+    receive(event);
+    receive(event);
+    receive({ ...event, organizerEmail: "private@example.com" });
+
+    expect(onReviewRequested).toHaveBeenCalledOnce();
+    expect(onReviewRequested).toHaveBeenCalledWith(event);
+    expect(hub.withUrl).toHaveBeenCalledOnce();
+    subscription.stop();
+    expect(hub.off).toHaveBeenCalledWith("ReviewRequested", receive);
+  });
 });

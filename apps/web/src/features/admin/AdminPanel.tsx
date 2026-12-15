@@ -6,11 +6,13 @@ import { Dialog } from "../Dialog";
 import { listReports, moderateReport, reportError, type Decision, type Report } from "./reports";
 import { reportCountWord, reportStatusLabel, reportTargetLabel } from "./moderationPresentation";
 import { ModerationHistory } from "./ModerationHistory";
+import { EventReviewModeration } from "./EventReviewModeration";
 import styles from "./AdminPanel.module.css";
 
 const pageSize = 20;
 
 export function AdminPanel({ close }: { close: () => void }) {
+  const [activeTab, setActiveTab] = useState<"reports" | "reviews">("reports");
   const [items, setItems] = useState<Report[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -84,20 +86,45 @@ export function AdminPanel({ close }: { close: () => void }) {
   const lastItem = Math.min(page * pageSize, total);
 
   return (
-    <Dialog close={close} title="Модерация жалоб">
-      <section className={styles.panel} aria-label="Очередь жалоб">
+    <Dialog close={close} title="Панель модерации">
+      <section className={styles.panel} aria-label="Панель модерации">
         <header className={styles.heading}>
           <div>
             <p className={styles.eyebrow}>РАБОЧЕЕ ПРОСТРАНСТВО</p>
-            <h2>Жалобы</h2>
-            <p className={styles.description}>Проверьте контекст и зафиксируйте решение по каждой жалобе.</p>
+            <h2>Модерация</h2>
+            <p className={styles.description}>Жалобы и публичные отзывы пользователей.</p>
           </div>
-          <button className={styles.refresh} type="button" onClick={() => void refresh()} disabled={loading}>
-            <RefreshCw aria-hidden="true" size={16} className={loading ? styles.spinning : undefined} />
-            <span>{loading ? "Обновляем" : "Обновить"}</span>
-          </button>
+          {activeTab === "reports" && (
+            <button className={styles.refresh} type="button" onClick={() => void refresh()} disabled={loading}>
+              <RefreshCw aria-hidden="true" size={16} className={loading ? styles.spinning : undefined} />
+              <span>{loading ? "Обновляем" : "Обновить"}</span>
+            </button>
+          )}
         </header>
 
+        <div className={styles.adminTabs} aria-label="Разделы модерации">
+          <button
+            type="button"
+            aria-pressed={activeTab === "reports"}
+            onClick={() => setActiveTab("reports")}
+          >
+            Жалобы
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === "reviews"}
+            onClick={() => setActiveTab("reviews")}
+          >
+            Отзывы
+          </button>
+        </div>
+
+        {activeTab === "reviews" ? (
+          <div>
+            <EventReviewModeration />
+          </div>
+        ) : (
+        <div>
         <div className={styles.listHeader}>
           <h3>Очередь рассмотрения</h3>
           <span className={styles.total}>{total} {reportCountWord(total)}</span>
@@ -240,6 +267,8 @@ export function AdminPanel({ close }: { close: () => void }) {
               </nav>
             )}
           </>
+        )}
+        </div>
         )}
       </section>
     </Dialog>

@@ -20,6 +20,16 @@ export type RelationshipState = {
   outgoingRequest: boolean;
 };
 
+export function socialEmptyState(section: SocialSection): string {
+  switch (section) {
+    case "followers": return "Когда кто-то подпишется на вас, его профиль появится здесь.";
+    case "following": return "Здесь будут люди, на которых вы подписались.";
+    case "friends": return "Друзья появятся здесь после того, как вы примете заявку.";
+    case "incoming": return "Входящих заявок пока нет.";
+    case "outgoing": return "Вы пока не отправляли заявки в друзья.";
+  }
+}
+
 export function relationshipState(userId: string, pages: SocialPages): RelationshipState {
   return {
     following: pages.following.items.some(person => person.id === userId),
