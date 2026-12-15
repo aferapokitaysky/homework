@@ -3,6 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Poruch.CoreApi.Domain;
+using Poruch.CoreApi.Infrastructure;
 
 namespace Poruch.CoreApi.Tests;
 
@@ -254,7 +258,166 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         await RequestAndApprove(participant, owner, cancelledEventId);
         using var cancelled = await Send(owner, HttpMethod.Delete, $"/api/v1/events/{cancelledEventId}", await Csrf(owner));
         Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+
         await AssertContactsHidden(participant, ownerId);
+    }
+
+    [Fact]
+    public async Task EventHistoryIsHiddenByDefaultAndOptInReturnsOnlyAllowedFieldsAndEvents()
+    {
+        using var owner = CreateClient();
+        using var participant = CreateClient();
+        using var pendingParticipant = CreateClient();
+        using var withdrawnParticipant = CreateClient();
+        var ownerId = await Register(owner, "history-owner");
+        var participantId = await Register(participant, "history-approved");
+        var pendingParticipantId = await Register(pendingParticipant, "history-pending");
+        var withdrawnParticipantId = await Register(withdrawnParticipant, "history-withdrawn");
+        await SetEventHistoryVisibility(participant, true);
+        await SetEventHistoryVisibility(pendingParticipant, true);
+        await SetEventHistoryVisibility(withdrawnParticipant, true);
+
+        var ownedEventId = await CreateEvent(owner, "Організована зустріч", "gathering", "Public");
+        var approvedEventId = await CreateEvent(owner, "Публічний концерт", "music", "Public");
+        var privateEventId = await CreateEvent(owner, "Приватна зустріч", "gathering", "Private");
+        var statusEventId = await CreateEvent(owner, "Зустріч зі змішаними заявками", "sport", "Public");
+        var cancelledEventId = await CreateEvent(owner, "Скасована зустріч", "food", "Public");
+
+        await RequestAndApprove(participant, owner, approvedEventId);
+        var rejectedRequestId = await RequestParticipation(participant, statusEventId);
+        await RequestAndApprove(participant, owner, privateEventId);
+        await RequestParticipation(pendingParticipant, statusEventId);
+        var withdrawnRequestId = await RequestParticipation(withdrawnParticipant, statusEventId);
+        using var rejected = await Patch(owner, $"/api/v1/participation-requests/{rejectedRequestId}",
+            new { status = "Rejected" }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        using var withdrawal = await Send(withdrawnParticipant, HttpMethod.Delete,
+            $"/api/v1/participation-requests/{withdrawnRequestId}", await Csrf(withdrawnParticipant));
+        Assert.Equal(HttpStatusCode.NoContent, withdrawal.StatusCode);
+        await RequestAndApprove(participant, owner, cancelledEventId);
+        using var cancelled = await Send(owner, HttpMethod.Delete, $"/api/v1/events/{cancelledEventId}", await Csrf(owner));
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+
+        var endedAt = DateTimeOffset.UtcNow.AddDays(-2);
+        var oldStartedAt = DateTimeOffset.UtcNow.AddDays(-30);
+        var futureStartsAt = DateTimeOffset.UtcNow.AddDays(1);
+        var olderEventIds = Enumerable.Range(0, 22).Select(_ => Guid.NewGuid()).ToArray();
+        var futureEventId = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var selectedEvents = await db.Events
+                .Where(item => new[] { ownedEventId, approvedEventId, privateEventId, statusEventId, cancelledEventId }
+                    .Contains(item.Id))
+                .ToListAsync();
+            foreach (var item in selectedEvents)
+            {
+                item.StartsAt = endedAt;
+                item.EndsAt = endedAt.AddHours(1);
+            }
+
+            db.Events.AddRange(olderEventIds.Select(id => new EventRecord
+            {
+                Id = id,
+                OrganizerId = ownerId,
+                Title = $"Old public event {id:N}",
+                Description = "History limit test",
+                Category = "gathering",
+                StartsAt = oldStartedAt,
+                EndsAt = oldStartedAt.AddHours(1),
+                Visibility = EventVisibility.Public,
+                Status = EventStatus.Published,
+                Capacity = 10,
+                PublicLatitude = 50.45,
+                PublicLongitude = 30.52
+            }).Append(new EventRecord
+            {
+                Id = futureEventId,
+                OrganizerId = ownerId,
+                Title = "Future public event",
+                Description = "Future event exclusion test",
+                Category = "gathering",
+                StartsAt = futureStartsAt,
+                EndsAt = futureStartsAt.AddHours(1),
+                Visibility = EventVisibility.Public,
+                Status = EventStatus.Published,
+                Capacity = 10,
+                PublicLatitude = 50.45,
+                PublicLongitude = 30.52
+            }));
+            await db.SaveChangesAsync();
+        }
+
+        var ownProfile = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.False(ownProfile.GetProperty("showEventHistoryOnProfile").GetBoolean());
+        var hidden = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
+        Assert.Equal(JsonValueKind.Null, hidden.GetProperty("eventHistory").ValueKind);
+
+        using var enableHistory = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showEventHistoryOnProfile = true
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, enableHistory.StatusCode);
+        using var ownJson = JsonDocument.Parse(await enableHistory.Content.ReadAsStringAsync());
+        Assert.True(ownJson.RootElement.GetProperty("showEventHistoryOnProfile").GetBoolean());
+
+        var publicProfile = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
+        var items = publicProfile.GetProperty("eventHistory").EnumerateArray().ToArray();
+        Assert.Equal(20, items.Length);
+        Assert.Contains(items, item => item.GetProperty("eventId").GetGuid() == ownedEventId &&
+            item.GetProperty("role").GetString() == "Organizer");
+        Assert.Contains(items, item => item.GetProperty("eventId").GetGuid() == approvedEventId &&
+            item.GetProperty("role").GetString() == "Organizer");
+        Assert.DoesNotContain(items, item => new[] { privateEventId, cancelledEventId }
+            .Contains(item.GetProperty("eventId").GetGuid()));
+        Assert.DoesNotContain(items, item => item.GetProperty("eventId").GetGuid() == futureEventId);
+        var historyTimes = items.Select(item => item.GetProperty("startsAt").GetDateTimeOffset()).ToArray();
+        Assert.Equal(historyTimes.OrderByDescending(value => value), historyTimes);
+        for (var index = 1; index < items.Length; index++)
+        {
+            var previous = items[index - 1];
+            var current = items[index];
+            if (previous.GetProperty("startsAt").GetDateTimeOffset() == current.GetProperty("startsAt").GetDateTimeOffset())
+                Assert.True(string.CompareOrdinal(
+                    previous.GetProperty("eventId").GetGuid().ToString("N"),
+                    current.GetProperty("eventId").GetGuid().ToString("N")) < 0);
+        }
+
+        var approvedProfile = await ReadProfile(owner, $"/api/v1/users/{participantId}/profile");
+        var participantHistory = approvedProfile.GetProperty("eventHistory").EnumerateArray().ToArray();
+        Assert.Single(participantHistory);
+        Assert.Contains(participantHistory, item => item.GetProperty("eventId").GetGuid() == approvedEventId &&
+            item.GetProperty("role").GetString() == "Participant");
+        Assert.DoesNotContain(participantHistory, item => new[] { privateEventId, statusEventId, cancelledEventId, futureEventId }
+            .Contains(item.GetProperty("eventId").GetGuid()));
+
+        var pendingProfile = await ReadProfile(owner, $"/api/v1/users/{pendingParticipantId}/profile");
+        Assert.Empty(pendingProfile.GetProperty("eventHistory").EnumerateArray());
+        var withdrawnProfile = await ReadProfile(owner, $"/api/v1/users/{withdrawnParticipantId}/profile");
+        Assert.Empty(withdrawnProfile.GetProperty("eventHistory").EnumerateArray());
+
+        var allowedFields = new[] { "eventId", "slug", "title", "category", "startsAt", "role" };
+        foreach (var item in items)
+        {
+            Assert.Equal(allowedFields.Order(), item.EnumerateObject().Select(property => property.Name).Order());
+            Assert.DoesNotContain(item.EnumerateObject(), property =>
+                property.Name.Contains("address", StringComparison.OrdinalIgnoreCase) ||
+                property.Name.Contains("latitude", StringComparison.OrdinalIgnoreCase) ||
+                property.Name.Contains("longitude", StringComparison.OrdinalIgnoreCase) ||
+                property.Name.Contains("participant", StringComparison.OrdinalIgnoreCase));
+        }
+
+        using var disableHistory = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showEventHistoryOnProfile = false
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, disableHistory.StatusCode);
+        var hiddenAgain = await ReadProfile(participant, $"/api/v1/users/{ownerId}/profile");
+        Assert.Equal(JsonValueKind.Null, hiddenAgain.GetProperty("eventHistory").ValueKind);
     }
 
     [Fact]
@@ -359,6 +522,26 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
         return requestId;
     }
+
+    private static async Task<Guid> RequestParticipation(HttpClient participant, Guid eventId)
+    {
+        using var request = await Post(participant, $"/api/v1/events/{eventId}/participation-requests", new { }, await Csrf(participant));
+        Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+        using var json = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static async Task SetEventHistoryVisibility(HttpClient client, bool visible)
+    {
+        using var response = await Patch(client, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showEventHistoryOnProfile = visible
+        }, await Csrf(client));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
 
     private static async Task<Guid> Register(HttpClient client, string prefix)
     {

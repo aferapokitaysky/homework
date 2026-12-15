@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Security.Claims;
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +14,7 @@ namespace Poruch.CoreApi.Controllers;
 [ApiController]
 [Route("api/v1/users")]
 [Authorize]
-public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
+public sealed class PublicProfilesController(AppDbContext db, TimeProvider timeProvider) : ControllerBase
 {
     [HttpGet("{userId:guid}/profile")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -28,6 +31,7 @@ public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
                 user.DisplayName,
                 user.Interests,
                 user.ShowInterestsOnProfile,
+                user.ShowEventHistoryOnProfile,
                 Contacts = new
                 {
                     IsVisible = user.ShowContactsToFriendsAndParticipants && viewerId != userId &&
@@ -81,6 +85,40 @@ public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
             })
             .SingleOrDefaultAsync(cancellationToken);
 
+        IReadOnlyList<PublicProfileEventHistoryItem>? eventHistory = null;
+        if (profile.ShowEventHistoryOnProfile)
+        {
+            var now = timeProvider.GetUtcNow();
+            var history = await db.Events.AsNoTracking()
+                .Where(eventRecord => eventRecord.EndsAt <= now &&
+                    eventRecord.Visibility == EventVisibility.Public &&
+                    eventRecord.Status == EventStatus.Published &&
+                    (eventRecord.OrganizerId == userId ||
+                     db.ParticipationRequests.Any(request => request.EventId == eventRecord.Id &&
+                         request.UserId == userId && request.Status == ParticipationStatus.Approved)))
+                .OrderByDescending(eventRecord => eventRecord.StartsAt)
+                .ThenBy(eventRecord => eventRecord.Id)
+                .Take(20)
+                .Select(eventRecord => new
+                {
+                    eventRecord.Id,
+                    eventRecord.OrganizerId,
+                    eventRecord.Title,
+                    eventRecord.Category,
+                    eventRecord.StartsAt
+                })
+                .ToListAsync(cancellationToken);
+
+            eventHistory = history.Select(eventRecord => new PublicProfileEventHistoryItem(
+                eventRecord.Id,
+                CreateEventSlug(eventRecord.Title, eventRecord.Id),
+                eventRecord.Title,
+                eventRecord.Category,
+                eventRecord.StartsAt,
+                eventRecord.OrganizerId == userId ? "Organizer" : "Participant"))
+                .ToArray();
+        }
+
         return Ok(new PublicProfileResponse(
             profile.Id,
             profile.DisplayName,
@@ -91,7 +129,20 @@ public sealed class PublicProfilesController(AppDbContext db) : ControllerBase
             organizerRatings?.Count ?? 0,
             profile.Contacts.IsVisible ? profile.Contacts.ContactEmail : null,
             profile.Contacts.IsVisible ? profile.Contacts.Phone : null,
-            profile.Contacts.IsVisible ? profile.Contacts.Telegram : null));
+            profile.Contacts.IsVisible ? profile.Contacts.Telegram : null,
+            eventHistory));
+    }
+
+    private static string CreateEventSlug(string title, Guid eventId)
+    {
+        var value = Regex.Replace(title.ToLower(new CultureInfo("uk-UA")).Normalize(NormalizationForm.FormC),
+            @"[^\p{L}\p{N}]+", "-").Trim('-');
+        var builder = new StringBuilder();
+        foreach (var rune in value.EnumerateRunes().Take(72))
+            builder.Append(rune.ToString());
+
+        var slug = builder.ToString().TrimEnd('-');
+        return $"{(slug.Length == 0 ? "event" : slug)}-{eventId.ToString().ToLowerInvariant()}";
     }
 
     private static (Guid UserIdA, Guid UserIdB) OrderPair(Guid first, Guid second) =>

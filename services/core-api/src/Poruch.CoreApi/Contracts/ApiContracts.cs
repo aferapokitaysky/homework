@@ -132,7 +132,8 @@ public sealed record UpdateProfileRequest(
     [param: Required, MaxLength(20)] IReadOnlyList<string> Interests,
     bool ShowInterestsOnProfile = false,
     ProfileContactsUpdate? Contacts = null,
-    bool? ShowContactsToFriendsAndParticipants = null);
+    bool? ShowContactsToFriendsAndParticipants = null,
+    bool? ShowEventHistoryOnProfile = null);
 
 public sealed record ProfileContactsUpdate(string? ContactEmail, string? Phone, string? Telegram);
 
@@ -144,7 +145,16 @@ public sealed record ProfileResponse(
     string? ContactEmail,
     string? Phone,
     string? Telegram,
-    bool ShowContactsToFriendsAndParticipants);
+    bool ShowContactsToFriendsAndParticipants,
+    bool ShowEventHistoryOnProfile);
+
+public sealed record PublicProfileEventHistoryItem(
+    Guid EventId,
+    string Slug,
+    string Title,
+    string Category,
+    DateTimeOffset StartsAt,
+    string Role);
 
 public sealed record PublicProfileResponse(
     Guid Id,
@@ -156,7 +166,8 @@ public sealed record PublicProfileResponse(
     int OrganizerRatingCount,
     string? ContactEmail,
     string? Phone,
-    string? Telegram);
+    string? Telegram,
+    IReadOnlyList<PublicProfileEventHistoryItem>? EventHistory);
 
 public sealed record AiEventCandidate(Guid EventId, string Title, string Description, string Category, DateTimeOffset StartsAt, double? DistanceKm);
 

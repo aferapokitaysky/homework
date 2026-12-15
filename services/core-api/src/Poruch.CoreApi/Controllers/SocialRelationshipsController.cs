@@ -32,7 +32,7 @@ public sealed class SocialRelationshipsController(AppDbContext db) : ControllerB
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-               { SqlState: PostgresErrorCodes.UniqueViolation })
+        { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return NoContent();
         }
@@ -145,7 +145,7 @@ public sealed class SocialRelationshipsController(AppDbContext db) : ControllerB
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-               { SqlState: PostgresErrorCodes.UniqueViolation })
+        { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return Conflict(new ProblemDetails { Status = 409, Title = "A friend request or friendship already exists" });
         }

@@ -673,6 +673,11 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("ShowEventHistoryOnProfile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("ShowInterestsOnProfile")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

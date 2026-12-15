@@ -31,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(user => user.DisplayName).HasMaxLength(80).IsRequired();
             entity.Property(user => user.Interests).HasColumnType("text[]").IsRequired();
             entity.Property(user => user.ShowInterestsOnProfile).HasDefaultValue(false).IsRequired();
+            entity.Property(user => user.ShowEventHistoryOnProfile).HasDefaultValue(false).IsRequired();
             entity.Property(user => user.ContactEmail).HasMaxLength(254);
             entity.Property(user => user.ContactPhone).HasMaxLength(16);
             entity.Property(user => user.ContactTelegram).HasMaxLength(33);
