@@ -1,0 +1,115 @@
+.dock, .panel, .inbox {
+  position: absolute;
+  z-index: 12;
+  pointer-events: auto;
+  color: #162735;
+}
+.dock, .panel {
+  background: #fff;
+  border: 1px solid #17212b17;
+  border-radius: 19px;
+  box-shadow: 0 3px 6px #1c31460c, 0 9px 30px #1c314620;
+}
+.dock {
+  left: 98px;
+  top: 14px;
+  display: flex;
+  align-items: center;
+  padding: 7px;
+  gap: 4px;
+  width: min(760px, calc(100% - 116px));
+}
+.dock button, .panel button, .search, .actions, .title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.dock button, .panel button {
+  flex: none;
+  min-height: 42px;
+  min-width: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.search {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 11px 3px;
+  color: #586b7c;
+  border-right: 1px solid #dee5eb;
+}
+.search input {
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+  color: #162735;
+  outline: none;
+}
+.search input::placeholder { color: #586b7c; }
+.dock:focus-within { box-shadow: 0 0 0 3px #2065b63d, 0 6px 22px #17212b24; }
+.dock .search button, .title button { padding: 0; }
+.dock button:hover, .panel button:hover { background: #edf2f6; }
+.dock .create, .panel .create { color: white; background: #155bd4; }
+.dock .create:hover, .panel .create:hover { background: #1249ac; }
+.filters strong { color: #1249ac; }
+.inbox { right: 18px; top: 20px; }
+.panel {
+  position: fixed;
+  inset: 82px auto auto 98px;
+  width: min(394px, calc(100vw - 116px));
+  margin: 0;
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+.title, .actions { justify-content: space-between; }
+.title { font-size: 19px; }
+.panel label, .panel legend { font-weight: 650; font-size: 14px; }
+.panel label { display: grid; gap: 6px; margin-block: 12px 18px; }
+.panel input { width: 100%; min-width: 0; padding: 9px; border: 1px solid #cad4de; border-radius: 10px; }
+.panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px;
+  min-width: 0;
+}
+.panel legend { margin-bottom: 8px; }
+.panel fieldset button { justify-content: flex-start; padding-inline: 8px; font-size: 13px; }
+.panel button[aria-pressed=true] { color: #104eaa; background: #e8f1ff; }
+.personal { width: 100%; margin-block: 8px; }
+.personal::before { content: ""; width: 14px; height: 14px; border: 1px solid; border-radius: 4px; }
+.personal[aria-pressed=true]::before { background: currentColor; box-shadow: inset 0 0 0 2px white; }
+.actions { border-top: 1px solid #dee5eb; padding-top: 14px; }
+@media (max-width: 1040px) {
+  .inbox { top: 84px; left: 98px; right: auto; }
+  .dock button span { display: none; }
+  .dock button { padding-inline: 10px; }
+}
+@media (max-width: 640px) {
+  .dock, .panel { left: 10px; top: 10px; width: calc(100% - 20px); }
+  .search input { text-overflow: ellipsis; }
+  .dock { padding: 5px; gap: 1px; border-radius: 16px; }
+  .search { padding-left: 6px; gap: 4px; }
+  .dock button { padding: 0 6px; min-width: 38px; }
+  .panel, .inbox { top: 72px; left: 10px; }
+  .panel { padding: 12px; }
+  .panel fieldset button { gap: 5px; padding-inline: 4px; }
+  .actions button { padding-inline: 8px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dock, .panel:popover-open { animation: appear 200ms cubic-bezier(.2,.75,.25,1); }
+  .dock button, .panel button { transition: background-color 150ms, scale 150ms; }
+  .create svg { transition: rotate 220ms ease-out; }
+  .create:is(:hover,:focus-visible) svg { rotate: 90deg; }
+}
+@keyframes appear {
+  from { opacity: 0; translate: 0 -6px; }
+}

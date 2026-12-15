@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./VenueSearch.module.css";
 import { searchVenues, type VenueSuggestion } from "./photonSearch";
 
@@ -17,11 +17,11 @@ export function VenueSearch({ value, onChange, onSelect }: VenueSearchProps) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
+  const venueInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit() {
     if (busy) return;
 
     const normalizedQuery = query.trim();
@@ -63,60 +63,77 @@ export function VenueSearch({ value, onChange, onSelect }: VenueSearchProps) {
     onSelect(suggestion);
     setResults([]);
     setError("");
-    setStatus(`Выбрано место: ${suggestion.label}`);
+    setStatus("Точка на карте обновлена.");
     setQuery("");
+    venueInput.current?.focus();
   }
 
   return (
-    <div className={styles.root}>
-      <label htmlFor="event-venue">Место</label>
-      <input
-        id="event-venue"
-        name="venue"
-        maxLength={120}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="Площадка или адрес"
-      />
-      <p className={styles.hint}>Введите улицу или адрес и найдите точку. После выбора её можно переместить на карте.</p>
+    <section className={styles.root} aria-labelledby="event-venue-heading" aria-busy={busy}>
+      <div className={styles.heading}>
+        <h3 id="event-venue-heading">Место встречи</h3>
+        <p>Укажите площадку и отметьте точку на карте.</p>
+      </div>
 
-      <form className={styles.search} onSubmit={submit}>
-        <label className="sr-only" htmlFor="event-venue-search">Адрес для поиска</label>
+      <label className={styles.field} htmlFor="event-venue">Название места
         <input
-          id="event-venue-search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setResults([]);
-            setStatus("");
-            setError("");
-          }}
-          placeholder="Например, вул. Соборна, Кременчук"
-          autoComplete="street-address"
-          minLength={3}
-          aria-describedby="venue-search-help"
-          aria-invalid={Boolean(error)}
+          ref={venueInput}
+          id="event-venue"
+          name="venue"
+          maxLength={120}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="Например, кофейня или городской парк"
+          autoComplete="off"
         />
-        <button className="textbtn" type="submit" disabled={busy || query.trim().length < 3}>
-          {busy ? "Ищем…" : "Найти адрес"}
-        </button>
-      </form>
-      <small id="venue-search-help" className={styles.attribution}>Поиск по данным OpenStreetMap · Photon</small>
+      </label>
+
+      <div className={styles.search} role="search">
+        <div className={styles.field}>
+          <label htmlFor="event-venue-search">Найти адрес на карте</label>
+          <span className={styles.searchControls}>
+            <input
+              id="event-venue-search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setResults([]);
+                setStatus("");
+                setError("");
+              }}
+              placeholder="Улица, номер дома, город"
+              autoComplete="street-address"
+              minLength={3}
+              aria-describedby="venue-search-help"
+              aria-invalid={Boolean(error)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+            />
+            <button className={styles.searchButton} type="button" onClick={() => void submit()} disabled={busy || query.trim().length < 3}>
+              {busy ? "Ищем…" : "Найти"}
+            </button>
+          </span>
+        </div>
+      </div>
+      <small id="venue-search-help" className={styles.attribution}>Адреса получены из OpenStreetMap через Photon. Точку можно уточнить на карте.</small>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
       {status && <p className={styles.status} role="status" aria-live="polite">{status}</p>}
       {results.length > 0 && (
-        <ul className={styles.results} aria-label="Варианты адреса">
+        <ul className={styles.results} aria-label="Подходящие адреса">
           {results.map((suggestion) => (
             <li key={`${suggestion.coordinates.join(",")}:${suggestion.label}`}>
               <button className={styles.result} type="button" onClick={() => select(suggestion)}>
-                <span className={styles.pin} aria-hidden="true">⌖</span>
                 <span>{suggestion.label}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
