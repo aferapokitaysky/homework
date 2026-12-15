@@ -514,6 +514,32 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.ToTable("participation_requests", (string)null);
                 });
 
+            modelBuilder.Entity("Poruch.CoreApi.Domain.RecommendationFeedback", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Feedback")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "EventId");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("UserId", "Feedback");
+
+                    b.ToTable("recommendation_feedbacks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_recommendation_feedbacks_feedback", "\"Feedback\" IN (1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("Poruch.CoreApi.Domain.Report", b =>
                 {
                     b.Property<Guid>("Id")
@@ -923,6 +949,21 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ReportId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.RecommendationFeedback", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Domain.EventRecord", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

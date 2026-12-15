@@ -179,8 +179,16 @@ public sealed record AiEventCandidate(Guid EventId, string Title, string Descrip
 
 public sealed record AiRecommendationRequest(IReadOnlyList<string> Interests, IReadOnlyList<AiEventCandidate> Candidates);
 
-public sealed record AiRecommendationItem(Guid EventId, double Score, string? Reason);
+public sealed record AiRecommendationItem(Guid EventId, double Score);
 
 public sealed record AiRecommendationResponse(IReadOnlyList<AiRecommendationItem> RankedEvents, string Source);
 
-public sealed record RecommendationResult(EventResponse Event, double Score, string Reason);
+public sealed record RecommendationReason(string Code, double? Value = null);
+
+public sealed record RecommendationResult(
+    EventResponse Event,
+    string? Feedback,
+    IReadOnlyList<RecommendationReason> Reasons);
+
+public sealed record RecommendationFeedbackRequest(
+    [param: Required, RegularExpression("^(Interested|NotInterested)$")] string Feedback);

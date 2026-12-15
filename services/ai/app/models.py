@@ -45,7 +45,6 @@ class RankingRequest(ApiModel):
 class RankedEvent(ApiModel):
     event_id: str
     score: float = Field(ge=0, le=1)
-    reason: str = Field(min_length=1, max_length=160)
 
 
 class RankingResponse(ApiModel):

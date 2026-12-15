@@ -204,7 +204,8 @@ builder.Services.AddRateLimiter(options =>
             AutoReplenishment = true
         }));
     options.AddPolicy("recommendations", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.Identity?.Name ?? "unknown",
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 10,

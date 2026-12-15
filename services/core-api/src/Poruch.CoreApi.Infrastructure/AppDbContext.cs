@@ -18,6 +18,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<EventInvitation> EventInvitations => Set<EventInvitation>();
     public DbSet<EventReview> EventReviews => Set<EventReview>();
     public DbSet<EventReviewEligibility> EventReviewEligibilities => Set<EventReviewEligibility>();
+    public DbSet<RecommendationFeedback> RecommendationFeedbacks => Set<RecommendationFeedback>();
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
     public DbSet<EventDemand> EventDemands => Set<EventDemand>();
     public DbSet<EventDemandVote> EventDemandVotes => Set<EventDemandVote>();
@@ -171,6 +172,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.ToTable("event_review_eligibilities");
             entity.HasKey(item => new { item.EventId, item.UserId });
             entity.HasIndex(item => new { item.UserId, item.RecordedAt });
+            entity.HasOne<EventRecord>().WithMany().HasForeignKey(item => item.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<RecommendationFeedback>(entity =>
+        {
+            entity.ToTable("recommendation_feedbacks", table => table.HasCheckConstraint(
+                "CK_recommendation_feedbacks_feedback", "\"Feedback\" IN (1, 2)"));
+            entity.HasKey(item => new { item.UserId, item.EventId });
+            entity.HasIndex(item => new { item.UserId, item.Feedback });
             entity.HasOne<EventRecord>().WithMany().HasForeignKey(item => item.EventId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)

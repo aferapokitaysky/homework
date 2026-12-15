@@ -85,8 +85,8 @@ def test_gemini_result_is_accepted_when_every_candidate_is_ranked_once(
                 output_text=json.dumps(
                     {
                         "rankedEvents": [
-                            {"eventId": "known-2", "score": 0.8, "reason": "збіг"},
-                            {"eventId": "known-1", "score": 0.7, "reason": "поруч"},
+                            {"eventId": "known-2", "score": 0.8},
+                            {"eventId": "known-1", "score": 0.7},
                         ]
                     }
                 )
@@ -132,14 +132,14 @@ def test_gemini_result_is_accepted_when_every_candidate_is_ranked_once(
 @pytest.mark.parametrize(
     "ranked_events",
     [
-        [{"eventId": "known-1", "score": 0.8, "reason": "неповний список"}],
+        [{"eventId": "known-1", "score": 0.8}],
         [
-            {"eventId": "known-1", "score": 0.8, "reason": "повтор"},
-            {"eventId": "known-1", "score": 0.7, "reason": "повтор"},
+            {"eventId": "known-1", "score": 0.8},
+            {"eventId": "known-1", "score": 0.7},
         ],
         [
-            {"eventId": "known-1", "score": 0.8, "reason": "збіг"},
-            {"eventId": "unknown", "score": 0.7, "reason": "невідома подія"},
+            {"eventId": "known-1", "score": 0.8},
+            {"eventId": "unknown", "score": 0.7},
         ],
     ],
 )

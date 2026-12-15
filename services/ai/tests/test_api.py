@@ -132,6 +132,7 @@ def test_internal_endpoint_returns_camel_case_event_id() -> None:
     assert response.status_code == 200
     assert response.json()["rankedEvents"][0]["eventId"] == "concert-1"
     assert response.json()["rankedEvents"][0]["score"] == 0.995
+    assert "reason" not in response.json()["rankedEvents"][0]
     assert response.json()["source"] == "rules"
 
 
