@@ -1,0 +1,36 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { DiscoveryState } from "./DiscoveryState";
+
+describe("состояния выдачи на карте", () => {
+  it("показывает ошибку и явное действие повтора компактным сообщением", () => {
+    const html = renderToStaticMarkup(
+      <DiscoveryState
+        title="Не удалось загрузить события"
+        message="Сервис событий пока недоступен."
+        actionLabel="Повторить"
+        onAction={vi.fn()}
+        role="alert"
+      />,
+    );
+
+    expect(html).toContain('class="discovery-state"');
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Сервис событий пока недоступен.");
+    expect(html).toContain(">Повторить</button>");
+  });
+
+  it("позволяет сбросить фильтры, если совпадений нет", () => {
+    const html = renderToStaticMarkup(
+      <DiscoveryState
+        title="Не нашли событий"
+        message="Измените дату, категорию или запрос."
+        actionLabel="Сбросить фильтры"
+        onAction={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Сбросить фильтры");
+  });
+});
