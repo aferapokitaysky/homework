@@ -91,6 +91,8 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:8080
       DataProtection__KeysPath: /var/lib/poruch/data-protection
+      DataProtection__CertificatePath: ${DATA_PROTECTION_CERTIFICATE_PATH:-}
+      DataProtection__CertificatePassword: ${DATA_PROTECTION_CERTIFICATE_PASSWORD:-}
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
       BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
