@@ -35,7 +35,9 @@ describe("public event sitemap", () => {
 
     const entries = await sitemap();
 
-    expect(entries).toHaveLength(2);
+    expect(entries).toHaveLength(8);
+    expect(entries.map((entry) => new URL(entry.url).pathname)).toContain("/privacy");
+    expect(entries.map((entry) => new URL(entry.url).pathname)).toContain("/community-guidelines");
     const eventEntry = entries.find((entry) => new URL(entry.url).pathname.startsWith("/events/"));
     expect(eventEntry).toBeDefined();
     expect(decodeURIComponent(new URL(eventEntry!.url).pathname)).toBe("/events/нічна-музика-46b72b3a-42d7-49fa-86e9-72ee742f09ba");
