@@ -1,7 +1,9 @@
 .history { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .history summary { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; border-radius: 7px; color: #344252; font-size: 13px; font-weight: 650; cursor: pointer; list-style: none; }
 .history summary::-webkit-details-marker { display: none; }
-.history summary:focus-visible, .pagination button:focus-visible, .state button:focus-visible { outline: 3px solid #2466d155; outline-offset: 3px; }
+.history summary svg:last-child { transition: transform 140ms ease; }
+.history[open] summary svg:last-child { transform: rotate(180deg); }
+.history summary:focus-visible, .pagination button:focus-visible, .state button:focus-visible { outline: 3px solid #2466d126; outline-offset: 3px; }
 .content { padding: 5px 0 0; }
 .timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .timeline li { display: grid; gap: 5px; padding: 13px 0; border-bottom: 1px solid var(--line); }
@@ -19,4 +21,4 @@
 .pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .history summary svg:last-child { transition: none; } }
