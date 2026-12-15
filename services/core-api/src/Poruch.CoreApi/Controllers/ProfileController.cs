@@ -11,6 +11,7 @@ namespace Poruch.CoreApi.Controllers;
 [ApiController]
 [Route("api/v1/me/profile")]
 [Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ProfileController(UserManager<ApplicationUser> users) : ControllerBase
 {
     private static readonly Regex PhonePattern = new(@"^\+[1-9][0-9]{7,14}$", RegexOptions.Compiled);
@@ -30,13 +31,23 @@ public sealed class ProfileController(UserManager<ApplicationUser> users) : Cont
         var user = await users.GetUserAsync(User);
         if (user is null) return Unauthorized();
 
-        if (string.IsNullOrWhiteSpace(request.DisplayName) || request.Interests is null || request.Interests.Count > 20 ||
-            request.Interests.Any(item => item is null || item.Trim().Length > 40))
+        if (request.DisplayName is null && request.Interests is null && request.ShowInterestsOnProfile is null &&
+            request.Contacts is null && request.ShowContactsToFriendsAndParticipants is null)
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid profile fields" });
 
-        var displayName = request.DisplayName.Trim();
-        if (displayName.Length is < 2 or > 80)
-            return BadRequest(new ProblemDetails { Status = 400, Title = "Display name must contain between 2 and 80 characters" });
+        string? displayName = null;
+        if (request.DisplayName is not null)
+        {
+            if (string.IsNullOrWhiteSpace(request.DisplayName))
+                return BadRequest(new ProblemDetails { Status = 400, Title = "Display name must contain between 2 and 80 characters" });
+            displayName = request.DisplayName.Trim();
+            if (displayName.Length is < 2 or > 80)
+                return BadRequest(new ProblemDetails { Status = 400, Title = "Display name must contain between 2 and 80 characters" });
+        }
+
+        if (request.Interests is { } requestedInterests &&
+            (requestedInterests.Count > 20 || requestedInterests.Any(item => item is null || item.Trim().Length > 40)))
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid profile fields" });
 
         (string? ContactEmail, string? Phone, string? Telegram)? contacts = null;
         if (request.Contacts is not null)
@@ -51,18 +62,16 @@ public sealed class ProfileController(UserManager<ApplicationUser> users) : Cont
             contacts = normalizedContacts;
         }
 
-        var interests = request.Interests
-            .Select(item => item.Trim())
+        var interests = request.Interests?.Select(item => item.Trim())
             .Where(item => item.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(20)
             .ToList();
-        if (interests.Any(item => item.Length > 40))
-            return BadRequest(new ProblemDetails { Status = 400, Title = "Interest names must be 40 characters or fewer" });
 
-        user.DisplayName = displayName;
-        user.Interests = interests;
-        user.ShowInterestsOnProfile = request.ShowInterestsOnProfile;
+        if (displayName is not null) user.DisplayName = displayName;
+        if (interests is not null) user.Interests = interests;
+        if (request.ShowInterestsOnProfile is { } showInterests)
+            user.ShowInterestsOnProfile = showInterests;
         if (contacts is { } value)
         {
             user.ContactEmail = value.ContactEmail;

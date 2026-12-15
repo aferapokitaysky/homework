@@ -128,9 +128,9 @@ public sealed record ModerationDecisionAuditResponse(
     DateTimeOffset CreatedAt);
 
 public sealed record UpdateProfileRequest(
-    [param: Required, MinLength(2), MaxLength(80)] string DisplayName,
-    [param: Required, MaxLength(20)] IReadOnlyList<string> Interests,
-    bool ShowInterestsOnProfile = false,
+    [param: MinLength(2), MaxLength(80)] string? DisplayName = null,
+    [param: MaxLength(20)] IReadOnlyList<string>? Interests = null,
+    bool? ShowInterestsOnProfile = null,
     ProfileContactsUpdate? Contacts = null,
     bool? ShowContactsToFriendsAndParticipants = null);
 

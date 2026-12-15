@@ -33,6 +33,7 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
 
         using var defaultProfile = await owner.GetAsync("/api/v1/me/profile");
         Assert.Equal(HttpStatusCode.OK, defaultProfile.StatusCode);
+        Assert.True(defaultProfile.Headers.CacheControl?.NoStore);
         using var defaultJson = JsonDocument.Parse(await defaultProfile.Content.ReadAsStringAsync());
         Assert.False(defaultJson.RootElement.GetProperty("showInterestsOnProfile").GetBoolean());
 
@@ -44,6 +45,7 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
 
         using var hiddenResponse = await viewer.GetAsync($"/api/v1/users/{ownerId}/profile");
         Assert.Equal(HttpStatusCode.OK, hiddenResponse.StatusCode);
+        Assert.True(hiddenResponse.Headers.CacheControl?.NoStore);
         using var hiddenJson = JsonDocument.Parse(await hiddenResponse.Content.ReadAsStringAsync());
         var hidden = hiddenJson.RootElement;
         Assert.Equal(ownerId, hidden.GetProperty("id").GetGuid());
@@ -56,10 +58,13 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.False(hidden.TryGetProperty("latitude", out _));
         Assert.False(hidden.TryGetProperty("longitude", out _));
 
+        using var saveInterests = await Patch(owner, "/api/v1/me/profile", new
+        {
+            interests = new[] { "Music", " Board games " }
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, saveInterests.StatusCode);
         using var optIn = await Patch(owner, "/api/v1/me/profile", new
         {
-            displayName = "Test participant",
-            interests = new[] { "Music", " Board games " },
             showInterestsOnProfile = true
         }, await Csrf(owner));
         Assert.Equal(HttpStatusCode.OK, optIn.StatusCode);
@@ -74,11 +79,13 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
 
         using var optOut = await Patch(owner, "/api/v1/me/profile", new
         {
-            displayName = "Test participant",
-            interests = Array.Empty<string>(),
             showInterestsOnProfile = false
         }, await Csrf(owner));
         Assert.Equal(HttpStatusCode.OK, optOut.StatusCode);
+        using var preservedInterests = await owner.GetAsync("/api/v1/me/profile");
+        using var preservedJson = JsonDocument.Parse(await preservedInterests.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "Music", "Board games" }, preservedJson.RootElement.GetProperty("interests")
+            .EnumerateArray().Select(item => item.GetString()).ToArray());
         using var emptyButVisible = await Patch(owner, "/api/v1/me/profile", new
         {
             displayName = "Test participant",
@@ -165,6 +172,58 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
     }
 
     [Fact]
+    public async Task ProfilePatchUpdatesOnlySuppliedFieldsAndRejectsAnEmptyPatch()
+    {
+        using var owner = CreateClient();
+        await Register(owner, "profile-partial-patch");
+        var csrf = await Csrf(owner);
+
+        var initial = await ReadProfile(owner, "/api/v1/me/profile");
+        using var noChanges = await Patch(owner, "/api/v1/me/profile", new { }, csrf);
+        Assert.Equal(HttpStatusCode.BadRequest, noChanges.StatusCode);
+
+        using var updateContacts = await Patch(owner, "/api/v1/me/profile", new
+        {
+            contacts = new { contactEmail = "only-contact@example.test", phone = (string?)null, telegram = (string?)null }
+        }, csrf);
+        Assert.Equal(HttpStatusCode.OK, updateContacts.StatusCode);
+        using var updated = JsonDocument.Parse(await updateContacts.Content.ReadAsStringAsync());
+        Assert.Equal("Test participant", updated.RootElement.GetProperty("displayName").GetString());
+        Assert.Equal(initial.GetProperty("interests").GetRawText(), updated.RootElement.GetProperty("interests").GetRawText());
+        Assert.False(updated.RootElement.GetProperty("showInterestsOnProfile").GetBoolean());
+        Assert.Equal("only-contact@example.test", updated.RootElement.GetProperty("contactEmail").GetString());
+    }
+
+    [Fact]
+    public async Task LoginEmailNeverBecomesPublicContactEmail()
+    {
+        using var owner = CreateClient();
+        using var viewer = CreateClient();
+        var loginEmail = $"login-{Guid.NewGuid():N}@example.test";
+        var ownerId = await Register(owner, "identity-email", loginEmail);
+        var viewerId = await Register(viewer, "identity-email-viewer");
+
+        using var enable = await Patch(owner, "/api/v1/me/profile", new
+        {
+            showContactsToFriendsAndParticipants = true
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, enable.StatusCode);
+
+        using var friendRequest = await Post(owner, $"/api/v1/users/{viewerId}/friend-requests", await Csrf(owner));
+        Assert.Equal(HttpStatusCode.Created, friendRequest.StatusCode);
+        using var accepted = await Patch(viewer, $"/api/v1/friend-requests/{ownerId}", new { decision = "Accept" }, await Csrf(viewer));
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+
+        using var profile = await GetProfile(viewer, ownerId);
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        Assert.True(profile.Headers.CacheControl?.NoStore);
+        using var json = JsonDocument.Parse(await profile.Content.ReadAsStringAsync());
+        Assert.Null(json.RootElement.GetProperty("contactEmail").GetString());
+        Assert.False(json.RootElement.TryGetProperty("email", out _));
+        Assert.DoesNotContain(loginEmail, json.RootElement.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task ContactsStayPrivateUntilOptInAndAcceptedFriendshipAndCanBeRevoked()
     {
         using var owner = CreateClient();
@@ -192,10 +251,15 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal("meet@example.test", ownerProfile.GetProperty("contactEmail").GetString());
         Assert.Equal("+380501234567", ownerProfile.GetProperty("phone").GetString());
         Assert.Equal("@meet_user", ownerProfile.GetProperty("telegram").GetString());
+        await AssertContactsHidden(owner, ownerId);
 
         var friendId = await CurrentUserId(friend);
         using var request = await Post(owner, $"/api/v1/users/{friendId}/friend-requests", await Csrf(owner));
         Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+        await AssertContactsHidden(friend, ownerId);
+        using var followOnly = await Send(outsider, HttpMethod.Put, $"/api/v1/users/{ownerId}/follow", await Csrf(outsider));
+        Assert.Equal(HttpStatusCode.NoContent, followOnly.StatusCode);
+        await AssertContactsHidden(outsider, ownerId);
         using var accepted = await Patch(friend, $"/api/v1/friend-requests/{ownerId}", new { decision = "Accept" }, await Csrf(friend));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         await AssertContactsHidden(friend, ownerId);
@@ -304,10 +368,13 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
 
     private static async Task AssertContactsHidden(HttpClient viewer, Guid userId)
     {
-        var profile = await ReadProfile(viewer, $"/api/v1/users/{userId}/profile");
-        Assert.Null(profile.GetProperty("contactEmail").GetString());
-        Assert.Null(profile.GetProperty("phone").GetString());
-        Assert.Null(profile.GetProperty("telegram").GetString());
+        using var response = await GetProfile(viewer, userId);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Null(json.RootElement.GetProperty("contactEmail").GetString());
+        Assert.Null(json.RootElement.GetProperty("phone").GetString());
+        Assert.Null(json.RootElement.GetProperty("telegram").GetString());
     }
 
     private static async Task AssertContactsVisible(HttpClient viewer, Guid userId,
@@ -360,11 +427,11 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         return requestId;
     }
 
-    private static async Task<Guid> Register(HttpClient client, string prefix)
+    private static async Task<Guid> Register(HttpClient client, string prefix, string? email = null)
     {
         using var response = await Post(client, "/api/v1/auth/register", new
         {
-            email = $"{prefix}-{Guid.NewGuid():N}@example.test",
+            email = email ?? $"{prefix}-{Guid.NewGuid():N}@example.test",
             password = "MvpPassword2026",
             displayName = "Test participant"
         }, await Csrf(client));
