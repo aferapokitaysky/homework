@@ -164,7 +164,201 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal(40, Assert.Single(validJson.RootElement.GetProperty("interests").EnumerateArray()).GetString()?.Length);
     }
 
+    [Fact]
+    public async Task ContactsStayPrivateUntilOptInAndAcceptedFriendshipAndCanBeRevoked()
+    {
+        using var owner = CreateClient();
+        using var friend = CreateClient();
+        using var outsider = CreateClient();
+        var ownerId = await Register(owner, "contacts-owner");
+        await Register(friend, "contacts-friend");
+        await Register(outsider, "contacts-outsider");
+
+        var initial = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.False(initial.GetProperty("showContactsToFriendsAndParticipants").GetBoolean());
+        Assert.Null(initial.GetProperty("contactEmail").GetString());
+        Assert.Null(initial.GetProperty("phone").GetString());
+        Assert.Null(initial.GetProperty("telegram").GetString());
+
+        using var saveContacts = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showInterestsOnProfile = false,
+            contacts = new { contactEmail = "meet@example.test", phone = "+380501234567", telegram = "@meet_user" }
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, saveContacts.StatusCode);
+        var ownerProfile = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.Equal("meet@example.test", ownerProfile.GetProperty("contactEmail").GetString());
+        Assert.Equal("+380501234567", ownerProfile.GetProperty("phone").GetString());
+        Assert.Equal("@meet_user", ownerProfile.GetProperty("telegram").GetString());
+
+        var friendId = await CurrentUserId(friend);
+        using var request = await Post(owner, $"/api/v1/users/{friendId}/friend-requests", await Csrf(owner));
+        Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+        using var accepted = await Patch(friend, $"/api/v1/friend-requests/{ownerId}", new { decision = "Accept" }, await Csrf(friend));
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        await AssertContactsHidden(friend, ownerId);
+
+        using var enableContacts = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showInterestsOnProfile = false,
+            showContactsToFriendsAndParticipants = true
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, enableContacts.StatusCode);
+
+        await AssertContactsHidden(outsider, ownerId);
+        await AssertContactsVisible(friend, ownerId, "meet@example.test", "+380501234567", "@meet_user");
+
+        using var removed = await Send(owner, HttpMethod.Delete, $"/api/v1/users/{friendId}/friend", await Csrf(owner));
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        await AssertContactsHidden(friend, ownerId);
+    }
+
+    [Fact]
+    public async Task OnlyApprovedParticipationInPublishedPublicEventGrantsContactAccess()
+    {
+        using var owner = CreateClient();
+        using var participant = CreateClient();
+        using var outsider = CreateClient();
+        var ownerId = await Register(owner, "event-contacts-owner");
+        await Register(participant, "event-contacts-member");
+        await Register(outsider, "event-contacts-outsider");
+        using var update = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            showInterestsOnProfile = false,
+            contacts = new { contactEmail = "event@example.test", phone = "+380671234567", telegram = "event_owner" },
+            showContactsToFriendsAndParticipants = true
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var publicEventId = await CreateEvent(owner, "Public event for contact ACL", "gathering", "Public");
+        var participationId = await RequestAndApprove(participant, owner, publicEventId);
+        await AssertContactsVisible(participant, ownerId);
+        await AssertContactsHidden(outsider, ownerId);
+
+        using var withdrawal = await Send(participant, HttpMethod.Delete,
+            $"/api/v1/participation-requests/{participationId}", await Csrf(participant));
+        Assert.Equal(HttpStatusCode.NoContent, withdrawal.StatusCode);
+        await AssertContactsHidden(participant, ownerId);
+
+        var privateEventId = await CreateEvent(owner, "Private event for contact ACL", "gathering", "Private");
+        await RequestAndApprove(participant, owner, privateEventId);
+        await AssertContactsHidden(participant, ownerId);
+
+        var cancelledEventId = await CreateEvent(owner, "Cancelled event for contact ACL", "gathering", "Public");
+        await RequestAndApprove(participant, owner, cancelledEventId);
+        using var cancelled = await Send(owner, HttpMethod.Delete, $"/api/v1/events/{cancelledEventId}", await Csrf(owner));
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+        await AssertContactsHidden(participant, ownerId);
+    }
+
+    [Fact]
+    public async Task InvalidContactsAreRejectedWithoutChangingStoredValues()
+    {
+        using var owner = CreateClient();
+        await Register(owner, "contacts-invalid");
+        var csrf = await Csrf(owner);
+        var invalidContactSets = new[]
+        {
+            (Email: "not-an-email", Phone: "+380501234567", Telegram: "valid_user"),
+            (Email: "valid@example.test", Phone: "0501234567", Telegram: "valid_user"),
+            (Email: "valid@example.test", Phone: "+380501234567", Telegram: "invalid-handle")
+        };
+        foreach (var contacts in invalidContactSets)
+        {
+            using var invalid = await Patch(owner, "/api/v1/me/profile", new
+            {
+                displayName = "Test participant",
+                interests = Array.Empty<string>(),
+                showInterestsOnProfile = false,
+                contacts = new
+                {
+                    contactEmail = contacts.Email,
+                    phone = contacts.Phone,
+                    telegram = contacts.Telegram
+                }
+            }, csrf);
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+
+        var profile = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.Null(profile.GetProperty("contactEmail").GetString());
+        Assert.Null(profile.GetProperty("phone").GetString());
+        Assert.Null(profile.GetProperty("telegram").GetString());
+    }
+
     private HttpClient CreateClient() => factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+    private static async Task<JsonElement> ReadProfile(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.Clone();
+    }
+
+    private static async Task AssertContactsHidden(HttpClient viewer, Guid userId)
+    {
+        var profile = await ReadProfile(viewer, $"/api/v1/users/{userId}/profile");
+        Assert.Null(profile.GetProperty("contactEmail").GetString());
+        Assert.Null(profile.GetProperty("phone").GetString());
+        Assert.Null(profile.GetProperty("telegram").GetString());
+    }
+
+    private static async Task AssertContactsVisible(HttpClient viewer, Guid userId,
+        string email = "event@example.test", string phone = "+380671234567", string telegram = "@event_owner")
+    {
+        var profile = await ReadProfile(viewer, $"/api/v1/users/{userId}/profile");
+        Assert.Equal(email, profile.GetProperty("contactEmail").GetString());
+        Assert.Equal(phone, profile.GetProperty("phone").GetString());
+        Assert.Equal(telegram, profile.GetProperty("telegram").GetString());
+    }
+
+    private static async Task<Guid> CurrentUserId(HttpClient client)
+    {
+        using var response = await client.GetAsync("/api/v1/me");
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static async Task<Guid> CreateEvent(HttpClient organizer, string title, string category, string visibility)
+    {
+        var startsAt = DateTimeOffset.UtcNow.AddDays(2);
+        using var response = await Post(organizer, "/api/v1/events", new
+        {
+            title,
+            description = "Profile contacts ACL integration test",
+            category,
+            startsAt,
+            endsAt = startsAt.AddHours(2),
+            visibility,
+            capacity = 10,
+            latitude = 50.45,
+            longitude = 30.52,
+            venue = "Public venue"
+        }, await Csrf(organizer));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static async Task<Guid> RequestAndApprove(HttpClient participant, HttpClient organizer, Guid eventId)
+    {
+        using var request = await Post(participant, $"/api/v1/events/{eventId}/participation-requests", new { }, await Csrf(participant));
+        Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+        using var requestJson = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
+        var requestId = requestJson.RootElement.GetProperty("id").GetGuid();
+        using var approved = await Patch(organizer, $"/api/v1/participation-requests/{requestId}",
+            new { status = "Approved" }, await Csrf(organizer));
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        return requestId;
+    }
 
     private static async Task<Guid> Register(HttpClient client, string prefix)
     {
