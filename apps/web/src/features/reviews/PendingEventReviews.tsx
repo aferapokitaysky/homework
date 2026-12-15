@@ -6,7 +6,7 @@ import { EventReviewForm } from "./EventReviewForm";
 import { getPendingEventReviews, type PendingEventReview } from "./reviews";
 import styles from "./Reviews.module.css";
 
-export function PendingEventReviews() {
+export function PendingEventReviews({ refreshKey = 0 }: { refreshKey?: number }) {
   const [events, setEvents] = useState<PendingEventReview[]>([]);
   const [submittedEventIds, setSubmittedEventIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
@@ -34,9 +34,10 @@ export function PendingEventReviews() {
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, refreshKey]);
 
   return (
     <section className={styles.section} aria-labelledby="pending-reviews-title" aria-busy={loading}>

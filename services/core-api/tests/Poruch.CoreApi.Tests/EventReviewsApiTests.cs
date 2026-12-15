@@ -58,6 +58,14 @@ public sealed class EventReviewsApiTests : IClassFixture<PostgresFixture>, IDisp
             Assert.DoesNotContain(eligibility, item => item.UserId == pendingId || item.UserId == organizerId);
             Assert.Equal(1, await db.OutboxEvents.CountAsync(item =>
                 item.AggregateId == eventId && item.EventType == "event.completed"));
+            var reviewRequest = await db.OutboxEvents.SingleAsync(item =>
+                item.AggregateId == eventId && item.EventType == "review.requested");
+            Assert.Equal(approvedId, reviewRequest.RecipientUserId);
+            using var reviewPayload = JsonDocument.Parse(reviewRequest.Payload!);
+            Assert.Equal(eventId, reviewPayload.RootElement.GetProperty("eventId").GetGuid());
+            Assert.Equal("Completed meetup", reviewPayload.RootElement.GetProperty("title").GetString());
+            Assert.True(reviewPayload.RootElement.TryGetProperty("endsAt", out _));
+            Assert.Equal(3, reviewPayload.RootElement.EnumerateObject().Count());
             Assert.NotNull(await db.Events.Where(item => item.Id == eventId)
                 .Select(item => item.CompletionRecordedAt).SingleAsync());
         }

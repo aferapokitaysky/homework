@@ -130,9 +130,21 @@ public sealed record ModerationDecisionAuditResponse(
 public sealed record UpdateProfileRequest(
     [param: Required, MinLength(2), MaxLength(80)] string DisplayName,
     [param: Required, MaxLength(20)] IReadOnlyList<string> Interests,
-    bool ShowInterestsOnProfile = false);
+    bool ShowInterestsOnProfile = false,
+    ProfileContactsUpdate? Contacts = null,
+    bool? ShowContactsToFriendsAndParticipants = null);
 
-public sealed record ProfileResponse(Guid Id, string DisplayName, IReadOnlyList<string> Interests, bool ShowInterestsOnProfile);
+public sealed record ProfileContactsUpdate(string? ContactEmail, string? Phone, string? Telegram);
+
+public sealed record ProfileResponse(
+    Guid Id,
+    string DisplayName,
+    IReadOnlyList<string> Interests,
+    bool ShowInterestsOnProfile,
+    string? ContactEmail,
+    string? Phone,
+    string? Telegram,
+    bool ShowContactsToFriendsAndParticipants);
 
 public sealed record PublicProfileResponse(
     Guid Id,
@@ -141,7 +153,10 @@ public sealed record PublicProfileResponse(
     bool IsFollowing,
     string FriendshipStatus,
     double? OrganizerRatingAverage,
-    int OrganizerRatingCount);
+    int OrganizerRatingCount,
+    string? ContactEmail,
+    string? Phone,
+    string? Telegram);
 
 public sealed record AiEventCandidate(Guid EventId, string Title, string Description, string Category, DateTimeOffset StartsAt, double? DistanceKm);
 

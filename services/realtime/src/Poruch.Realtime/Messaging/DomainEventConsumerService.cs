@@ -139,6 +139,12 @@ public sealed class DomainEventConsumerService(
                                 hubContext.Groups,
                                 stoppingToken);
                         }
+                        else if (message.EventType == DomainEventTypes.ReviewRequested)
+                        {
+                            await using var scope = scopeFactory.CreateAsyncScope();
+                            var handler = scope.ServiceProvider.GetRequiredService<ReviewRequestNotificationHandler>();
+                            await handler.HandleAsync(message, stoppingToken);
+                        }
                         else
                         {
                             await using var scope = scopeFactory.CreateAsyncScope();

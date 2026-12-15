@@ -52,11 +52,11 @@ describe("getEventStatus", () => {
 });
 
 describe("getDirectionsUrl", () => {
-  it("builds destination-only Google and Apple Maps links", () => {
+  it("builds route links from the map app's current location", () => {
     expect(getDirectionsUrl(event, "google"))
-      .toBe("https://www.google.com/maps/dir/?api=1&destination=49.0628%2C33.4153");
+      .toBe("https://www.google.com/maps/dir/?api=1&origin=My%20Location&destination=49.0628%2C33.4153");
     expect(getDirectionsUrl(event, "apple"))
-      .toBe("https://maps.apple.com/?daddr=49.0628%2C33.4153");
+      .toBe("https://maps.apple.com/?saddr=Current%20Location&daddr=49.0628%2C33.4153");
   });
 
   it("rejects coordinates outside valid geographic ranges", () => {
