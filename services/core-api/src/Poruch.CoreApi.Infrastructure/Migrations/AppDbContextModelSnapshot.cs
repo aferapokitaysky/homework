@@ -430,6 +430,8 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.HasIndex("EventId", "UserId")
                         .IsUnique();
 
+                    b.HasIndex("UserId", "Status", "EventId");
+
                     b.ToTable("participation_requests", (string)null);
                 });
 
@@ -530,6 +532,18 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("text");
 
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("ContactTelegram")
+                        .HasMaxLength(33)
+                        .HasColumnType("character varying(33)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -574,6 +588,11 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
+
+                    b.Property<bool>("ShowContactsToFriendsAndParticipants")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("ShowInterestsOnProfile")
                         .ValueGeneratedOnAdd()
