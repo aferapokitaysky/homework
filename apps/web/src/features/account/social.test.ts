@@ -11,7 +11,9 @@ import {
   followPath,
   parseSocialPage,
   socialListPath,
+  socialEmptyState,
   type SocialPages,
+  type SocialSection,
 } from "./social";
 
 describe("social relationship API paths", () => {
@@ -136,5 +138,19 @@ describe("social relationship actions", () => {
     });
     expect(relationshipActions("following", "user-4", "Вера", relationshipState("user-4", pages)).map(action => action.id))
       .toEqual(["unfollow", "request-friendship"]);
+  });
+});
+
+describe("social list empty states", () => {
+  it("explains what belongs in each empty list", () => {
+    const sections: SocialSection[] = ["followers", "following", "friends", "incoming", "outgoing"];
+
+    expect(sections.map(socialEmptyState)).toEqual([
+      "Когда кто-то подпишется на вас, его профиль появится здесь.",
+      "Здесь будут люди, на которых вы подписались.",
+      "Друзья появятся здесь после того, как вы примете заявку.",
+      "Входящих заявок пока нет.",
+      "Вы пока не отправляли заявки в друзья.",
+    ]);
   });
 });

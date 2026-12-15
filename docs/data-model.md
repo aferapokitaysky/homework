@@ -6,9 +6,9 @@
 
 | Сутність | Основні поля та правила |
 |---|---|
-| `ApplicationUser` | Identity user з ID, email/username, display name, ролями, масивом рядків `Interests` і `ShowInterestsOnProfile` (boolean, default `false`); окремих таблиць профілю чи інтересів немає |
+| `ApplicationUser` | Identity user з ID, email/username, display name, ролями, масивом рядків `Interests` і `ShowInterestsOnProfile` (boolean, default `false`); окремі `ContactEmail`, `ContactPhone`, `ContactTelegram` та `ShowContactsToFriendsAndParticipants` (default `false`) призначені лише для зв'язку, не для входу |
 | `EventRecord` (`events`) | ID, organizer ID, назва, опис, категорія, місце-текст, округлені широта/довгота, час початку/кінця UTC, visibility, status, місткість |
-| `ParticipationRequest` | ID, event ID, user ID, status і timestamps; приватний доступ перевіряється за схваленою заявкою |
+| `ParticipationRequest` | ID, event ID, user ID, status і timestamps; приватний доступ перевіряється за схваленою заявкою; індекс `(UserId, Status, EventId)` підтримує серверну перевірку ACL профільних контактів |
 | `SavedEvent` (`saved_events`) | `UserId` + `EventId` — складений первинний ключ; `SavedAt` — час збереження в UTC (у поточній EF-міграції колонка має саме це ім'я, без snake_case); обидва зовнішні ключі каскадно видаляються разом із користувачем або подією; індекс за `UserId` та `SavedAt` |
 | `UserFollow` (`user_follows`) | `FollowerId` + `FollowedId` — складений ключ; самопідписка заборонена, видалення користувача каскадне |
 | `Friendship` (`friendships`) | Упорядкована пара користувачів, ініціатор, статус і timestamps; одна пара має один запис дружби/запиту |

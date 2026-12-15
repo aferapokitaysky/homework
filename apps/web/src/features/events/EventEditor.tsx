@@ -79,7 +79,9 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
   return (
     <Dialog title={event ? "Изменить событие" : "Создать событие"} close={close}>
       <div className={styles.editor}>
-        <form id={formId} className={styles.fields} onSubmit={submit}>
+        <form id={formId} className={styles.fields} onSubmit={submit} onChange={() => {
+          if (error) setError("");
+        }}>
           <section className={styles.group}>
             <h3><NotebookPen size={18} aria-hidden="true" />О событии</h3>
             <label htmlFor="event-title">Название
