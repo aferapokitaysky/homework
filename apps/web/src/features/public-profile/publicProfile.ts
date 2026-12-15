@@ -12,6 +12,8 @@ export type PublicProfileEventHistoryItem = {
 export type PublicProfile = {
   id: string;
   displayName: string;
+  bio: string | null;
+  avatarUrl: string | null;
   interests: string[] | null;
   isFollowing: boolean;
   friendshipStatus: FriendshipStatus;
@@ -55,6 +57,8 @@ export function parsePublicProfile(value: unknown): PublicProfile {
       (typeof profile.organizerRatingAverage !== "number" || !Number.isFinite(profile.organizerRatingAverage) ||
         profile.organizerRatingAverage < 1 || profile.organizerRatingAverage > 5)) ||
     typeof profile.organizerRatingCount !== "number" || !Number.isInteger(profile.organizerRatingCount) || profile.organizerRatingCount < 0 ||
+    (profile.bio != null && typeof profile.bio !== "string") ||
+    (profile.avatarUrl != null && typeof profile.avatarUrl !== "string") ||
     (profile.contactEmail !== undefined && profile.contactEmail !== null && typeof profile.contactEmail !== "string") ||
     (profile.phone !== undefined && profile.phone !== null && typeof profile.phone !== "string") ||
     (profile.telegram !== undefined && profile.telegram !== null && typeof profile.telegram !== "string") ||
@@ -66,6 +70,8 @@ export function parsePublicProfile(value: unknown): PublicProfile {
   return {
     id: profile.id,
     displayName: profile.displayName,
+    bio: profile.bio ?? null,
+    avatarUrl: profile.avatarUrl ?? null,
     interests: profile.interests as string[] | null,
     isFollowing: profile.isFollowing,
     friendshipStatus: profile.friendshipStatus as FriendshipStatus,

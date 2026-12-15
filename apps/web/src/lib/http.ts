@@ -6,7 +6,18 @@ export class RequestError extends Error {
 }
 export async function request<T>(path:string,method="GET",body?:unknown,signal?:AbortSignal):Promise<T>{
  const url=base+path;
- const init:RequestInit={method,credentials:"include",signal:signal??AbortSignal.timeout(15000),cache:"no-store",headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{})},body:JSON.stringify(body)};
+ const multipart = body instanceof FormData;
+ const init: RequestInit = {
+   method,
+   credentials: "include",
+   signal: signal ?? AbortSignal.timeout(15000),
+   cache: "no-store",
+   headers: {
+     Accept: "application/json",
+     ...(body !== undefined && !multipart ? { "Content-Type": "application/json" } : {}),
+   },
+   body: multipart ? body : JSON.stringify(body),
+ };
  const response=await (method==="GET"?fetch(url,init):fetchWithCsrf(base,url,init)).catch(()=>{throw new RequestError(0,"Нет связи с сервером. Повторите попытку.")});
  if(!response.ok){
  const problem=await response.json().catch(()=>null);

@@ -235,7 +235,7 @@
   border-radius: 13px;
 }
 
-.profileContactsSection { min-width: 0; }
+.profileBasics, .profileContactsSection { min-width: 0; }
 .historySettings { display: grid; gap: 16px; padding-top: 22px; border-top: 1px solid #e1e7ed; }
 
 .interestFieldset legend { padding-inline: 5px; color: #344253; font-size: 13px; font-weight: 650; }
@@ -322,8 +322,7 @@
   .identity, .profileFooter { grid-column: 1 / -1; }
   .profileNav { position: static; display: grid; align-content: start; border: 0; border-radius: 0; background: transparent; padding: 0; }
   .profileNav button { text-align: left; }
-  .profileForm { grid-column: 2; grid-row: 2; padding-block: 0; border: 0; }
-  .profileContactsSection { grid-column: 2; grid-row: 3; }
+  .profileBasics, .profileForm, .profileContactsSection, .historySettings { grid-column: 2; }
 }
 
 @media (max-width: 819px) {

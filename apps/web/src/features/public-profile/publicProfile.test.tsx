@@ -5,6 +5,8 @@ import { parsePublicProfile, profileUpdatePayload, publicProfileActions, publicP
 
 const profileBase = {
   id: "user/14",
+  bio: null,
+  avatarUrl: null,
   displayName: "Данило",
   interests: ["music", "sport"],
   isFollowing: false,
@@ -225,4 +227,18 @@ describe("public profile card", () => {
     expect(html).toContain("Вы в друзьях.");
     expect(html).toContain('aria-label="Действия с профилем"');
   });
+});
+
+it("показывает био как текст и принимает только путь к фото владельца профиля", () => {
+  const render = (avatarUrl: string) => renderToStaticMarkup(
+    <PublicProfileCard
+      profile={parsePublicProfile({ ...profileBase, id: "user-1", bio: "<b>Привет</b>", avatarUrl })}
+      busy={false} error="" onAction={vi.fn()}
+    />,
+  );
+  const html = render("/api/v1/users/user-1/avatar");
+  expect(html).toContain("&lt;b&gt;Привет&lt;/b&gt;");
+  expect(html).toContain('src="/api/v1/users/user-1/avatar"');
+  expect(render("https://example.org/photo")).not.toContain("<img");
+  expect(render("/api/v1/users/user-2/avatar")).not.toContain("<img");
 });

@@ -6,6 +6,8 @@ import { Dialog } from "../Dialog";
 import { MyReviewHistory, PendingEventReviews } from "../reviews";
 import { SocialRelationships } from "./SocialRelationships";
 import { profileUpdatePayload } from "@/features/public-profile/publicProfile";
+import { ProfileBasicsEditor } from "@/features/profile/ProfileBasicsEditor";
+import { ProfileAvatar, profileAvatarUrl } from "@/features/profile/ProfileAvatar";
 import { ProfileContactsSection, type ProfileContactsValue } from "@/features/profile/ProfileContactsSection";
 import { profileContactsUpdatePayload } from "@/features/profile/profilePayload";
 import styles from "./Account.module.css";
@@ -147,6 +149,9 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
   const [interests, setInterests] = useState<string[] | null>(null);
   const [showInterestsOnProfile, setShowInterestsOnProfile] = useState(false);
   const [showEventHistoryOnProfile, setShowEventHistoryOnProfile] = useState(false);
+  const [savingBasics, setSavingBasics] = useState(false);
+  const [initialBio, setInitialBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [profileContacts, setProfileContacts] = useState<ProfileContactsValue>({
     contactEmail: "",
     contactPhone: "",
@@ -163,6 +168,8 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
     setLoadError("");
     try {
       const profile = await request<{
+        bio: string | null;
+        avatarUrl: string | null;
         interests: string[];
         showInterestsOnProfile?: boolean;
         contactEmail?: string | null;
@@ -172,6 +179,8 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
         showEventHistoryOnProfile?: boolean;
       }>("/me/profile", "GET", undefined, signal);
       if (signal?.aborted) return;
+      setInitialBio(profile.bio ?? "");
+      setAvatarUrl(profileAvatarUrl(user.id, profile.avatarUrl));
       setInterests(profile.interests);
       setShowInterestsOnProfile(profile.showInterestsOnProfile === true);
       setShowEventHistoryOnProfile(profile.showEventHistoryOnProfile === true);
@@ -189,7 +198,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [onUser]);
+  }, [onUser, user.id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -199,7 +208,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !interests) return;
+    if (busy || savingBasics || !interests) return;
 
     const nextDisplayName = displayName.trim();
     if (nextDisplayName.length < 2) {
@@ -225,7 +234,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
   }
 
   async function saveContacts(contacts: ProfileContactsValue) {
-    if (busy || !interests) return;
+    if (busy || savingBasics || !interests) return;
     setBusy(true);
     try {
       await request("/me/profile", "PATCH", profileContactsUpdatePayload({
@@ -244,7 +253,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
 
   async function updateEventHistoryVisibility(showEventHistory: boolean) {
     const nextDisplayName = displayName.trim();
-    if (busy || loading || loadError || !interests || nextDisplayName.length < 2) {
+    if (busy || savingBasics || loading || loadError || !interests || nextDisplayName.length < 2) {
       setSaveError("Сначала укажите имя и загрузите интересы профиля.");
       return;
     }
@@ -286,9 +295,9 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
 
   return (
     <div className={styles.profilePage}>
-      <div className={styles.profile} aria-busy={loading || busy}>
+      <div className={styles.profile} aria-busy={loading || busy || savingBasics}>
         <section className={styles.identity} aria-label="Данные аккаунта">
-          <span className={styles.avatar} aria-hidden="true">{user.displayName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
+          <ProfileAvatar className={styles.avatar} name={user.displayName} url={avatarUrl} />
           <div><strong>{displayName}</strong><span>{user.email}</span></div>
         </section>
 
@@ -304,6 +313,21 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
           ))}
         </nav>
 
+        {interests && !loadError && (
+          <div className={styles.profileBasics} hidden={section !== "profile"}>
+            <ProfileBasicsEditor
+              key={user.id}
+              userId={user.id}
+              initialBio={initialBio}
+              avatarUrl={avatarUrl}
+              onAvatarSaved={setAvatarUrl}
+              busy={busy || savingBasics}
+              saving={savingBasics}
+              onBusyChange={setSavingBasics}
+              onUnauthorized={() => onUser(null)}
+            />
+          </div>
+        )}
         {section === "profile" && <>
         <form className={styles.profileForm} onSubmit={saveProfile} aria-labelledby="profile-section-title">
           <div className={styles.sectionHeading}>
@@ -361,18 +385,18 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
                 setSaved(false);
                 setSaveError("");
               }}
-              disabled={!interests || loading || busy}
+              disabled={!interests || loading || busy || savingBasics}
             />
             <span><strong>Показывать интересы в профиле</strong><small>По умолчанию их видите только вы.</small></span>
           </label>
 
           {saveError && <p className={styles.error} role="alert">{saveError}</p>}
           {saved && <p className={styles.success} role="status">Изменения сохранены.</p>}
-          <button className={styles.primary} type="submit" disabled={!interests || loading || busy}>
+          <button className={styles.primary} type="submit" disabled={!interests || loading || busy || savingBasics}>
             {busy ? "Сохраняем…" : "Сохранить изменения"}
           </button>
         </form>
-        <div className={styles.profileContactsSection}>
+        <div className={styles.profileContactsSection} inert={savingBasics}>
           <ProfileContactsSection value={profileContacts} onSave={saveContacts} isSaving={busy || loading || !interests} />
         </div>
         <section className={styles.historySettings} aria-labelledby="profile-history-title">
@@ -385,7 +409,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
               type="checkbox"
               name="showEventHistoryOnProfile"
               checked={showEventHistoryOnProfile}
-              disabled={loading || busy || Boolean(loadError)}
+              disabled={loading || busy || savingBasics || Boolean(loadError)}
               onChange={(event) => void updateEventHistoryVisibility(event.target.checked)}
             />
             <span><strong>Показывать историю в публичном профиле</strong><small>По умолчанию история скрыта.</small></span>
@@ -400,7 +424,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
         </>}
         <footer className={styles.profileFooter}>
           {section !== "profile" && <button className={styles.signOut} type="button" onClick={() => setSection("profile")}>Настройки профиля</button>}
-          <button className={styles.signOut} type="button" disabled={busy} onClick={() => void signOut()}>
+          <button className={styles.signOut} type="button" disabled={busy || savingBasics} onClick={() => void signOut()}>
             {busy ? "Подождите…" : "Выйти из аккаунта"}
           </button>
         </footer>
