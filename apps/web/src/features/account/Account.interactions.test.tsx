@@ -149,6 +149,32 @@ describe("фото и описание профиля", () => {
     expect(init.body.get("file")).toBe(file);
     expect(revoke).toHaveBeenCalledWith("blob:preview");
     expect(description.form!.querySelector("img")?.src).toContain(avatarUrl);
+    expect(description.form!.textContent).toContain("Изменения сохранены");
+  });
+
+  it("показывает ошибку ограничений сервера и оставляет выбранное фото для повтора", async () => {
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = () => "blob:preview";
+      static revokeObjectURL = vi.fn();
+    });
+    const { fetchMock, description, save } = await openEditor(null);
+    const input = description.form!.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(["photo"], "avatar.png", { type: "image/png" });
+    Object.defineProperty(input, "files", { value: [file] });
+    act(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ token: "csrf" }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ title: "Payload too large" }), {
+        status: 413,
+        headers: { "Content-Type": "application/json" },
+      }));
+
+    await act(async () => save.click());
+
+    expect(description.form!.querySelector('[role="alert"]')?.textContent)
+      .toContain("Выберите другое фото в формате JPEG, PNG или WebP до 5 МБ.");
+    expect(description.form!.querySelector("img")?.src).toBe("blob:preview");
+    expect(save.disabled).toBe(false);
+    expect(description.form!.textContent).not.toContain("Изменения сохранены");
   });
 
   it("считает символы Unicode и обрабатывает завершение сессии", async () => {
