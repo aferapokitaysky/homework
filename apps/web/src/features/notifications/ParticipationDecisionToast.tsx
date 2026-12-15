@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Check, WifiOff, X } from "lucide-react";
 import { connectParticipationDecisionNotifications } from "./participationDecisionConnection";
 import type { ParticipationDecision } from "./participationDecision";
 import styles from "./ParticipationDecisionToast.module.css";
@@ -44,10 +45,10 @@ export function ParticipationDecisionToast({ userId, onDecision }: Props) {
 }
 
 export function DecisionToastView({ text, decision }: { text: string; decision?: ParticipationDecision["decision"] }) {
-  const approved = decision === "Approved";
+  const StatusIcon = decision === "Approved" ? Check : decision === "Rejected" ? X : WifiOff;
   return (
     <div className={styles.toast} role="status" aria-live="polite" aria-atomic="true">
-      <span className={`${styles.indicator} ${approved ? styles.approved : styles.rejected}`} aria-hidden="true" />
+      <StatusIcon className={styles.statusIcon} aria-hidden="true" />
       <span>{text}</span>
     </div>
   );

@@ -46,8 +46,8 @@
 }
 
 .buttonPrimary {
-  border-color: var(--forest);
-  background: var(--forest);
+  border-color: var(--accent);
+  background: var(--accent);
   color: white;
 }
 
@@ -71,7 +71,7 @@
 
 .eyebrow {
   margin: 0;
-  color: var(--forest);
+  color: var(--accent);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: .08em;
@@ -128,7 +128,7 @@
   padding: 7px 10px;
   border-radius: 999px;
   background: #e9f2ec;
-  color: var(--forest);
+  color: var(--accent);
   font-size: 12px;
   font-weight: 750;
 }
