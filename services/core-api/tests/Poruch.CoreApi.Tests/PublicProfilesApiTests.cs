@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.TestHost;
+using ImageMagick;
 using Poruch.CoreApi.Domain;
 using Poruch.CoreApi.Infrastructure;
 
@@ -18,14 +21,23 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
     {
         Environment.SetEnvironmentVariable("ConnectionStrings__Postgres", fixture.ConnectionString);
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:Postgres"] = fixture.ConnectionString,
                     ["Cors:AllowedOrigins:0"] = "http://localhost",
                     ["Internal:ServiceToken"] = "test-service-token"
-                })));
+                }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAvatarObjectStore>();
+                services.AddSingleton<IAvatarObjectStore>(AvatarStore);
+            });
+        });
     }
+
+    private readonly FakeAvatarObjectStore AvatarStore = new();
 
     [Fact]
     public async Task InterestsArePrivateUntilOwnerOptsInAndProfileContainsOnlyAllowedFields()
@@ -37,6 +49,7 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
 
         using var defaultProfile = await owner.GetAsync("/api/v1/me/profile");
         Assert.Equal(HttpStatusCode.OK, defaultProfile.StatusCode);
+        Assert.True(defaultProfile.Headers.CacheControl?.NoStore);
         using var defaultJson = JsonDocument.Parse(await defaultProfile.Content.ReadAsStringAsync());
         Assert.False(defaultJson.RootElement.GetProperty("showInterestsOnProfile").GetBoolean());
 
@@ -48,6 +61,7 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
 
         using var hiddenResponse = await viewer.GetAsync($"/api/v1/users/{ownerId}/profile");
         Assert.Equal(HttpStatusCode.OK, hiddenResponse.StatusCode);
+        Assert.True(hiddenResponse.Headers.CacheControl?.NoStore);
         using var hiddenJson = JsonDocument.Parse(await hiddenResponse.Content.ReadAsStringAsync());
         var hidden = hiddenJson.RootElement;
         Assert.Equal(ownerId, hidden.GetProperty("id").GetGuid());
@@ -134,6 +148,9 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         await Register(owner, "profile-validation");
         var csrf = await Csrf(owner);
 
+        using var emptyPatch = await Patch(owner, "/api/v1/me/profile", new { }, csrf);
+        Assert.Equal(HttpStatusCode.BadRequest, emptyPatch.StatusCode);
+
         using var whitespaceName = await Patch(owner, "/api/v1/me/profile", new
         {
             displayName = "  ",
@@ -197,6 +214,16 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal("+380501234567", ownerProfile.GetProperty("phone").GetString());
         Assert.Equal("@meet_user", ownerProfile.GetProperty("telegram").GetString());
 
+        using var updateEmailOnly = await Patch(owner, "/api/v1/me/profile", new
+        {
+            contacts = new { contactEmail = "updated@example.test" }
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, updateEmailOnly.StatusCode);
+        var updatedContacts = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.Equal("updated@example.test", updatedContacts.GetProperty("contactEmail").GetString());
+        Assert.Equal("+380501234567", updatedContacts.GetProperty("phone").GetString());
+        Assert.Equal("@meet_user", updatedContacts.GetProperty("telegram").GetString());
+
         var friendId = await CurrentUserId(friend);
         using var request = await Post(owner, $"/api/v1/users/{friendId}/friend-requests", await Csrf(owner));
         Assert.Equal(HttpStatusCode.Created, request.StatusCode);
@@ -214,11 +241,21 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal(HttpStatusCode.OK, enableContacts.StatusCode);
 
         await AssertContactsHidden(outsider, ownerId);
-        await AssertContactsVisible(friend, ownerId, "meet@example.test", "+380501234567", "@meet_user");
+        await AssertContactsVisible(friend, ownerId, "updated@example.test", "+380501234567", "@meet_user");
 
         using var removed = await Send(owner, HttpMethod.Delete, $"/api/v1/users/{friendId}/friend", await Csrf(owner));
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
         await AssertContactsHidden(friend, ownerId);
+
+        using var clearEmail = await Patch(owner, "/api/v1/me/profile", new
+        {
+            contacts = new { contactEmail = (string?)null }
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, clearEmail.StatusCode);
+        var clearedEmail = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.Null(clearedEmail.GetProperty("contactEmail").GetString());
+        Assert.Equal("+380501234567", clearedEmail.GetProperty("phone").GetString());
+        Assert.Equal("@meet_user", clearedEmail.GetProperty("telegram").GetString());
     }
 
     [Fact]
@@ -455,6 +492,127 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         Assert.Null(profile.GetProperty("telegram").GetString());
     }
 
+    [Fact]
+    public async Task BioIsPlainTextLimitedTo280UnicodeCharactersAndIncludedInPublicProfile()
+    {
+        using var owner = CreateClient();
+        using var viewer = CreateClient();
+        var userId = await Register(owner, "profile-bio");
+        await Register(viewer, "profile-bio-viewer");
+        var bio = string.Concat(Enumerable.Repeat("🙂", 280));
+
+        using var valid = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = new[] { "Music" },
+            showInterestsOnProfile = true,
+            showEventHistoryOnProfile = true,
+            bio
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        Assert.True(valid.Headers.CacheControl?.NoStore);
+        using var validJson = JsonDocument.Parse(await valid.Content.ReadAsStringAsync());
+        Assert.Equal(bio, validJson.RootElement.GetProperty("bio").GetString());
+        Assert.Null(validJson.RootElement.GetProperty("avatarUrl").GetString());
+
+        using var partialUpdate = await Patch(owner, "/api/v1/me/profile", new { bio = "A short update" }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, partialUpdate.StatusCode);
+        using var partialJson = JsonDocument.Parse(await partialUpdate.Content.ReadAsStringAsync());
+        Assert.Equal("Test participant", partialJson.RootElement.GetProperty("displayName").GetString());
+        Assert.Equal(new[] { "Music" }, partialJson.RootElement.GetProperty("interests").EnumerateArray()
+            .Select(item => item.GetString()).ToArray());
+        Assert.True(partialJson.RootElement.GetProperty("showInterestsOnProfile").GetBoolean());
+        Assert.True(partialJson.RootElement.GetProperty("showEventHistoryOnProfile").GetBoolean());
+        Assert.Equal("A short update", partialJson.RootElement.GetProperty("bio").GetString());
+
+        using var tooLong = await Patch(owner, "/api/v1/me/profile", new
+        {
+            displayName = "Test participant",
+            interests = Array.Empty<string>(),
+            bio = bio + "🙂"
+        }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+
+        var publicProfile = await ReadProfile(viewer, $"/api/v1/users/{userId}/profile");
+        Assert.Equal("A short update", publicProfile.GetProperty("bio").GetString());
+        Assert.Equal(JsonValueKind.Null, publicProfile.GetProperty("avatarUrl").ValueKind);
+
+        using var clearBio = await Patch(owner, "/api/v1/me/profile", new { bio = "" }, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, clearBio.StatusCode);
+        using var clearedJson = JsonDocument.Parse(await clearBio.Content.ReadAsStringAsync());
+        Assert.Equal(JsonValueKind.Null, clearedJson.RootElement.GetProperty("bio").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("Png", "image/png", "photo.png")]
+    [InlineData("Jpeg", "image/jpeg", "photo.jpg")]
+    [InlineData("WebP", "image/webp", "photo.webp")]
+    public async Task AvatarUploadNormalizesImageAndIsServedOnlyThroughNoStoreApiRoute(
+        string formatName, string contentType, string fileName)
+    {
+        using var owner = CreateClient();
+        using var viewer = CreateClient();
+        var userId = await Register(owner, "profile-avatar");
+        await Register(viewer, "profile-avatar-viewer");
+        var source = CreateImage(900, 450, Enum.Parse<MagickFormat>(formatName, ignoreCase: true));
+
+        using var upload = await UploadAvatar(owner, source, $"my-location-{fileName}", contentType, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        using var uploadJson = JsonDocument.Parse(await upload.Content.ReadAsStringAsync());
+        var avatarUrl = uploadJson.RootElement.GetProperty("avatarUrl").GetString();
+        Assert.Equal($"/api/v1/users/{userId:D}/avatar", avatarUrl);
+        var stored = Assert.Single(AvatarStore.Objects);
+        Assert.StartsWith($"avatars/{userId:D}/", stored.Key, StringComparison.Ordinal);
+        Assert.EndsWith(".webp", stored.Key, StringComparison.Ordinal);
+        Assert.DoesNotContain("my-location-photo", stored.Key, StringComparison.Ordinal);
+        Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(stored.Value, 0, 4));
+        Assert.Equal("WEBP", System.Text.Encoding.ASCII.GetString(stored.Value, 8, 4));
+        using (var output = new MagickImage(stored.Value))
+        {
+            Assert.Equal(512u, output.Width);
+            Assert.Equal(256u, output.Height);
+        }
+
+        using var anonymous = factory.CreateClient();
+        using var anonymousRead = await anonymous.GetAsync(avatarUrl);
+        Assert.Equal(HttpStatusCode.OK, anonymousRead.StatusCode);
+        Assert.Equal("no-store", anonymousRead.Headers.CacheControl?.ToString());
+        Assert.Equal(stored.Value, await anonymousRead.Content.ReadAsByteArrayAsync());
+
+        using var publicRead = await viewer.GetAsync(avatarUrl);
+        Assert.Equal(HttpStatusCode.OK, publicRead.StatusCode);
+        Assert.Equal("image/webp", publicRead.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("no-store", publicRead.Headers.CacheControl?.ToString());
+        Assert.Equal(stored.Value, await publicRead.Content.ReadAsByteArrayAsync());
+
+        using var publicProfile = await GetProfile(viewer, userId);
+        using var profileJson = JsonDocument.Parse(await publicProfile.Content.ReadAsStringAsync());
+        Assert.Equal(avatarUrl, profileJson.RootElement.GetProperty("avatarUrl").GetString());
+
+        using var remove = await Send(owner, HttpMethod.Delete, "/api/v1/me/profile/avatar", await Csrf(owner));
+        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+        Assert.Empty(AvatarStore.Objects);
+        using var missing = await viewer.GetAsync(avatarUrl);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+
+        var ownerProfile = await ReadProfile(owner, "/api/v1/me/profile");
+        Assert.Null(ownerProfile.GetProperty("avatarUrl").GetString());
+    }
+
+    [Fact]
+    public async Task AvatarUploadRejectsInvalidContentAndFilesAboveFiveMegabytes()
+    {
+        using var owner = CreateClient();
+        await Register(owner, "profile-avatar-invalid");
+        var csrf = await Csrf(owner);
+        using var invalid = await UploadAvatar(owner, "not an image"u8.ToArray(), "photo.png", "image/png", csrf);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        using var oversized = await UploadAvatar(owner, new byte[5 * 1024 * 1024 + 1], "photo.png", "image/png", csrf);
+        Assert.Equal(HttpStatusCode.BadRequest, oversized.StatusCode);
+        Assert.Empty(AvatarStore.Objects);
+    }
+
     private HttpClient CreateClient() => factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
 
     private static async Task<JsonElement> ReadProfile(HttpClient client, string path)
@@ -581,6 +739,24 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
     private static Task<HttpResponseMessage> Post(HttpClient client, string path, object body, string token) =>
         Send(client, HttpMethod.Post, path, token, body);
 
+    private static async Task<HttpResponseMessage> UploadAvatar(
+        HttpClient client, byte[] bytes, string fileName, string contentType, string token)
+    {
+        using var content = new MultipartFormDataContent();
+        var image = new ByteArrayContent(bytes);
+        image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        content.Add(image, "file", fileName);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/me/profile/avatar") { Content = content };
+        request.Headers.Add("X-CSRF-TOKEN", token);
+        return await client.SendAsync(request);
+    }
+
+    private static byte[] CreateImage(int width, int height, MagickFormat format)
+    {
+        using var image = new MagickImage(new MagickColor("#2A66D9"), (uint)width, (uint)height);
+        return image.ToByteArray(format);
+    }
+
     private static Task<HttpResponseMessage> Patch(HttpClient client, string path, object body, string token) =>
         Send(client, HttpMethod.Patch, path, token, body);
 
@@ -593,4 +769,26 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
     }
 
     public void Dispose() => factory.Dispose();
+}
+
+internal sealed class FakeAvatarObjectStore : IAvatarObjectStore
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> objects = new();
+
+    public IReadOnlyCollection<KeyValuePair<string, byte[]>> Objects => objects.ToArray();
+
+    public Task PutAsync(string key, byte[] content, CancellationToken cancellationToken)
+    {
+        objects[key] = content.ToArray();
+        return Task.CompletedTask;
+    }
+
+    public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken) =>
+        Task.FromResult(objects.TryGetValue(key, out var content) ? content.ToArray() : null);
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        objects.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
 }

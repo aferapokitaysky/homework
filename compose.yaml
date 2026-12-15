@@ -61,6 +61,28 @@ services:
       - backend
     restart: unless-stopped
 
+  garage:
+    build:
+      context: ./infra/garage
+      dockerfile: Dockerfile
+    environment:
+      GARAGE_S3_ACCESS_KEY: ${GARAGE_S3_ACCESS_KEY:?Set GARAGE_S3_ACCESS_KEY in .env}
+      GARAGE_S3_SECRET_KEY: ${GARAGE_S3_SECRET_KEY:?Set GARAGE_S3_SECRET_KEY in .env}
+      GARAGE_S3_BUCKET: ${GARAGE_S3_BUCKET:-poruch-avatars}
+    volumes:
+      - ./infra/garage:/opt/garage:ro
+      - garage_metadata:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - backend
+    restart: unless-stopped
+
   core-api:
     build:
       context: ./services/core-api
@@ -83,12 +105,19 @@ services:
       RabbitMQ__Username: ${RABBITMQ_USER}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
       RabbitMQ__Enabled: "true"
+      AvatarStorage__Endpoint: http://garage:3900
+      AvatarStorage__Bucket: ${GARAGE_S3_BUCKET:-poruch-avatars}
+      AvatarStorage__AccessKey: ${GARAGE_S3_ACCESS_KEY:?Set GARAGE_S3_ACCESS_KEY in .env}
+      AvatarStorage__SecretKey: ${GARAGE_S3_SECRET_KEY:?Set GARAGE_S3_SECRET_KEY in .env}
+      AvatarStorage__Region: garage
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      garage:
         condition: service_healthy
     volumes:
       - core_api_data_protection:/var/lib/poruch/data-protection
@@ -253,6 +282,8 @@ volumes:
   redis_data:
   rabbitmq_data:
   core_api_data_protection:
+  garage_metadata:
+  garage_data:
 
 networks:
   edge:

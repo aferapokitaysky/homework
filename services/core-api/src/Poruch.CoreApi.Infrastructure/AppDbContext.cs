@@ -29,6 +29,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(user => user.DisplayName).HasMaxLength(80).IsRequired();
+            entity.Property(user => user.Bio).HasMaxLength(280);
+            entity.Property(user => user.AvatarObjectKey).HasMaxLength(128);
             entity.Property(user => user.Interests).HasColumnType("text[]").IsRequired();
             entity.Property(user => user.ShowInterestsOnProfile).HasDefaultValue(false).IsRequired();
             entity.Property(user => user.ShowEventHistoryOnProfile).HasDefaultValue(false).IsRequired();
