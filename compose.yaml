@@ -93,15 +93,12 @@ services:
       DataProtection__KeysPath: /var/lib/poruch/data-protection
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
-      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
-      Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
-      Google__Origin: ${PUBLIC_ORIGIN:-http://localhost:${GATEWAY_PORT:-8080}}
       BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       Jwt__SigningPrivateKeyPem: ${JWT_SIGNING_PRIVATE_KEY_PEM:-}
       Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
-      Google__Origin: ${PUBLIC_ORIGIN:-http://localhost:8080}
+      Google__Origin: ${PUBLIC_ORIGIN:-http://localhost:${GATEWAY_PORT:-8080}}
       ForwardedHeaders__KnownProxies__0: ${GATEWAY_BACKEND_IP:-172.30.0.10}
       Internal__ServiceToken: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
       AI_SERVICE_URL: http://ai:8000
