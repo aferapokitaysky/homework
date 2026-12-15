@@ -101,6 +101,12 @@ function parsePublicReview(value: unknown): PublicEventReview | null {
   return { id, userId, displayName, eventRating: eventRating as number, organizerRating: organizerRating as number, comment, createdAt };
 }
 
+export function parsePublicEventRating(value: unknown): PublicEventRatingSummary | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  return parseRatingSummary(record.eventRatingAverage, record.eventRatingCount);
+}
+
 function parseRatingSummary(averageValue: unknown, countValue: unknown): PublicEventRatingSummary {
   const count = typeof countValue === "number" && Number.isSafeInteger(countValue) && countValue >= 0 ? countValue : 0;
   const average = typeof averageValue === "number" && Number.isFinite(averageValue) && averageValue >= 1 && averageValue <= 5
