@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Auth, isRegistrationPasswordValid, ProfileView } from "./Account";
+import { Auth, isRegistrationPasswordValid, profileHistoryVisibilityPayload, ProfileView } from "./Account";
 
 const user = {
   id: "user-1",
@@ -31,6 +31,15 @@ describe("экран входа и регистрации", () => {
 });
 
 describe("профиль пользователя", () => {
+  it("отправляет обязательные поля профиля вместе с настройкой истории", () => {
+    expect(profileHistoryVisibilityPayload(" Данило ", ["Music", "Sport"], false, true)).toEqual({
+      displayName: " Данило ",
+      interests: ["Music", "Sport"],
+      showInterestsOnProfile: false,
+      showEventHistoryOnProfile: true,
+    });
+  });
+
   it("показывает состояния аккаунта и сохраняет приватность интересов при загрузке", () => {
     const html = renderToStaticMarkup(
       <ProfileView user={user} onUser={vi.fn()} onOpenPublicProfile={vi.fn()} />,
