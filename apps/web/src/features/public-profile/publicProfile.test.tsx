@@ -11,6 +11,10 @@ const profileBase = {
   friendshipStatus: "None" as const,
   organizerRatingAverage: null,
   organizerRatingCount: 0,
+  contactEmail: null,
+  phone: null,
+  telegram: null,
+  eventHistory: null,
 };
 
 describe("public profile API mapping", () => {
@@ -28,6 +32,37 @@ describe("public profile API mapping", () => {
     expect(publicProfilePath("user/14")).toBe("/users/user%2F14/profile");
   });
 
+  it("treats absent or hidden contacts as unavailable and exposes only values returned by the API", () => {
+    const missing = parsePublicProfile({
+      id: profileBase.id,
+      displayName: profileBase.displayName,
+      interests: null,
+      isFollowing: false,
+      friendshipStatus: "None",
+      organizerRatingAverage: null,
+      organizerRatingCount: 0,
+      eventHistory: null,
+    });
+    expect(missing).toMatchObject({ contactEmail: null, phone: null, telegram: null });
+
+    const visible = parsePublicProfile({
+      ...profileBase,
+      contactEmail: "events@example.test",
+      phone: "+380501234567",
+      telegram: "@danilo_events",
+      email: "login@example.test",
+    });
+    const html = renderToStaticMarkup(<PublicProfileCard profile={visible} busy={false} error="" onAction={vi.fn()} />);
+    expect(html).toContain("events@example.test");
+    expect(html).toContain("+380501234567");
+    expect(html).toContain("@danilo_events");
+    expect(html).not.toContain("login@example.test");
+
+    const hiddenHtml = renderToStaticMarkup(<PublicProfileCard profile={profileBase} busy={false} error="" onAction={vi.fn()} />);
+    expect(hiddenHtml).not.toContain('id="public-profile-contacts"');
+    expect(hiddenHtml).toContain("Владелец скрыл историю мероприятий.");
+  });
+
   it("rejects malformed responses instead of guessing a friendship state", () => {
     expect(() => parsePublicProfile({ ...profileBase, friendshipStatus: "Blocked" })).toThrow("Некорректный профиль.");
     expect(() => parsePublicProfile({ ...profileBase, isFollowing: "false" })).toThrow("Некорректный профиль.");
@@ -40,7 +75,36 @@ describe("public profile API mapping", () => {
     expect(() => parsePublicProfile({ ...profileBase, organizerRatingCount: 1.5 })).toThrow("Некорректный профиль.");
   });
 
-  it("includes the owner visibility choice in the profile PATCH payload", () => {
+  it("keeps a visible empty history distinct from a hidden history and describes approved requests accurately", () => {
+    const emptyHtml = renderToStaticMarkup(
+      <PublicProfileCard profile={{ ...profileBase, eventHistory: [] }} busy={false} error="" onAction={vi.fn()} />,
+    );
+    expect(emptyHtml).toContain("Пока нет прошедших публичных мероприятий.");
+
+    const event = {
+      eventId: "event-1",
+      slug: "board-games-event-1",
+      title: "Вечер настольных игр",
+      category: "games",
+      startsAt: "2026-12-10T18:00:00Z",
+      role: "Participant" as const,
+    };
+    const participantHtml = renderToStaticMarkup(
+      <PublicProfileCard profile={{ ...profileBase, eventHistory: [event] }} busy={false} error="" onAction={vi.fn()} />,
+    );
+    expect(participantHtml).toContain('href="/events/board-games-event-1"');
+    expect(participantHtml).toContain("Подтверждённая заявка");
+    expect(participantHtml).not.toContain("Посетил");
+  });
+
+  it("rejects missing or malformed event history instead of treating it as hidden", () => {
+    const { eventHistory, ...legacyResponse } = profileBase;
+    expect(eventHistory).toBeNull();
+    expect(() => parsePublicProfile(legacyResponse)).toThrow("Некорректный профиль.");
+    expect(() => parsePublicProfile({ ...profileBase, eventHistory: [{ title: "Без роли" }] })).toThrow("Некорректный профиль.");
+  });
+
+  it("сохраняет базовые поля профиля без сброса контактов", () => {
     expect(profileUpdatePayload("Данило", ["music"], true)).toEqual({
       displayName: "Данило",
       interests: ["music"],

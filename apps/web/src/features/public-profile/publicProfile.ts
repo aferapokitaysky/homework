@@ -1,6 +1,14 @@
 export const friendshipStatuses = ["None", "PendingIncoming", "PendingOutgoing", "Accepted"] as const;
 
 export type FriendshipStatus = typeof friendshipStatuses[number];
+export type PublicProfileEventHistoryItem = {
+  eventId: string;
+  slug: string;
+  title: string;
+  category: string;
+  startsAt: string;
+  role: "Organizer" | "Participant";
+};
 export type PublicProfile = {
   id: string;
   displayName: string;
@@ -9,6 +17,10 @@ export type PublicProfile = {
   friendshipStatus: FriendshipStatus;
   organizerRatingAverage: number | null;
   organizerRatingCount: number;
+  contactEmail: string | null;
+  phone: string | null;
+  telegram: string | null;
+  eventHistory: PublicProfileEventHistoryItem[] | null;
 };
 
 export type PublicProfileAction = {
@@ -42,7 +54,11 @@ export function parsePublicProfile(value: unknown): PublicProfile {
     (profile.organizerRatingAverage !== null &&
       (typeof profile.organizerRatingAverage !== "number" || !Number.isFinite(profile.organizerRatingAverage) ||
         profile.organizerRatingAverage < 1 || profile.organizerRatingAverage > 5)) ||
-    typeof profile.organizerRatingCount !== "number" || !Number.isInteger(profile.organizerRatingCount) || profile.organizerRatingCount < 0
+    typeof profile.organizerRatingCount !== "number" || !Number.isInteger(profile.organizerRatingCount) || profile.organizerRatingCount < 0 ||
+    (profile.contactEmail !== undefined && profile.contactEmail !== null && typeof profile.contactEmail !== "string") ||
+    (profile.phone !== undefined && profile.phone !== null && typeof profile.phone !== "string") ||
+    (profile.telegram !== undefined && profile.telegram !== null && typeof profile.telegram !== "string") ||
+    (profile.eventHistory !== null && (!Array.isArray(profile.eventHistory) || !profile.eventHistory.every(isEventHistoryItem)))
   ) {
     throw new Error("Некорректный профиль.");
   }
@@ -55,7 +71,22 @@ export function parsePublicProfile(value: unknown): PublicProfile {
     friendshipStatus: profile.friendshipStatus as FriendshipStatus,
     organizerRatingAverage: profile.organizerRatingAverage as number | null,
     organizerRatingCount: profile.organizerRatingCount as number,
+    contactEmail: typeof profile.contactEmail === "string" ? profile.contactEmail : null,
+    phone: typeof profile.phone === "string" ? profile.phone : null,
+    telegram: typeof profile.telegram === "string" ? profile.telegram : null,
+    eventHistory: profile.eventHistory as PublicProfileEventHistoryItem[] | null,
   };
+}
+
+function isEventHistoryItem(value: unknown): value is PublicProfileEventHistoryItem {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.eventId === "string" && item.eventId.length > 0 &&
+    typeof item.slug === "string" && item.slug.length > 0 &&
+    typeof item.title === "string" && item.title.trim().length > 0 &&
+    typeof item.category === "string" &&
+    typeof item.startsAt === "string" && Number.isFinite(Date.parse(item.startsAt)) &&
+    (item.role === "Organizer" || item.role === "Participant");
 }
 
 export function publicProfileActions(profile: PublicProfile): PublicProfileAction[] {

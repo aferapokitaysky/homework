@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Auth, isRegistrationPasswordValid, Profile } from "./Account";
+import { Auth, isRegistrationPasswordValid, ProfileView } from "./Account";
 
 const user = {
   id: "user-1",
@@ -33,7 +33,7 @@ describe("экран входа и регистрации", () => {
 describe("профиль пользователя", () => {
   it("показывает состояния аккаунта и сохраняет приватность интересов при загрузке", () => {
     const html = renderToStaticMarkup(
-      <Profile user={user} close={vi.fn()} onUser={vi.fn()} onOpenPublicProfile={vi.fn()} />,
+      <ProfileView user={user} onUser={vi.fn()} onOpenPublicProfile={vi.fn()} />,
     );
 
     expect(html).toContain("danilo@example.test");
@@ -44,7 +44,16 @@ describe("профиль пользователя", () => {
     expect(html).toContain("Личные данные");
     expect(html).toContain("Email используется для входа и остаётся приватным.");
     expect(html).toContain("По умолчанию их видите только вы.");
-    expect(html).toContain('aria-current="page"');
+    expect(html).toContain("Email для входа в аккаунт здесь не меняется.");
+    expect(html).toContain("Только принятым друзьям и подтверждённым участникам моих опубликованных публичных событий.");
+    expect(html).toContain("Показывать историю в публичном профиле");
+    expect(html).toContain("По умолчанию история скрыта.");
+    expect(html).toContain('id="profile-contact-email"');
+    expect(html).toContain('name="contactPhone"');
+    expect(html).toContain('name="contactTelegram"');
+    expect(html).not.toMatch(/name="showContactsToFriendsAndParticipants" checked=""/);
+    expect(html).not.toMatch(/name="showEventHistoryOnProfile" checked=""/);
+    expect(html).toContain('aria-pressed="true"');
     expect(html).not.toMatch(/type="checkbox" checked=""/);
   });
 });

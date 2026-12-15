@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { errorText } from "@/lib/http";
 import styles from "./ProfileContactsSection.module.css";
 
 export type ProfileContactsValue = {
@@ -27,6 +28,8 @@ export function normalizeProfileContacts(value: ProfileContactsValue): ProfileCo
 
 export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
   const [draft, setDraft] = useState(value);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     setDraft(value);
@@ -37,10 +40,23 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
     value.showContactsToFriendsAndParticipants,
   ]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSaving) return;
-    void onSave(normalizeProfileContacts(draft));
+    setSaved(false);
+    setError("");
+    try {
+      await onSave(normalizeProfileContacts(draft));
+      setSaved(true);
+    } catch (cause) {
+      setError(errorText(cause));
+    }
+  }
+
+  function updateDraft(next: ProfileContactsValue) {
+    setDraft(next);
+    setSaved(false);
+    setError("");
   }
 
   return (
@@ -50,7 +66,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
         <p>Добавьте способы связи. Email для входа в аккаунт здесь не меняется.</p>
       </div>
 
-      <form className={styles.form} onSubmit={submit} aria-busy={isSaving}>
+      <form className={styles.form} onSubmit={(event) => void submit(event)} aria-busy={isSaving}>
         <label className={styles.field} htmlFor="profile-contact-email">
           Контактный email
           <input
@@ -60,7 +76,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
             autoComplete="email"
             maxLength={254}
             value={draft.contactEmail}
-            onChange={(event) => setDraft({ ...draft, contactEmail: event.target.value })}
+            onChange={(event) => updateDraft({ ...draft, contactEmail: event.target.value })}
           />
         </label>
 
@@ -77,7 +93,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
             placeholder="+380501234567"
             title="Введите номер в международном формате, например +380501234567"
             value={draft.contactPhone}
-            onChange={(event) => setDraft({ ...draft, contactPhone: event.target.value })}
+            onChange={(event) => updateDraft({ ...draft, contactPhone: event.target.value })}
           />
           <small>Международный формат, например +380501234567.</small>
         </label>
@@ -96,7 +112,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
               placeholder="username"
               title="Имя пользователя Telegram: от 5 до 32 символов, начиная с буквы"
               value={draft.contactTelegram}
-              onChange={(event) => setDraft({ ...draft, contactTelegram: event.target.value })}
+              onChange={(event) => updateDraft({ ...draft, contactTelegram: event.target.value })}
             />
           </span>
           <small>Укажите имя пользователя, например username.</small>
@@ -108,7 +124,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
             name="showContactsToFriendsAndParticipants"
             type="checkbox"
             checked={draft.showContactsToFriendsAndParticipants}
-            onChange={(event) => setDraft({ ...draft, showContactsToFriendsAndParticipants: event.target.checked })}
+            onChange={(event) => updateDraft({ ...draft, showContactsToFriendsAndParticipants: event.target.checked })}
           />
           <span className={styles.checkboxMark} aria-hidden="true" />
           <span className={styles.privacyText}>
@@ -120,6 +136,9 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
         <p className={styles.privacyNote}>
           Контакты скрыты по умолчанию. Подписка, заявка на участие и участие в приватном или отменённом событии доступа не дают.
         </p>
+
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {saved && <p className={styles.success} role="status">Контакты сохранены.</p>}
 
         <div className={styles.actions}>
           <button className={styles.saveButton} type="submit" disabled={isSaving}>
