@@ -73,6 +73,7 @@ export function EventExplorer() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [reviewRefreshKey, setReviewRefreshKey] = useState(0);
   const [publicProfileId, setPublicProfileId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<LocalEvent | undefined>();
@@ -563,7 +564,10 @@ export function EventExplorer() {
         <footer className="page-footer"><span>Поруч · события рядом</span><span>© {new Date().getFullYear()}</span></footer>
       </section>
 
-      {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} />}
+      {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} onReviewRequested={() => {
+        setProfileOpen(true);
+        setReviewRefreshKey((key) => key + 1);
+      }} />}
 
       <dialog
         ref={detailDialogRef}
@@ -662,7 +666,7 @@ export function EventExplorer() {
 
       {authOpen && <Auth initialError={authError} close={closeAuth} onUser={(nextUser) => { setUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вы вошли в аккаунт."); }} />}
       {reportEventId && <ReportDialog eventId={reportEventId} close={() => setReportEventId(null)} onSubmitted={() => { setReportEventId(null); setStatusMessage("Жалоба отправлена модераторам."); }} />}
-      {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser} onOpenPublicProfile={(userId)=>{setProfileOpen(false);setPublicProfileId(userId)}}/>}
+      {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={setUser} onOpenPublicProfile={(userId)=>{setProfileOpen(false);setPublicProfileId(userId)}} reviewRefreshKey={reviewRefreshKey}/>}
       {publicProfileId&&<PublicProfileDialog userId={publicProfileId} close={()=>setPublicProfileId(null)}/>}
       {user&&editorOpen&&<EventEditor event={editingEvent} close={()=>{setEditorOpen(false);setEditingEvent(undefined)}} save={event=>{setEvents(current=>editingEvent?current.map(item=>item.id===event.id?event:item):[event,...current]);setEditorOpen(false);setEditingEvent(undefined);setStatusMessage(editingEvent?"Событие обновлено.":"Событие опубликовано.")}}/>}
       {adminOpen&&<AdminPanel close={()=>setAdminOpen(false)}/>}

@@ -1,6 +1,20 @@
 .toast { position: fixed; z-index: 80; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; min-height: 52px; max-width: min(28rem, calc(100vw - 2rem)); padding: 12px 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: 0 12px 34px #17212b24; font-size: 14px; font-weight: 600; animation: enter .18s ease-out; }
 .statusIcon { width: 18px; height: 18px; flex: 0 0 auto; color: var(--accent); }
 
+.reviewAction {
+  flex: 0 0 auto;
+  padding: .45rem .65rem;
+  color: #26352d;
+  background: #fff;
+  border: 0;
+  border-radius: .55rem;
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+
+.reviewAction:focus-visible { outline: 2px solid #9ed8a5; outline-offset: 2px; }
+
 @keyframes enter {
   from { opacity: 0; transform: translateY(.35rem); }
   to { opacity: 1; transform: translateY(0); }
