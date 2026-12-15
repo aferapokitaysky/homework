@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { PublicEventMap } from "@/features/events/PublicEventMap";
 import { PublicEventShare } from "@/features/events/PublicEventShare";
-import { eventIdFromSlug, eventSlug, parsePublicEvent, parsePublicEventRating } from "@/features/events/publicEvent";
+import { eventIdFromSlug, eventPath, isCanonicalEventSlug, parsePublicEvent, parsePublicEventReviews, type PublicEventReview, type PublicEventReviewsPage } from "@/features/events/publicEvent";
 import { getDirectionsUrl, getEventStatus } from "@/features/events/eventPresentation";
 import { formatEventDate } from "@/lib/events";
 import { serverSiteUrl } from "@/lib/siteUrl";
@@ -12,7 +12,7 @@ import styles from "@/features/events/PublicEventPage.module.css";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
-async function loadEvent(slug: string, includeRating = false) {
+async function loadEvent(slug: string) {
   const eventId = eventIdFromSlug(slug);
   if (!eventId) return null;
 
@@ -25,26 +25,21 @@ async function loadEvent(slug: string, includeRating = false) {
   if (!response || response.status === 404) return null;
   if (!response.ok) throw new Error(`Core API event request failed with ${response.status}`);
 
-  const event = parsePublicEvent(await response.json().catch(() => null));
-  if (!event || !includeRating) return event;
+  return parsePublicEvent(await response.json().catch(() => null));
+}
 
-  const ratingResponse = await fetch(`${apiBase}/events/${encodeURIComponent(eventId)}/reviews?page=1&pageSize=1`, {
+async function loadPublicReviews(eventId: string): Promise<PublicEventReviewsPage | null> {
+  const apiBase = (process.env.CORE_API_BASE_URL || "http://localhost:8080/api/v1").replace(/\/$/, "");
+  const response = await fetch(`${apiBase}/events/${encodeURIComponent(eventId)}/reviews?page=1&pageSize=3`, {
     headers: { Accept: "application/json" },
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
   }).catch(() => null);
-  const rating = ratingResponse?.ok
-    ? parsePublicEventRating(await ratingResponse.json().catch(() => null))
-    : null;
-
-  return {
-    ...event,
-    eventRatingAverage: rating?.average ?? null,
-    eventRatingCount: rating?.count ?? 0,
-  };
+  if (!response?.ok) return null;
+  return parsePublicEventReviews(await response.json().catch(() => null));
 }
 
-function RatingRow({ label, average, count }: { label: string; average: number | null; count: number }) {
+function RatingRow({ label, average, count, unavailable = false }: { label: string; average: number | null; count: number; unavailable?: boolean }) {
   const formattedAverage = average?.toLocaleString("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   return (
@@ -56,17 +51,55 @@ function RatingRow({ label, average, count }: { label: string; average: number |
           <strong>{formattedAverage}</strong>
           <span className={styles.ratingCount}>{count} оценок</span>
         </span>
-      ) : <span className={styles.noRating}>Пока нет оценок</span>}
+      ) : <span className={styles.noRating}>{unavailable ? "Оценки сейчас недоступны" : "Пока нет оценок"}</span>}
     </div>
+  );
+}
+
+function ReviewCard({ review }: { review: PublicEventReview }) {
+  const date = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(new Date(review.createdAt));
+
+  return (
+    <li className={styles.reviewCard}>
+      <div className={styles.reviewByline}>
+        <strong>{review.displayName}</strong>
+        <time className={styles.reviewDate} dateTime={review.createdAt}>{date}</time>
+      </div>
+      <div className={styles.reviewScores} aria-label={`Оценка события ${review.eventRating} из 5, организатора ${review.organizerRating} из 5`}>
+        <span>Событие <strong>{review.eventRating}/5</strong></span>
+        <span>Организатор <strong>{review.organizerRating}/5</strong></span>
+      </div>
+      {review.comment && <p className={styles.reviewComment}>{review.comment}</p>}
+    </li>
+  );
+}
+
+function ReviewPreview({ reviews }: { reviews: PublicEventReviewsPage | null }) {
+  return (
+    <section className={styles.reviewPreview} aria-labelledby="public-reviews-heading">
+      <div className={styles.reviewHeading}>
+        <h2 id="public-reviews-heading">Отзывы участников</h2>
+        {reviews && reviews.total > 0 && <span>{reviews.total}</span>}
+      </div>
+      {reviews === null ? (
+        <p className={styles.reviewEmpty} role="status">Отзывы сейчас не загрузились.</p>
+      ) : reviews.total === 0 ? (
+        <p className={styles.reviewEmpty}>Пока никто не оставил отзыв.</p>
+      ) : reviews.items.length === 0 ? (
+        <p className={styles.reviewEmpty}>Не удалось показать отзывы.</p>
+      ) : (
+        <ul className={styles.reviewList}>{reviews.items.map(review => <ReviewCard key={review.id} review={review} />)}</ul>
+      )}
+    </section>
   );
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const event = await loadEvent(slug, true);
+  const event = await loadEvent(slug);
   if (!event) return { robots: { index: false, follow: false } };
 
-  const canonical = `/events/${eventSlug(event.title, event.id)}`;
+  const canonical = eventPath(event.title, event.id);
   return {
     metadataBase: serverSiteUrl(),
     title: `${event.title} — Поруч`,
@@ -89,11 +122,19 @@ export default async function PublicEventPage({ params }: PageProps) {
   const event = await loadEvent(slug);
   if (!event) notFound();
 
-  const canonicalSlug = eventSlug(event.title, event.id);
-  if (slug !== canonicalSlug) permanentRedirect(`/events/${canonicalSlug}`);
+  if (!isCanonicalEventSlug(slug, event.title, event.id)) permanentRedirect(eventPath(event.title, event.id));
 
+  const reviews = await loadPublicReviews(event.id);
   const date = formatEventDate(event.startsAt);
-  const state = getEventStatus(event, Date.now())?.label ?? "Статус уточняется";
+  const eventStatus = getEventStatus(event, Date.now());
+  const statusClass = eventStatus
+    ? {
+      "registration-open": styles.statusOpen,
+      full: styles.statusFull,
+      "in-progress": styles.statusLive,
+      completed: styles.statusDone,
+    }[eventStatus.status]
+    : styles.statusUnknown;
   const googleMapsUrl = getDirectionsUrl(event, "google");
   const appleMapsUrl = getDirectionsUrl(event, "apple");
 
@@ -108,39 +149,66 @@ export default async function PublicEventPage({ params }: PageProps) {
       </header>
 
       <div className={styles.main}>
-        <article className={styles.content}>
-          <span className={styles.status}>{state}</span>
-          <p className={styles.eyebrow}>{event.category} · {date.day}</p>
-          <h1 className={styles.title}>{event.title}</h1>
-          {event.description && <p className={styles.description}>{event.description}</p>}
+        <div className={styles.mapScene}>
+          <div className={styles.mapSurface}>
+            <PublicEventMap event={event} />
+          </div>
 
-          <dl className={styles.facts}>
-            <div className={styles.fact}><dt>Когда</dt><dd>{date.full}</dd></div>
-            <div className={styles.fact}><dt>Участники</dt><dd>{event.attendees} из {event.capacity}</dd></div>
-          </dl>
+          <article className={styles.eventCard}>
+            <header className={styles.eventHeader}>
+              <p className={styles.eyebrow}>
+                <span>{event.category}</span>
+                <time dateTime={event.startsAt}>{date.day}</time>
+              </p>
+              <h1 className={styles.title}>{event.title}</h1>
+              <span className={`${styles.status} ${statusClass}`}>
+                {eventStatus?.label ?? "Статус уточняется"}
+              </span>
+              {event.description && <p className={styles.description}>{event.description}</p>}
+            </header>
+
+            <dl className={styles.facts}>
+              <div className={styles.fact}>
+                <dt>Дата и время</dt>
+                <dd>{date.full}</dd>
+              </div>
+              <div className={styles.fact}>
+                <dt>Участники</dt>
+                <dd>{event.attendees} из {event.capacity}</dd>
+              </div>
+            </dl>
+          </article>
 
           <section className={styles.address} aria-label="Место события">
-            <strong>{event.venue}</strong>
-            <span>Маршрут откроется в выбранном приложении карт.</span>
+            <div className={styles.addressHeading}>
+              <h2>Место встречи</h2>
+              <strong>{event.venue}</strong>
+            </div>
+            <p>Откройте маршрут в приложении карт.</p>
             <div className={styles.mapActions}>
               {googleMapsUrl && <a className={`${styles.button} ${styles.buttonPrimary}`} href={googleMapsUrl} target="_blank" rel="noopener noreferrer">Маршрут в Google Maps</a>}
               {appleMapsUrl && <a className={styles.button} href={appleMapsUrl} target="_blank" rel="noopener noreferrer">Apple Maps</a>}
             </div>
           </section>
-        </article>
 
-        <aside className={styles.side}>
-          <PublicEventMap event={event} />
-          <section className={styles.organizer}>
-            <h2>Организатор</h2>
-            <strong className={styles.organizerName}>{event.organizerDisplayName || "Профиль организатора"}</strong>
-            <div className={styles.ratings} aria-label="Оценки участников">
-              <RatingRow label="Событие" average={event.eventRatingAverage} count={event.eventRatingCount} />
-              <RatingRow label="Организатор" average={event.organizerRatingAverage} count={event.organizerRatingCount} />
-            </div>
-            <div className={styles.capacity}><span>Свободные места</span><strong>{Math.max(0, event.capacity - event.attendees)}</strong></div>
-          </section>
-        </aside>
+          <aside className={styles.side}>
+            <section className={styles.organizer}>
+              <div className={styles.organizerHeading}>
+                <h2>Организатор</h2>
+                <strong className={styles.organizerName}>{event.organizerDisplayName || "Имя не указано"}</strong>
+              </div>
+              <div className={styles.ratings} aria-label="Оценки события и организатора">
+                <RatingRow label="Событие" average={reviews?.eventRating.average ?? null} count={reviews?.eventRating.count ?? 0} unavailable={reviews === null} />
+                <RatingRow label="Организатор" average={event.organizerRatingAverage} count={event.organizerRatingCount} />
+              </div>
+              <p className={styles.capacity}>
+                <span>Свободные места</span>
+                <strong>{Math.max(0, event.capacity - event.attendees)}</strong>
+              </p>
+            </section>
+            <ReviewPreview reviews={reviews} />
+          </aside>
+        </div>
       </div>
 
       <footer className={styles.footer}>Место встречи — не ваша текущая геолокация. Поруч не запрашивает её для построения маршрута.</footer>

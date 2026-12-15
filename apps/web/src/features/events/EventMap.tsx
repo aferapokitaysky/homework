@@ -11,6 +11,9 @@ type EventMapProps = {
   point?: [number,number]|null;
   center?: [number,number];
   selectedId: string | null;
+  reducedMotion?: boolean;
+  mapLabel?: string;
+  mapDescription?: string;
   onSelect: (eventId: string) => void;
   onBoundsChange: (bbox: string) => void;
   onUnavailable: () => void;
@@ -26,7 +29,7 @@ const eventsLayerId = "poruch-event-points";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
-export function EventMap({ point,onPick,center,events, selectedId, onSelect, onBoundsChange, onUnavailable }: EventMapProps) {
+export function EventMap({ point,onPick,center,events, selectedId, reducedMotion = false, mapLabel = "Карта событий", mapDescription = "Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.", onSelect, onBoundsChange, onUnavailable }: EventMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const initialCenter = useRef<[number,number]>(point??center??[30.5234,50.4501]);
   const pickRef=useRef(onPick);
@@ -36,6 +39,7 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
   const onUnavailableRef = useRef(onUnavailable);
   const onSelectRef = useRef(onSelect);
   const onBoundsChangeRef = useRef(onBoundsChange);
+  const reducedMotionRef = useRef(reducedMotion);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -43,6 +47,10 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
     onSelectRef.current = onSelect;
     onBoundsChangeRef.current = onBoundsChange;
   }, [onBoundsChange, onSelect, onUnavailable]);
+
+  useEffect(() => {
+    reducedMotionRef.current = reducedMotion;
+  }, [reducedMotion]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -118,8 +126,14 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
         });
       }
 
-      if (zoom >= 15 && map.getPitch() < 35) map.easeTo({ pitch: 48, duration: 500 });
-      if (zoom < 14.6 && map.getPitch() > 0) map.easeTo({ pitch: 0, duration: 350 });
+      if (zoom >= 15 && map.getPitch() < 35) {
+        if (reducedMotionRef.current) map.setPitch(48);
+        else map.easeTo({ pitch: 48, duration: 320 });
+      }
+      if (zoom < 14.6 && map.getPitch() > 0) {
+        if (reducedMotionRef.current) map.setPitch(0);
+        else map.easeTo({ pitch: 0, duration: 240 });
+      }
     };
 
     map.on("load", () => {
@@ -138,7 +152,7 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
         source: eventsSourceId,
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": ["step", ["get", "point_count"], "#739a7c", 25, "#416e67", 100, "#294e4b"],
+          "circle-color": ["step", ["get", "point_count"], "#4779c5", 25, "#315f9f", 100, "#244b7f"],
           "circle-radius": ["step", ["get", "point_count"], 17, 25, 21, 100, 26],
           "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 2,
@@ -162,9 +176,9 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
         source: eventsSourceId,
         filter: ["!", ["has", "point_count"]],
         paint: {
-          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#294e4b", "#c9e565"],
-          "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 11, 7],
-          "circle-stroke-color": ["case", ["boolean", ["feature-state", "selected"], false], "#f2b456", "#ffffff"],
+          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#174c9e", "#2466d1"],
+          "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 10, 7],
+          "circle-stroke-color": "#ffffff",
           "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 3, 2],
         },
       });
@@ -176,9 +190,13 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
         if (typeof clusterId !== "number" || !coordinates || !(source instanceof GeoJSONSource)) return;
 
         void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom, duration: 350 });
+          const camera = { center: [coordinates[0], coordinates[1]] as [number, number], zoom };
+          if (reducedMotionRef.current) map.jumpTo(camera);
+          else map.easeTo({ ...camera, duration: 300 });
         }).catch(() => {
-          map.easeTo({ center: [coordinates[0], coordinates[1]], zoom: map.getZoom() + 1, duration: 250 });
+          const camera = { center: [coordinates[0], coordinates[1]] as [number, number], zoom: map.getZoom() + 1 };
+          if (reducedMotionRef.current) map.jumpTo(camera);
+          else map.easeTo({ ...camera, duration: 220 });
         });
       });
       map.on("click", eventsLayerId, (event) => {
@@ -235,11 +253,12 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
       map.setFeatureState({ source: eventsSourceId, id: selectedId }, { selected: true });
       const selectedEvent = events.find((event) => event.id === selectedId);
       if (selectedEvent && previousId !== selectedId) {
-        map.flyTo({
-          center: [selectedEvent.longitude, selectedEvent.latitude],
+        const camera = {
+          center: [selectedEvent.longitude, selectedEvent.latitude] as [number, number],
           zoom: Math.max(map.getZoom(), 14),
-          duration: 400,
-        });
+        };
+        if (reducedMotionRef.current) map.jumpTo(camera);
+        else map.flyTo({ ...camera, duration: 320 });
       }
     }
     selectedEventIdRef.current = selectedId;
@@ -250,9 +269,14 @@ export function EventMap({ point,onPick,center,events, selectedId, onSelect, onB
  const marker=new Marker({color:"#ed4936"}).setLngLat(point).addTo(map);
  return ()=>{marker.remove()}
  },[point,loaded]);
- useEffect(()=>{if(center)mapRef.current?.flyTo({center,zoom:12.5,duration:450})},[center]);
+ useEffect(()=>{
+  if (!center || !mapRef.current) return;
+  const camera = { center, zoom: 12.5 };
+  if (reducedMotionRef.current) mapRef.current.jumpTo(camera);
+  else mapRef.current.flyTo({ ...camera, duration: 350 });
+ },[center]);
  return <>
-  <div ref={containerRef} className="map-canvas" role="region" aria-label="Карта событий" aria-describedby="event-map-help" aria-busy={!loaded} />
-  <span id="event-map-help" className="sr-only">Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.</span>
+  <div ref={containerRef} className="map-canvas" role="region" aria-label={mapLabel} aria-describedby="event-map-help" aria-busy={!loaded} />
+  <span id="event-map-help" className="sr-only">{mapDescription}</span>
  </>;
 }

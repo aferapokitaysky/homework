@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Code2, FerrisWheel, Music, Palette, PartyPopper, Shapes, Trophy, Utensils, Users, type LucideIcon } from "lucide-react";
 import { fetchWithCsrf } from "@/lib/api";
 import { EventChat } from "@/features/events/EventChat";
 import { EventEditor } from "@/features/events/EventEditor";
@@ -16,6 +17,8 @@ import { ParticipationDecisionToast } from "@/features/notifications/Participati
 import { applyParticipationDecision, type ParticipationDecision } from "@/features/notifications/participationDecision";
 import styles from "./EventExplorer.module.css";
 import { getDirectionsUrl, getEventStatus } from "./eventPresentation";
+import { createEventPreviewSummary, type EventPreviewSummary } from "./eventPreview";
+import { parsePublicEvent } from "./publicEvent";
 import {
   demoEvents,
   filterEvents,
@@ -50,6 +53,8 @@ export function EventExplorer() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [mapAvailable, setMapAvailable] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [selectedSummary, setSelectedSummary] = useState<EventPreviewSummary | null>(null);
   const [category, setCategory] = useState<EventCategory | "Все события">("Все события");
   const [query, setQuery] = useState("");
   const [settledQuery, setSettledQuery] = useState("");
@@ -79,7 +84,7 @@ export function EventExplorer() {
   const requestRef = useRef<AbortController | null>(null);
   const participationRequestIds = useRef(new Map<string, string>());
   const detailOpenerRef = useRef<HTMLElement | null>(null);
-  const detailDialogRef = useNativeDialog(Boolean(selectedId), detailOpenerRef);
+  const detailDialogRef = useNativeDialog(Boolean(detailId), detailOpenerRef);
 
   useEffect(() => {
     const updateCurrentTime = () => setCurrentTime(Date.now());
@@ -115,17 +120,24 @@ export function EventExplorer() {
   };
 
   const selectEvent = (eventId: string) => {
-    detailOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setParticipationMessage(null);
     setSaveError(null);
     setSelectedId(eventId);
+  };
+
+  const openEventDetails = (eventId: string) => {
+    detailOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedId(eventId);
+    setParticipationMessage(null);
+    setSaveError(null);
+    setDetailId(eventId);
   };
 
   const closeAuth = () => {
     setAuthOpen(false);
     setAuthError("");
   };
-  const closeDetails = () => setSelectedId(null);
+  const closeDetails = () => setDetailId(null);
 
   const loadEvents = useCallback(async (requestedPage = 1, append = false) => {
     if (!apiBase) {
@@ -300,13 +312,56 @@ export function EventExplorer() {
   }, [category, currentTime, day, events, mode, query, recommendedIds]);
 
   const selectedEvent = filteredEvents.find((event) => event.id === selectedId) ?? null;
-  const selectedEventStatus = selectedEvent ? getEventStatus(selectedEvent, currentTime) : null;
-  const googleMapsUrl = selectedEvent ? getDirectionsUrl(selectedEvent, "google") : null;
-  const appleMapsUrl = selectedEvent ? getDirectionsUrl(selectedEvent, "apple") : null;
+  const selectedEventId = selectedEvent?.id;
+  const detailEvent = events.find((event) => event.id === detailId) ?? null;
+  const detailEventStatus = detailEvent ? getEventStatus(detailEvent, currentTime) : null;
+  const googleMapsUrl = detailEvent ? getDirectionsUrl(detailEvent, "google") : null;
+  const appleMapsUrl = detailEvent ? getDirectionsUrl(detailEvent, "apple") : null;
 
   useEffect(() => {
     if (selectedId && !selectedEvent) setSelectedId(null);
   }, [selectedEvent, selectedId]);
+
+  useEffect(() => {
+    if (!selectedEventId || !apiBase) {
+      setSelectedSummary(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSelectedSummary(null);
+    void (async () => {
+      try {
+        const eventResponse = await fetch(`${apiBase}/events/${encodeURIComponent(selectedEventId)}`, {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!eventResponse.ok) return;
+        const publicEvent = parsePublicEvent(await eventResponse.json());
+        if (!publicEvent) return;
+
+        const ratingResponse = await fetch(`${apiBase}/events/${encodeURIComponent(selectedEventId)}/reviews?page=1&pageSize=1`, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const summary = createEventPreviewSummary(publicEvent, ratingResponse.ok ? await ratingResponse.json() : null);
+        if (controller.signal.aborted) return;
+
+        setSelectedSummary(summary);
+      } catch {
+        if (!controller.signal.aborted) setSelectedSummary(null);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [selectedEventId]);
+
+  useEffect(() => {
+    if (detailId && !detailEvent) setDetailId(null);
+  }, [detailEvent, detailId]);
 
   const requestParticipation = async (event: LocalEvent) => {
     if (hasActiveParticipation(event.participationStatus) || isEventManager(event, user)) return;
@@ -389,13 +444,12 @@ export function EventExplorer() {
   };
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${styles.mapApp}`}>
       <aside className="rail" aria-label="Главная навигация">
         <a className="brand-lockup" href="#top" aria-label="Поруч — главная">
           <span className="brand-mark"><span>п</span></span>
-          <span className="brand-name">поруч<span>.</span><small>ГОРОДСКИЕ СОБЫТИЯ</small></span>
+          <span className="brand-name">Поруч<small>События рядом</small></span>
         </a>
-        <p className="rail-caption">МОЙ ГОРОД</p>
         <nav className="rail-nav" aria-label="Разделы">
           <button className={`rail-button${!savedOnly ? " rail-button--active" : ""}`} aria-current={!savedOnly ? "page" : undefined} onClick={showEvents}><Icon name="compass" /><span>Исследовать</span></button>
           <button className={`rail-button${savedOnly ? " rail-button--active" : ""}`} aria-current={savedOnly ? "page" : undefined} onClick={showSavedEvents}><Icon name="bookmark" /><span>Сохранённое</span></button>
@@ -404,7 +458,7 @@ export function EventExplorer() {
           )}
         </nav>
         <div className="rail-spacer" />
-        <div className="rail-city"><Icon name="pin" /><span><strong>Киев</strong><small>Украина</small></span><span className="city-online" aria-label="Карта доступна" /></div>
+        <div className="rail-city"><Icon name="pin" /><span><strong>Киев</strong><small>Украина</small></span></div>
         <button className="account-shortcut" onClick={() => user ? setProfileOpen(true) : openAuth()} aria-label={user ? `Открыть профиль ${user.displayName}` : "Войти в аккаунт"}>
           <span className="avatar-button">{user?.displayName.trim().charAt(0).toLocaleUpperCase("ru") || "?"}</span>
           <span className="account-shortcut-copy"><strong>{user?.displayName ?? "Войти"}</strong><small>{user ? "Профиль и связи" : "Войти или создать аккаунт"}</small></span>
@@ -414,9 +468,8 @@ export function EventExplorer() {
 
       <section className="workspace" id="top">
         <header className="topbar">
-          <div className="topbar-context"><span>АФИША ГОРОДА</span><strong>Киев</strong></div>
+          <div className="topbar-context"><strong>Киев</strong></div>
           <div className="topbar-actions">
-            <span className="location-pill"><Icon name="pin" /> Киев, Украина</span>
             {user && <EventInvitationInbox onAccepted={(eventId) => {
               setEvents((current) => current.map((item) => item.id === eventId
                 ? { ...item, attendees: item.attendees + 1, participationStatus: "Approved" }
@@ -429,11 +482,10 @@ export function EventExplorer() {
 
         <div className="page-heading">
           <div>
-            <p className="eyebrow"><span className="eyebrow-dot" /> {savedOnly ? "ВАША КОЛЛЕКЦИЯ" : "СЕГОДНЯ В КИЕВЕ"}</p>
-            <h1>{savedOnly ? "Сохранённое" : "Что происходит рядом"}</h1>
-            <p className="heading-copy">{savedOnly ? "События, к которым удобно вернуться." : "Встречи, музыка и новые места — на одной карте."}</p>
+            <h1>{savedOnly ? "Сохранённое" : "События рядом"}</h1>
+            <p className="heading-copy">{savedOnly ? "События, к которым удобно вернуться." : "Найдите встречу, концерт или прогулку в городе."}</p>
           </div>
-          <span className="heading-note"><Icon name="pin" /> Карта обновляется при перемещении</span>
+          {!savedOnly && view === "map" && <span className="heading-note"><Icon name="pin" /> Список меняется вместе с картой</span>}
         </div>
 
         <section className="explorer" aria-label="Поиск событий">
@@ -450,7 +502,7 @@ export function EventExplorer() {
             <div className="category-scroll">
               {categories.map((item) => <button key={item} className={`category-chip${category === item ? " is-active" : ""}`} onClick={() => setCategory(item)}>{categoryIcon(item)}{item}</button>)}
             </div>
-            <button className={`recommend-button${mode === "recommended" ? " is-active" : ""}`} onClick={() => mode === "recommended" ? setMode("nearby") : void loadRecommendations()}><Icon name="spark" /> Для меня</button>
+            <button className={`recommend-button${mode === "recommended" ? " is-active" : ""}`} onClick={() => mode === "recommended" ? setMode("nearby") : void loadRecommendations()}><Icon name="spark" /> Рекомендации</button>
           </div>}
 
           {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации появятся после подключения Core API."}</span><button onClick={() => setMode("nearby")}>К событиям рядом</button></div>}
@@ -459,18 +511,48 @@ export function EventExplorer() {
             {!savedOnly && view === "map" && mapAvailable && (
               <div className="map-frame">
                 <EventMap events={filteredEvents} selectedId={selectedEvent?.id ?? null} onSelect={selectEvent} onBoundsChange={updateViewport} onUnavailable={() => setMapAvailable(false)} />
-                <div className="map-label"><span className="live-pulse" /> События на карте</div>
-                <div className="map-scale">2D <span>↗</span> 3D при приближении</div>
+                <div className="map-label">События на карте</div>
+                <div className="map-scale">3D-здания при приближении</div>
+                {selectedEvent && (
+                  <section className="map-selected" aria-label={`Предпросмотр события «${selectedEvent.title}»`}>
+                    <div className="mini-card">
+                      <span className={`mini-icon event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}</span>
+                      <div className="mini-copy">
+                        <span className="mini-meta">{selectedEvent.category} · {formatEventDate(selectedEvent.startsAt).day}, {formatEventDate(selectedEvent.startsAt).time}</span>
+                        <strong>{selectedEvent.title}</strong>
+                        <small><Icon name="pin" />{selectedEvent.venue}</small>
+                        {selectedSummary && (
+                          <div className="mini-community">
+                            <button
+                              className="mini-organizer"
+                              type="button"
+                              onClick={() => setPublicProfileId(selectedSummary.organizerId)}
+                              aria-label={`Открыть профиль организатора ${selectedSummary.organizerName}`}
+                            >
+                              <span className="mini-avatar" aria-hidden="true">{selectedSummary.organizerName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
+                              <span className="mini-organizer-copy"><strong>{selectedSummary.organizerName}</strong><RatingValue average={selectedSummary.organizerRatingAverage} count={selectedSummary.organizerRatingCount} label="Организатор" /></span>
+                            </button>
+                            <span className="mini-event-rating">Событие <RatingValue average={selectedSummary.eventRatingAverage} count={selectedSummary.eventRatingCount} label="Событие" /></span>
+                          </div>
+                        )}
+                      </div>
+                      <button className="mini-open" type="button" onClick={() => openEventDetails(selectedEvent.id)}>Подробнее</button>
+                    </div>
+                  </section>
+                )}
                 <div className="map-credit">© OpenStreetMap · OpenFreeMap</div>
               </div>
             )}
 
             <section className="event-results" aria-label="Список мероприятий">
-              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>Показано {filteredEvents.length} из {totalEvents}{savedOnly ? " сохранённых" : " событий"}</p></div><span className="sort-label">Скоро</span></div>
+              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>Показано {filteredEvents.length} из {totalEvents}{savedOnly ? " сохранённых" : " событий"}</p></div><span className="sort-label">Ближайшие</span></div>
 
-              {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Подбираем события…" : "Загружаем события…"}</p></div> : apiError ? <div className="state-card state-card--empty" role="alert"><h3>{apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}</h3><p>{apiError}</p><button onClick={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}>{apiError.startsWith("Войдите") ? "Войти" : "Повторить"}</button></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><span className="empty-spark">✳</span><h3>{savedOnly ? "Сохранённых событий пока нет" : "Пока ничего не нашлось"}</h3><p>{savedOnly ? "Отмечайте закладкой события, к которым хотите вернуться." : "Попробуйте другую категорию или дату."}</p><button onClick={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}>{savedOnly ? "К событиям" : "Сбросить фильтры"}</button></div> : (
+              {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Ищем подходящие события…" : "Загружаем события…"}</p></div> : apiError ? <div className="state-card state-card--empty" role="alert"><h3>{apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}</h3><p>{apiError}</p><button onClick={() => apiError.startsWith("Войдите") ? openAuth() : void loadEvents()}>{apiError.startsWith("Войдите") ? "Войти" : "Повторить"}</button></div> : filteredEvents.length === 0 ? <div className="state-card state-card--empty"><h3>{savedOnly ? "Сохранённых событий пока нет" : "Не нашли событий по этим условиям"}</h3><p>{savedOnly ? "Сохраняйте события, которые хотите посмотреть позже." : "Измените дату, категорию или запрос."}</p><button onClick={savedOnly ? showEvents : () => { setCategory("Все события"); setQuery(""); setDay(""); }}>{savedOnly ? "Открыть события" : "Сбросить фильтры"}</button></div> : (
                 <div className="event-list">
-                  {filteredEvents.map((event, index) => <EventCard key={event.id} event={event} now={currentTime} selected={selectedId === event.id} index={index} onSelect={() => selectEvent(event.id)} />)}
+                  {filteredEvents.map((event) => <EventCard key={event.id} event={event} now={currentTime} selected={selectedId === event.id} onSelect={() => {
+                    selectEvent(event.id);
+                    if (savedOnly || view === "list" || !mapAvailable) openEventDetails(event.id);
+                  }} />)}
                 </div>
               )}
               {!loading && !apiError && filteredEvents.length < totalEvents && <button className="load-more" type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Загружаем…" : "Показать ещё"}</button>}
@@ -479,7 +561,7 @@ export function EventExplorer() {
           </div>
         </section>
 
-        <footer className="page-footer"><span>Места, где встречаются люди.</span><span>Сделано для жизни рядом <span className="footer-heart">♥</span></span></footer>
+        <footer className="page-footer"><span>Поруч · события рядом</span><span>© {new Date().getFullYear()}</span></footer>
       </section>
 
       {user && <ParticipationDecisionToast userId={user.id} onDecision={handleParticipationDecision} onReviewRequested={() => {
@@ -495,24 +577,30 @@ export function EventExplorer() {
         onCancel={(event) => { event.preventDefault(); closeDetails(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDetails(); }}
       >
-        {selectedEvent && (
+        {detailEvent && (
           <section className={`detail-sheet ${styles.detailSheet}`}>
             <button className="close-button" onClick={closeDetails} aria-label="Закрыть">×</button>
-            <span className={`event-category event-category--${slug(selectedEvent.category)}`}>
-              {categoryIcon(selectedEvent.category)}{selectedEvent.category}
+            <span className={`event-category event-category--${slug(detailEvent.category)}`}>
+              {categoryIcon(detailEvent.category)}{detailEvent.category}
             </span>
-            <h2 id="detail-title">{selectedEvent.title}</h2>
-            {selectedEventStatus && (
-              <span className={styles.statusBadge} data-status={selectedEventStatus.status}>
-                {selectedEventStatus.label}
+            <h2 id="detail-title">{detailEvent.title}</h2>
+            {detailEventStatus && (
+              <span className={styles.statusBadge} data-status={detailEventStatus.status}>
+                {detailEventStatus.label}
               </span>
             )}
-            <p className="detail-description">{selectedEvent.description || "Подробности встречи уточняются."}</p>
+            <p className="detail-description">{detailEvent.description || "Организатор пока не добавил описание."}</p>
             <div className="detail-meta">
-              <span><Icon name="calendar" />{formatEventDate(selectedEvent.startsAt).full}</span>
-              <span><Icon name="pin" />{selectedEvent.venue}</span>
-              <span><Icon name="people" />{selectedEvent.attendees} участников</span>
+              <span><Icon name="calendar" />{formatEventDate(detailEvent.startsAt).full}</span>
+              <span><Icon name="pin" />{detailEvent.venue}</span>
+              <span><Icon name="people" />{detailEvent.attendees} участников</span>
             </div>
+            {selectedSummary && selectedSummary.organizerId === detailEvent.organizerId && (
+              <section className="detail-ratings" aria-label="Оценки события и организатора">
+                <div><span>Событие</span><RatingValue average={selectedSummary.eventRatingAverage} count={selectedSummary.eventRatingCount} label="Событие" /></div>
+                <div><span>Организатор</span><RatingValue average={selectedSummary.organizerRatingAverage} count={selectedSummary.organizerRatingCount} label="Организатор" /></div>
+              </section>
+            )}
             <section className={styles.mapSection} aria-label="Маршрут к месту события">
               <h3 className={styles.mapHeading}>Маршрут к месту</h3>
               {googleMapsUrl && appleMapsUrl ? (
@@ -524,54 +612,54 @@ export function EventExplorer() {
                 <p className={styles.mapUnavailable}>Для этого события не указаны корректные координаты места.</p>
               )}
             </section>
-            <button className="button button--quiet detail-action" aria-pressed={selectedEvent.isSaved} disabled={savingEventId === selectedEvent.id} onClick={() => void toggleSavedEvent(selectedEvent)}>
-              <Icon name="bookmark" />{savingEventId === selectedEvent.id ? "Сохраняем…" : selectedEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}
+            <button className="button button--quiet detail-action" aria-pressed={detailEvent.isSaved} disabled={savingEventId === detailEvent.id} onClick={() => void toggleSavedEvent(detailEvent)}>
+              <Icon name="bookmark" />{savingEventId === detailEvent.id ? "Сохраняем…" : detailEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}
             </button>
             {saveError && <p className="form-message" role="status">{saveError}</p>}
-            {!isEventManager(selectedEvent, user) && (
+            {!isEventManager(detailEvent, user) && (
               <>
-                {participationStatusLabel(selectedEvent.participationStatus) && (
-                  <p className="form-message" role="status">{participationStatusLabel(selectedEvent.participationStatus)}</p>
+                {participationStatusLabel(detailEvent.participationStatus) && (
+                  <p className="form-message" role="status">{participationStatusLabel(detailEvent.participationStatus)}</p>
                 )}
                 <button
                   className="button button--dark detail-action"
-                  disabled={participationBusy || hasActiveParticipation(selectedEvent.participationStatus)}
-                  onClick={() => void requestParticipation(selectedEvent)}
+                  disabled={participationBusy || hasActiveParticipation(detailEvent.participationStatus)}
+                  onClick={() => void requestParticipation(detailEvent)}
                 >
-                  {participationBusy ? "Отправляем…" : parseParticipationStatus(selectedEvent.participationStatus) === "Rejected" ? "Подать заявку повторно" : "Запросить участие"}
-                  {!participationBusy && !hasActiveParticipation(selectedEvent.participationStatus) && <span> ↗</span>}
+                  {participationBusy ? "Отправляем…" : parseParticipationStatus(detailEvent.participationStatus) === "Rejected" ? "Подать заявку повторно" : "Запросить участие"}
+                  {!participationBusy && !hasActiveParticipation(detailEvent.participationStatus) && <span> ↗</span>}
                 </button>
               </>
             )}
-            <button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(selectedEvent.id); }}>Пожаловаться</button>
+            <button className="quiet" onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(detailEvent.id); }}>Пожаловаться</button>
             {participationMessage && <p className="form-message" role="status">{participationMessage}{participationMessage.includes("Войдите") && <button onClick={openAuth}>Войти</button>}</p>}
-            {isEventManager(selectedEvent, user) && (
+            {isEventManager(detailEvent, user) && (
               <>
-                <button className="button button--quiet detail-action" onClick={() => openEventEditor(selectedEvent)}>Изменить событие</button>
-                {cancelConfirmId === selectedEvent.id ? (
+                <button className="button button--quiet detail-action" onClick={() => openEventEditor(detailEvent)}>Изменить событие</button>
+                {cancelConfirmId === detailEvent.id ? (
                   <div className="stack">
                     <p role="alert">Отменить событие? Оно исчезнет из каталога.</p>
-                    <button className="button button--dark detail-action" disabled={cancellingEvent} onClick={() => void cancelEvent(selectedEvent)}>{cancellingEvent ? "Отменяем…" : "Подтвердить отмену"}</button>
+                    <button className="button button--dark detail-action" disabled={cancellingEvent} onClick={() => void cancelEvent(detailEvent)}>{cancellingEvent ? "Отменяем…" : "Подтвердить отмену"}</button>
                     <button className="button button--quiet detail-action" disabled={cancellingEvent} onClick={() => setCancelConfirmId(null)}>Оставить событие</button>
                   </div>
                 ) : (
-                  <button className="quiet" onClick={() => setCancelConfirmId(selectedEvent.id)}>Отменить событие</button>
+                  <button className="quiet" onClick={() => setCancelConfirmId(detailEvent.id)}>Отменить событие</button>
                 )}
               </>
             )}
-            {isEventManager(selectedEvent, user) && (
-              <EventInvitations eventId={selectedEvent.id} canInvite />
+            {isEventManager(detailEvent, user) && (
+              <EventInvitations eventId={detailEvent.id} canInvite />
             )}
-            {isEventManager(selectedEvent, user) && (
+            {isEventManager(detailEvent, user) && (
               <ParticipationManagement
-                eventId={selectedEvent.id}
-                attendees={selectedEvent.attendees}
-                onApproved={() => setEvents((current) => current.map((item) => item.id === selectedEvent.id
+                eventId={detailEvent.id}
+                attendees={detailEvent.attendees}
+                onApproved={() => setEvents((current) => current.map((item) => item.id === detailEvent.id
                   ? { ...item, attendees: item.attendees + 1 }
                   : item))}
               />
             )}
-            <EventChat eventId={selectedEvent.id} userId={user?.id ?? ""} />
+            <EventChat eventId={detailEvent.id} userId={user?.id ?? ""} />
           </section>
         )}
       </dialog>
@@ -586,11 +674,33 @@ export function EventExplorer() {
   );
 }
 
-function EventCard({ event, now, selected, index, onSelect }: { event: LocalEvent; now: number; selected: boolean; index: number; onSelect: () => void }) {
+function EventCard({ event, now, selected, onSelect }: { event: LocalEvent; now: number; selected: boolean; onSelect: () => void }) {
   const date = formatEventDate(event.startsAt);
   const status = getEventStatus(event, now);
-  const colors = ["card-art--orange", "card-art--blue", "card-art--lavender", "card-art--green", "card-art--pink"];
-  return <button className={`event-card${selected ? " event-card--selected" : ""}`} onClick={onSelect} style={{ animationDelay: `${index * 55}ms` }}><span className={`card-art ${colors[index % colors.length]}`}><span className="art-orbit" /><span className="art-shape">{categoryIcon(event.category)}</span><span className="date-badge"><strong>{date.day.split(" ")[0]}</strong><small>{date.day.split(" ")[1]}</small></span></span><span className="event-card-content"><span className={`event-category event-category--${slug(event.category)}`}>{event.category}</span>{status && <span className={styles.statusBadge} data-status={status.status}>{status.label}</span>}<strong className="event-title">{event.title}</strong><span className="event-subtitle"><Icon name="pin" />{event.venue}</span><span className="event-card-bottom"><span><Icon name="clock" />{date.time}</span><span><Icon name="people" />{event.attendees}</span><span className="card-arrow">↗</span></span></span></button>;
+  return (
+    <button className={`event-card${selected ? " event-card--selected" : ""}`} onClick={onSelect} aria-pressed={selected}>
+      <span className={`card-art card-art--${slug(event.category)}`}>
+        <span className="art-shape">{categoryIcon(event.category)}</span>
+        <span className="date-badge"><strong>{date.day.split(" ")[0]}</strong><small>{date.day.split(" ")[1]}</small></span>
+      </span>
+      <span className="event-card-content">
+        <span className="event-card-heading">
+          <span className={`event-category event-category--${slug(event.category)}`}>{event.category}</span>
+          {status && <span className={styles.statusBadge} data-status={status.status}>{status.label}</span>}
+        </span>
+        <strong className="event-title">{event.title}</strong>
+        <span className="event-subtitle"><Icon name="pin" />{event.venue}</span>
+        <span className="event-card-bottom"><span><Icon name="clock" />{date.day}, {date.time}</span><span><Icon name="people" />{event.attendees}</span></span>
+      </span>
+    </button>
+  );
+}
+
+function RatingValue({ average, count, label }: { average: number | null; count: number; label: string }) {
+  if (average === null || count === 0) return <span className="rating-empty">Пока нет оценок</span>;
+
+  const formatted = average.toLocaleString("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return <span className="rating-value" aria-label={`${label}: ${formatted} из 5, ${count} оценок`}><span aria-hidden="true">★</span> {formatted} <small>({count})</small></span>;
 }
 
 function useNativeDialog(isOpen: boolean, openerRef: React.RefObject<HTMLElement | null>) {
@@ -631,11 +741,19 @@ function Icon({ name }: { name: string }) {
 }
 
 function categoryIcon(category: string) {
-  const icons: Record<string, string> = {
-    "Все события": "✳", Музыка: "♫", Спорт: "↗", IT: "⌘", Еда: "◒", Искусство: "✳",
-    Вечеринки: "●", Фестивали: "✦", Встречи: "⌂", Другое: "✳",
+  const icons: Record<string, LucideIcon> = {
+    Музыка: Music,
+    Спорт: Trophy,
+    IT: Code2,
+    Еда: Utensils,
+    Искусство: Palette,
+    Вечеринки: PartyPopper,
+    Фестивали: FerrisWheel,
+    Встречи: Users,
+    Другое: Shapes,
   };
-  return <span className="category-symbol" aria-hidden="true">{icons[category] ?? "✳"}</span>;
+  const CategoryIcon = icons[category];
+  return CategoryIcon ? <CategoryIcon className="category-symbol" aria-hidden="true" /> : null;
 }
 
 function slug(value: string) {
