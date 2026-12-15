@@ -79,10 +79,12 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
   return (
     <Dialog title={event ? "Изменить событие" : "Создать событие"} close={close}>
       <div className={styles.editor}>
-        <form id={formId} className={styles.fields} onSubmit={submit}>
+        <form id={formId} className={styles.fields} onSubmit={submit} onChange={() => {
+          if (error) setError("");
+        }}>
           <section className={styles.group}>
             <h3><NotebookPen size={18} aria-hidden="true" />О событии</h3>
-            <label htmlFor="event-title">Название
+            <label htmlFor="event-title">Название события
               <input id="event-title" name="title" required minLength={3} maxLength={120} defaultValue={event?.title} />
             </label>
 
@@ -92,7 +94,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
                   {Object.entries(categories).map(([code, label]) => <option value={code} key={code}>{label}</option>)}
                 </select>
               </label>
-              <label htmlFor="event-visibility">Видимость
+              <label htmlFor="event-visibility">Кто увидит событие
                 <select id="event-visibility" name="visibility" defaultValue={event?.visibility === "private" ? "Private" : "Public"}>
                   <option value="Public">Для всех</option>
                   <option value="Private">Закрытое</option>
@@ -100,8 +102,9 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
               </label>
             </div>
 
-            <label htmlFor="event-description">Описание
-              <textarea id="event-description" name="description" rows={3} maxLength={5000} defaultValue={event?.description} />
+            <label className={styles.field} htmlFor="event-description">Описание
+              <textarea id="event-description" name="description" rows={4} maxLength={5000} defaultValue={event?.description} />
+              <small>Расскажите, что планируется и что участникам стоит знать заранее.</small>
             </label>
           </section>
 
@@ -118,12 +121,13 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
 
             <label htmlFor="event-capacity">Количество мест
               <input id="event-capacity" type="number" min={Math.max(1, event?.attendees ?? 0)} max={10_000} name="capacity" required defaultValue={event?.capacity ?? 20} />
+              {event && <small>В событии уже участвуют: {event.attendees}.</small>}
             </label>
           </section>
         </form>
 
-        <section className={styles.group} aria-label="Место на карте">
-          <h3><MapPin size={18} aria-hidden="true" />Где встречаемся</h3>
+        <section className={styles.group} aria-label="Точка на карте">
+          <h3><MapPin size={18} aria-hidden="true" />Точка на карте</h3>
           <VenueSearch
             value={venue}
             onChange={setVenue}
@@ -157,11 +161,12 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
                   }
                   setPoint([longitude, latitude]);
                   setManual(false);
-                }}>Выбрать точку на карте</button>
+                }}>Показать точку на карте</button>
               </>
             ) : (
               <>
-                <p className="hint">{point ? "Точка отмечена. Нажмите на карту, чтобы изменить место." : "Нажмите на карту, чтобы отметить место события."}</p>
+                <p className={styles.locationNote}>Поставьте точку у входа или в месте встречи.</p>
+                <p className={styles.locationHeading}><strong>Точка на карте</strong><span>{point ? "Точка выбрана. Нажмите на карту, чтобы переместить её." : "Нажмите на карту в месте встречи."}</span></p>
                 <div className="picker" key="map">
                   <Picker
                     key={mapCenterVersion}
@@ -187,7 +192,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" form={formId} type="submit" disabled={busy}>
           <Save size={17} aria-hidden="true" />
-          {busy ? "Сохраняем…" : event ? "Сохранить изменения" : "Опубликовать событие"}
+          {busy ? "Сохраняем…" : event ? "Сохранить изменения" : "Создать событие"}
         </button>
       </div>
     </Dialog>

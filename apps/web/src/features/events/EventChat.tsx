@@ -9,7 +9,7 @@ import styles from "./EventChat.module.css";
 export type EventChatProps = { eventId: string; userId: string };
 
 const statusLabels = {
-  connecting: "Подключение…",
+  connecting: "Подключаемся…",
   connected: "В сети",
   reconnecting: "Восстанавливаем связь…",
   error: "Нет связи",
@@ -18,8 +18,8 @@ const statusLabels = {
 const time = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function EventChat({ eventId, userId }: EventChatProps) {
-  if (!userId) return <p className={styles.notice} role="status">Войдите, чтобы открыть чат.</p>;
-  if (!isGuid(eventId)) return <p className={styles.notice} role="status">Для этого события чат недоступен.</p>;
+  if (!userId) return <p className={styles.notice} role="status">Войдите, чтобы открыть чат события.</p>;
+  if (!isGuid(eventId)) return <p className={styles.notice} role="status">Чат для этого события недоступен.</p>;
   return <ChatRoom key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
 }
 
@@ -103,15 +103,19 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
             role="log"
             aria-label="Сообщения участников"
             aria-relevant="additions"
+            aria-busy={state.status === "connecting" || state.status === "reconnecting"}
             tabIndex={0}
             onScroll={({ currentTarget }) => {
               follow.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 36;
             }}
           >
+            {messages.length === 0 && (state.status === "connecting" || state.status === "reconnecting") && (
+              <p className={styles.empty} role="status">Подключаемся к чату…</p>
+            )}
             {messages.length === 0 && state.status === "connected" && (
               <p className={styles.empty}>
                 <MessageCircle size={24} aria-hidden="true" />
-                Сообщений пока нет.
+                Здесь пока нет сообщений.
               </p>
             )}
             {messages.map(message => {
@@ -128,7 +132,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
             })}
           </div>
           <form className={styles.composer} onSubmit={submit}>
-            <label>Сообщение
+            <label className="field">Сообщение
               <textarea
                 rows={2}
                 required
@@ -142,7 +146,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
             </label>
             <div className={styles.actions}>
               <span id={hint} role={tooLong ? "alert" : undefined}>
-                {tooLong ? `Сократите на ${bytes - maxMessageBytes} байт` : `${bytes} / ${maxMessageBytes} байт`}
+                {tooLong ? `Сообщение длиннее лимита на ${bytes - maxMessageBytes} байт` : `${bytes} из ${maxMessageBytes} байт`}
               </span>
               <button className="primary" type="submit" disabled={!canSend}>
                 <Send size={16} aria-hidden="true" />
