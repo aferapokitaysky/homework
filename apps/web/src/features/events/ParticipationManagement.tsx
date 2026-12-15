@@ -24,6 +24,7 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const loadRequests = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -55,9 +56,13 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
   const moderate = async (item: ParticipationRequest, status: "Approved" | "Rejected") => {
     setBusyId(item.id);
     setActionError(null);
+    setActionMessage(null);
     try {
       await request(`/participation-requests/${encodeURIComponent(item.id)}`, "PATCH", { status });
       setItems((current) => current.filter((requestItem) => requestItem.id !== item.id));
+      setActionMessage(status === "Approved"
+        ? `Заявка от ${item.displayName} одобрена.`
+        : `Заявка от ${item.displayName} отклонена.`);
       if (status === "Approved") onApproved();
     } catch (cause) {
       setActionError(errorText(cause));
@@ -72,18 +77,19 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <section className={styles.panel} aria-labelledby="participation-heading">
+    <section className={styles.panel} aria-labelledby="participation-heading" aria-busy={loading || busyId !== null}>
       <div className={styles.heading}>
         <div>
           <h3 id="participation-heading">Участники</h3>
           <p>{attendees} подтверждено · {total} заявок всего</p>
         </div>
-        <button className={styles.refresh} onClick={() => void loadRequests()} disabled={loading}>
+        <button className={styles.refresh} type="button" onClick={() => void loadRequests()} disabled={loading}>
           Обновить
         </button>
       </div>
 
       {actionError && <p className={styles.error} role="alert">{actionError}</p>}
+      {actionMessage && <p className={styles.success} role="status" aria-live="polite">{actionMessage}</p>}
       {loading ? (
         <p className={styles.state} role="status">Загружаем заявки…</p>
       ) : error ? (
@@ -92,7 +98,10 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
           <button className={styles.retry} onClick={() => void loadRequests()}>Повторить</button>
         </div>
       ) : items.length === 0 ? (
-        <p className={styles.state}>{total > pageSize ? "На этой странице нет заявок на рассмотрении." : "Заявок на рассмотрении нет."}</p>
+        <div className={styles.emptyState}>
+          <p className={styles.emptyTitle}>{total > pageSize ? "На этой странице нет ожидающих заявок" : "Новых заявок нет"}</p>
+          <p className={styles.state}>Новые заявки появятся здесь.</p>
+        </div>
       ) : (
         <ul className={styles.list}>
           {items.map((item) => (
@@ -105,11 +114,11 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
                 </span>
               </div>
               <div className={styles.actions}>
-                <button className={styles.approve} disabled={busyId !== null} onClick={() => void moderate(item, "Approved")}>
+                <button className={styles.approve} type="button" disabled={busyId !== null} onClick={() => void moderate(item, "Approved")}>
                   {busyId === item.id ? "Сохраняем…" : "Одобрить"}
                 </button>
-                <button className={styles.reject} disabled={busyId !== null} onClick={() => void moderate(item, "Rejected")}>
-                  Отклонить
+                <button className={styles.reject} type="button" disabled={busyId !== null} onClick={() => void moderate(item, "Rejected")}>
+                  {busyId === item.id ? "Сохраняем…" : "Отклонить"}
                 </button>
               </div>
             </li>
@@ -119,10 +128,10 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
 
       {pageCount > 1 && (
         <nav className={styles.pagination} aria-label="Страницы заявок">
-          <span>{page} из {pageCount}</span>
+          <span>Страница {page} из {pageCount}</span>
           <div>
-            <button onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1 || loading}>Назад</button>
-            <button onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page === pageCount || loading}>Дальше</button>
+            <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1 || loading}>Назад</button>
+            <button type="button" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page === pageCount || loading}>Дальше</button>
           </div>
         </nav>
       )}

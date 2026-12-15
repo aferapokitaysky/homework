@@ -156,6 +156,85 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventDemand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("CategoryKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("CityKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("TitleKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("CityKey", "CategoryKey", "CreatedAt");
+
+                    b.HasIndex("CityKey", "CategoryKey", "TitleKey")
+                        .IsUnique();
+
+                    b.ToTable("event_demands", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_event_demands_category_key_not_empty", "char_length(\"CategoryKey\") >= 2");
+
+                            t.HasCheckConstraint("CK_event_demands_city_key_not_empty", "char_length(\"CityKey\") >= 2");
+
+                            t.HasCheckConstraint("CK_event_demands_title_key_not_empty", "char_length(\"TitleKey\") >= 3");
+                        });
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventDemandVote", b =>
+                {
+                    b.Property<Guid>("EventDemandId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("EventDemandId", "UserId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("event_demand_votes", (string)null);
+                });
+
             modelBuilder.Entity("Poruch.CoreApi.Domain.EventInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -657,6 +736,9 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("NextAttemptAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Payload")
+                        .HasColumnType("jsonb");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -668,6 +750,10 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.HasIndex("AggregateId", "EventType")
                         .IsUnique()
                         .HasFilter("\"EventType\" = 'event.completed'");
+
+                    b.HasIndex("AggregateId", "RecipientUserId")
+                        .IsUnique()
+                        .HasFilter("\"EventType\" = 'review.requested'");
 
                     b.HasIndex("PublishedAt", "NextAttemptAt", "LockedUntil");
 
@@ -718,6 +804,30 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
                 {
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventDemand", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Poruch.CoreApi.Domain.EventDemandVote", b =>
+                {
+                    b.HasOne("Poruch.CoreApi.Domain.EventDemand", null)
+                        .WithMany()
+                        .HasForeignKey("EventDemandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Poruch.CoreApi.Infrastructure.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
