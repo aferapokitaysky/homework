@@ -29,6 +29,144 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         });
     }
 
+    [Theory]
+    [InlineData("Public", true)]
+    [InlineData("Private", false)]
+    public async Task CreatingEventWritesPrivacySafeIndexMessage(string visibility, bool isPublic)
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, $"index-create-{visibility}");
+        var eventId = await CreateEvent(organizer, "Indexable event", "music", visibility, "Private venue");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var message = await db.OutboxEvents.SingleAsync(item =>
+            item.AggregateId == eventId && item.EventType == "event.created");
+        using var payload = JsonDocument.Parse(message.Payload!);
+        var eventPayload = payload.RootElement.GetProperty("event");
+
+        Assert.Equal(isPublic ? "Public" : "Private", eventPayload.GetProperty("visibility").GetString());
+        Assert.False(eventPayload.TryGetProperty("venue", out _));
+        Assert.False(eventPayload.TryGetProperty("latitude", out _));
+        Assert.False(eventPayload.TryGetProperty("longitude", out _));
+        Assert.False(eventPayload.TryGetProperty("organizerId", out _));
+        Assert.Equal(isPublic, eventPayload.TryGetProperty("title", out _));
+        Assert.Equal(isPublic, eventPayload.TryGetProperty("description", out _));
+    }
+
+    [Fact]
+    public async Task FailedIndexOutboxInsertRollsBackEventCreation()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "index-create-rollback");
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE OR REPLACE FUNCTION reject_outbox_insert() RETURNS trigger
+            LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'outbox insert rejected'; END; $$
+            """);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_outbox_insert BEFORE INSERT ON outbox_events
+            FOR EACH ROW EXECUTE FUNCTION reject_outbox_insert()
+            """);
+
+        try
+        {
+            var csrf = await GetCsrfToken(organizer);
+            using var response = await PostJson(
+                organizer,
+                "/api/v1/events",
+                EventBody("Atomic event creation", "music", "Public", null, DateTimeOffset.UtcNow.AddDays(2)),
+                csrf);
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP TRIGGER IF EXISTS reject_outbox_insert ON outbox_events");
+            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION IF EXISTS reject_outbox_insert()");
+        }
+
+        Assert.False(await db.Events.AnyAsync(item => item.Title == "Atomic event creation"));
+    }
+
+    [Fact]
+    public async Task ChangingPublicEventToPrivateWritesContentFreeIndexTombstone()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "index-private-update");
+        var eventId = await CreateEvent(organizer, "Public title", "music", "Public", "Private venue");
+        var csrf = await GetCsrfToken(organizer);
+
+        using var update = await PatchJson(organizer, $"/api/v1/events/{eventId}", new
+        {
+            title = "Secret title",
+            description = "Secret description",
+            visibility = "Private"
+        }, csrf);
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var message = await db.OutboxEvents.SingleAsync(item =>
+            item.AggregateId == eventId && item.EventType == "event.updated");
+        using var payload = JsonDocument.Parse(message.Payload!);
+        var eventPayload = payload.RootElement.GetProperty("event");
+
+        Assert.Equal("Private", eventPayload.GetProperty("visibility").GetString());
+        Assert.Single(eventPayload.EnumerateObject());
+        Assert.DoesNotContain("Secret", message.Payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ChangingPrivateEventToPublicWritesIndexableDocument()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "index-public-update");
+        var eventId = await CreateEvent(organizer, "Private title", "music", "Private", null);
+        var csrf = await GetCsrfToken(organizer);
+
+        using var update = await PatchJson(organizer, $"/api/v1/events/{eventId}", new
+        {
+            title = "Public title",
+            visibility = "Public"
+        }, csrf);
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var message = await db.OutboxEvents.SingleAsync(item =>
+            item.AggregateId == eventId && item.EventType == "event.updated");
+        using var payload = JsonDocument.Parse(message.Payload!);
+        var eventPayload = payload.RootElement.GetProperty("event");
+
+        Assert.Equal("Public", eventPayload.GetProperty("visibility").GetString());
+        Assert.Equal("Public title", eventPayload.GetProperty("title").GetString());
+        Assert.Equal("music", eventPayload.GetProperty("category").GetString());
+        Assert.True(eventPayload.TryGetProperty("startsAt", out _));
+    }
+
+    [Fact]
+    public async Task CancelledEventsCannotBeEditedOrReindexed()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "index-cancelled-update");
+        var eventId = await CreateEvent(organizer, "Cancelled event", "music", "Public", null);
+        var csrf = await GetCsrfToken(organizer);
+
+        using var cancellation = await Delete(organizer, $"/api/v1/events/{eventId}", csrf);
+        using var update = await PatchJson(organizer, $"/api/v1/events/{eventId}", new
+        {
+            title = "Changed after cancellation"
+        }, csrf);
+
+        Assert.Equal(HttpStatusCode.NoContent, cancellation.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, update.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.OutboxEvents.AnyAsync(item =>
+            item.AggregateId == eventId && item.EventType == "event.updated"));
+    }
+
     [Fact]
     public async Task CancellingEventCreatesOneOutboxMessageEvenWhenRequestRepeats()
     {
@@ -45,7 +183,8 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var item = await db.Events.SingleAsync(eventRecord => eventRecord.Id == eventId);
-        var message = await db.OutboxEvents.SingleAsync(outboxEvent => outboxEvent.AggregateId == eventId);
+        var message = await db.OutboxEvents.SingleAsync(outboxEvent =>
+            outboxEvent.AggregateId == eventId && outboxEvent.EventType == "event.cancelled");
 
         Assert.Equal(EventStatus.Cancelled, item.Status);
         Assert.Equal("event.cancelled", message.EventType);
@@ -84,7 +223,8 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
 
         var item = await db.Events.AsNoTracking().SingleAsync(eventRecord => eventRecord.Id == eventId);
         Assert.Equal(EventStatus.Published, item.Status);
-        Assert.False(await db.OutboxEvents.AnyAsync(outboxEvent => outboxEvent.AggregateId == eventId));
+        Assert.False(await db.OutboxEvents.AnyAsync(outboxEvent =>
+            outboxEvent.AggregateId == eventId && outboxEvent.EventType == "event.cancelled"));
     }
 
     [Fact]

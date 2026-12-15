@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -161,6 +162,7 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid event data" });
 
         db.Events.Add(item);
+        db.OutboxEvents.Add(CreateIndexOutboxEvent(item, "event.created", item.CreatedAt));
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { eventId = item.Id }, await ToResponse(item));
     }
@@ -232,6 +234,8 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         if (lockedEvents.Count == 0) return NotFound();
         var item = lockedEvents[0];
         if (!await CanManage(item)) return Forbid();
+        if (item.Status == EventStatus.Cancelled)
+            return Conflict(new ProblemDetails { Status = 409, Title = "Cancelled events cannot be edited" });
 
         item.Title = request.Title?.Trim() ?? item.Title;
         item.Description = request.Description?.Trim() ?? item.Description;
@@ -265,6 +269,8 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
                 });
         }
 
+        var updatedAt = DateTimeOffset.UtcNow;
+        db.OutboxEvents.Add(CreateIndexOutboxEvent(item, "event.updated", updatedAt));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Ok(await ToResponse(item));
@@ -321,6 +327,33 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
 
     private Task<bool> CanManage(EventRecord item) => Task.FromResult(
         item.OrganizerId == CurrentUserId() || User.IsInRole("admin"));
+
+    private static OutboxEvent CreateIndexOutboxEvent(
+        EventRecord item,
+        string eventType,
+        DateTimeOffset occurredAt)
+    {
+        object eventDocument = item.Visibility == EventVisibility.Public
+            ? new
+            {
+                visibility = item.Visibility.ToString(),
+                title = item.Title,
+                description = item.Description,
+                category = item.Category,
+                startsAt = item.StartsAt
+            }
+            : new { visibility = item.Visibility.ToString() };
+
+        return new OutboxEvent
+        {
+            Id = Guid.NewGuid(),
+            EventType = eventType,
+            AggregateId = item.Id,
+            CreatedAt = occurredAt,
+            NextAttemptAt = occurredAt,
+            Payload = JsonSerializer.Serialize(new { @event = eventDocument }, JsonSerializerOptions.Web)
+        };
+    }
 
     private static bool ValidBounds(double? lower, double? upper, double min, double max) =>
         (!lower.HasValue || lower >= min) && (!upper.HasValue || upper <= max) &&

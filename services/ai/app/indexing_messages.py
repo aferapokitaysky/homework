@@ -4,7 +4,16 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    AliasChoices,
+    AliasPath,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 
 class InvalidEventMessage(ValueError):
@@ -20,20 +29,30 @@ class EventDocument(BaseModel):
     visibility: str = Field(
         validation_alias=AliasChoices("visibility", "Visibility"), min_length=1, max_length=24
     )
-    title: str = Field(
-        validation_alias=AliasChoices("title", "Title"), min_length=1, max_length=160
-    )
+    title: str = Field(default="", validation_alias=AliasChoices("title", "Title"), max_length=160)
     description: str = Field(
         default="", validation_alias=AliasChoices("description", "Description"), max_length=4000
     )
     category: str = Field(
-        validation_alias=AliasChoices("category", "Category"), min_length=1, max_length=64
+        default="", validation_alias=AliasChoices("category", "Category"), max_length=64
     )
-    starts_at: datetime = Field(validation_alias=AliasChoices("startsAt", "StartsAt", "starts_at"))
+    starts_at: datetime | None = Field(
+        default=None, validation_alias=AliasChoices("startsAt", "StartsAt", "starts_at")
+    )
+
+    @model_validator(mode="after")
+    def require_public_event_fields(self) -> "EventDocument":
+        if self.visibility.casefold() == "public" and (
+            not self.title or not self.category or self.starts_at is None
+        ):
+            raise ValueError("Public events require a title, category, and start time")
+        return self
 
     @field_validator("starts_at")
     @classmethod
-    def require_timezone(cls, value: datetime) -> datetime:
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
         if value.tzinfo is None:
             raise ValueError("startsAt must include a timezone")
         return value.astimezone(timezone.utc)
@@ -54,7 +73,17 @@ class EventIndexMessage(BaseModel):
     occurred_at: datetime = Field(validation_alias=AliasChoices("occurredAt", "OccurredAt"))
     aggregate_id: UUID = Field(validation_alias=AliasChoices("aggregateId", "AggregateId"))
     event: EventDocument | None = Field(
-        default=None, validation_alias=AliasChoices("event", "Event", "data", "Data")
+        default=None,
+        validation_alias=AliasChoices(
+            "event",
+            "Event",
+            "data",
+            "Data",
+            AliasPath("payload", "event"),
+            AliasPath("payload", "Event"),
+            AliasPath("Payload", "event"),
+            AliasPath("Payload", "Event"),
+        ),
     )
 
     @field_validator("occurred_at")
