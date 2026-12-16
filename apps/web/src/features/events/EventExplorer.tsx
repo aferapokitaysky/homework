@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, Plus, CircleUserRound, X, Code2, FerrisWheel, Music, Palette, PartyPopper, Shapes, Trophy, Utensils, Users, type LucideIcon } from "lucide-react";
 import { fetchWithCsrf } from "@/lib/api";
 import { EventChat } from "@/features/events/EventChat";
@@ -142,13 +142,16 @@ export function EventExplorer() {
     setSelectedId(eventId);
   };
 
-  const openEventDetails = (eventId: string) => {
+  const openEventDetails = useCallback((eventId: string) => {
     detailOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedId(eventId);
     setParticipationMessage(null);
     setSaveError(null);
     setDetailId(eventId);
-  };
+  }, []);
+
+  const openPublicProfile = useCallback((userId: string) => setPublicProfileId(userId), []);
+  const closeSelectedPreview = useCallback(() => setSelectedId(null), []);
 
   const closeAuth = () => {
     setAuthOpen(false);
@@ -572,33 +575,15 @@ export function EventExplorer() {
                 <div className="map-scale">3D-здания при приближении</div>
                 <div className="map-credit">© OpenStreetMap · OpenFreeMap</div>
                 {selectedEvent && view === "map" && (
-                  <section key={selectedEvent.id} className="map-selected" aria-label={`Предпросмотр события «${selectedEvent.title}»`}>
-                    <div className="mini-card">
-                      <span className={`mini-icon event-category--${slug(selectedEvent.category)}`}>{categoryIcon(selectedEvent.category)}</span>
-                      <div className="mini-copy">
-                        <span className="mini-meta">{selectedEvent.category} · {formatEventDate(selectedEvent.startsAt).day}, {formatEventDate(selectedEvent.startsAt).time}</span>
-                        <strong>{selectedEvent.title}</strong>
-                        <small><Icon name="pin" />{selectedEvent.venue}</small>
-                        {selectedSummary && (
-                          <div className="mini-community">
-                            <button
-                              className="mini-organizer"
-                              type="button"
-                              onClick={() => setPublicProfileId(selectedSummary.organizerId)}
-                              aria-label={`Открыть профиль организатора ${selectedSummary.organizerName}`}
-                            >
-                              <span className="mini-avatar" aria-hidden="true">{selectedSummary.organizerName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
-                              <span className="mini-organizer-copy"><strong>{selectedSummary.organizerName}</strong><RatingValue average={selectedSummary.organizerRatingAverage} count={selectedSummary.organizerRatingCount} label="Организатор" /></span>
-                            </button>
-                            <span className="mini-event-rating">Событие <RatingValue average={selectedSummary.eventRatingAverage} count={selectedSummary.eventRatingCount} label="Событие" /></span>
-                          </div>
-                        )}
-                      </div>
-                      <button className="mini-open" type="button" onClick={() => openEventDetails(selectedEvent.id)}>Подробнее</button>
-                      {selectedMapsUrl && <a className="mini-route" href={selectedMapsUrl} target="_blank" rel="noopener noreferrer">Маршрут</a>}
-                      <button className={styles.dismiss} type="button" aria-label="Закрыть предпросмотр" onClick={() => setSelectedId(null)}><X size={18} /></button>
-                    </div>
-                  </section>
+                  <SelectedEventPreview
+                    key={selectedEvent.id}
+                    event={selectedEvent}
+                    summary={selectedSummary}
+                    mapsUrl={selectedMapsUrl}
+                    onProfileOpen={openPublicProfile}
+                    onDetails={openEventDetails}
+                    onDismiss={closeSelectedPreview}
+                  />
                 )}
               </div>
             )}
@@ -746,6 +731,56 @@ export function EventExplorer() {
     </main>
   );
 }
+
+type SelectedEventPreviewProps = {
+  event: LocalEvent;
+  summary: EventPreviewSummary | null;
+  mapsUrl: string | null;
+  onProfileOpen: (userId: string) => void;
+  onDetails: (eventId: string) => void;
+  onDismiss: () => void;
+};
+
+const SelectedEventPreview = memo(function SelectedEventPreview({
+  event,
+  summary,
+  mapsUrl,
+  onProfileOpen,
+  onDetails,
+  onDismiss,
+}: SelectedEventPreviewProps) {
+  const date = formatEventDate(event.startsAt);
+
+  return (
+    <section className="map-selected" aria-label={`Предпросмотр события «${event.title}»`}>
+      <div className="mini-card">
+        <span className={`mini-icon event-category--${slug(event.category)}`}>{categoryIcon(event.category)}</span>
+        <div className="mini-copy">
+          <span className="mini-meta">{event.category} · {date.day}, {date.time}</span>
+          <strong>{event.title}</strong>
+          <small><Icon name="pin" />{event.venue}</small>
+          {summary && (
+            <div className="mini-community">
+              <button
+                className="mini-organizer"
+                type="button"
+                onClick={() => onProfileOpen(summary.organizerId)}
+                aria-label={`Открыть профиль организатора ${summary.organizerName}`}
+              >
+                <span className="mini-avatar" aria-hidden="true">{summary.organizerName.trim().charAt(0).toLocaleUpperCase("ru-RU")}</span>
+                <span className="mini-organizer-copy"><strong>{summary.organizerName}</strong><RatingValue average={summary.organizerRatingAverage} count={summary.organizerRatingCount} label="Организатор" /></span>
+              </button>
+              <span className="mini-event-rating">Событие <RatingValue average={summary.eventRatingAverage} count={summary.eventRatingCount} label="Событие" /></span>
+            </div>
+          )}
+        </div>
+        <button className="mini-open" type="button" onClick={() => onDetails(event.id)}>Подробнее</button>
+        {mapsUrl && <a className="mini-route" href={mapsUrl} target="_blank" rel="noopener noreferrer">Маршрут</a>}
+        <button className={styles.dismiss} type="button" aria-label="Закрыть предпросмотр" onClick={onDismiss}><X size={18} /></button>
+      </div>
+    </section>
+  );
+});
 
 function EventCard({ event, now, selected, onSelect }: { event: LocalEvent; now: number; selected: boolean; onSelect: () => void }) {
   const date = formatEventDate(event.startsAt);

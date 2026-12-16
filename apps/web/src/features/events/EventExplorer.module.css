@@ -84,12 +84,14 @@
 
 .mapApp {
   --rail-width: 72px;
+  --results-width: 390px;
   position: relative;
   width: 100%;
   height: 100dvh;
   min-height: 560px;
   overflow: hidden;
   isolation: isolate;
+  container-type: inline-size;
   background: #e8edf1;
 }
 
@@ -277,7 +279,7 @@
 
 .mapApp :global(.map-scale) {
   top: auto;
-  right: 402px;
+  right: calc(var(--results-width) + 40px);
   bottom: 18px;
   border-color: #dce3e9;
   box-shadow: 0 4px 15px #17212b12;
@@ -289,7 +291,7 @@
 }
 
 .mapApp :global(.map-selected) {
-  right: 430px;
+  right: calc(var(--results-width) + 34px);
   bottom: 18px;
   left: calc(var(--rail-width) + 20px);
   pointer-events: auto;
@@ -372,7 +374,7 @@
   top: 92px;
   right: 18px;
   bottom: auto;
-  width: min(360px, calc(100vw - var(--rail-width) - 44px));
+  width: min(var(--results-width), calc(100cqi - var(--rail-width) - 48px));
   height: auto;
   min-height: 0;
   overflow: hidden;
@@ -428,7 +430,7 @@
   top: 92px;
   right: 18px;
   bottom: 18px;
-  width: 360px;
+  width: min(var(--results-width), calc(100cqi - var(--rail-width) - 48px));
   height: auto;
   min-height: 0;
   border-color: #dce3e9;
@@ -440,8 +442,23 @@
 
 .mapApp :global(.results-heading) {
   min-height: 76px;
+  min-width: 0;
   padding-inline: 17px;
   background: #fffffffa;
+}
+
+.mapApp :global(.results-heading > div) {
+  min-width: 0;
+}
+
+.mapApp :global(.results-heading h2),
+.mapApp :global(.results-heading p) {
+  overflow-wrap: anywhere;
+}
+
+.mapApp :global(.sort-label) {
+  flex: none;
+  white-space: nowrap;
 }
 
 .mapApp :global(.event-list) {
@@ -486,7 +503,7 @@
 }
 
 .mapApp :global(.maplibregl-ctrl-bottom-right) {
-  right: 372px;
+  right: calc(var(--results-width) + 12px);
   bottom: 8px;
 }
 
@@ -896,29 +913,90 @@
   .mapApp :global(.rail:is(:hover,:focus-within) .rail-button span),
   .mapApp :global(.rail:is(:hover,:focus-within) .brand-name) { margin-left: 12px; }
 }
-@media (max-width: 1050px) {
-  .mapApp:has(:global(.map-selected)) :global(.event-results) { display: none; }
+@container (max-width: 1050px) {
+  .mapApp :global(.event-results) {
+    width: min(330px, calc(100cqi - var(--rail-width) - 48px));
+  }
+
+  .mapApp :global(.results-layout--map-state .event-results) {
+    width: min(330px, calc(100cqi - var(--rail-width) - 48px));
+  }
+
+  .mapApp :global(.map-scale) { right: min(352px, 42cqi); }
+
   .mapApp :global(.map-selected) {
-    right: 12px;
+    right: min(354px, 42cqi);
+    left: calc(var(--rail-width) + 16px);
+  }
+
+  .mapApp :global(.maplibregl-ctrl-bottom-right) {
+    right: min(340px, 41cqi);
+  }
+
+  .mapApp :global(.map-selected) {
     max-width: 540px;
     max-height: 45dvh;
     overflow: auto;
     border-radius: 16px;
   }
+
   .mapApp :global(.mini-card) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     padding: 14px;
     gap: 12px;
   }
+
   .mapApp :global(.mini-icon) { display: none; }
   .mapApp :global(.mini-copy) { grid-column: 1 / 3; }
   .dismiss { grid-column: 3; grid-row: 1; align-self: start; }
   .mapApp :global(.mini-open) { grid-column: 1; }
   .mapApp :global(.mini-route) { grid-column: 2 / 4; }
-  .mapApp :global(.mini-open), .mapApp :global(.mini-route) { font-size: 14px; min-height: 42px; }
+  .mapApp :global(.mini-open),
+  .mapApp :global(.mini-route) { font-size: 14px; min-height: 42px; }
   .mapApp :global(.mini-copy > strong) { font-size: 16px; }
 }
+
+@container (max-width: 760px) {
+  .mapApp :global(.event-results) {
+    top: auto;
+    right: 12px;
+    bottom: 84px;
+    left: 12px;
+    width: auto;
+    height: min(38dvh, 320px);
+    min-height: 170px;
+  }
+
+  .mapApp :global(.results-layout--map-state .event-results) {
+    bottom: 84px;
+    width: auto;
+    max-height: 130px;
+  }
+
+  .mapApp :global(.results-layout--list) :global(.event-results),
+  .mapApp :global(.results-layout--list-mode) :global(.event-results) {
+    top: 84px;
+    bottom: 84px;
+  }
+
+  .mapApp :global(.map-selected) {
+    right: 12px;
+    bottom: 84px;
+    left: 12px;
+  }
+
+  .mapApp:has(:global(.map-selected)) :global(.event-results) {
+    display: none;
+  }
+
+  .mapApp :global(.maplibregl-ctrl-bottom-right) {
+    right: 8px;
+    bottom: auto;
+    top: 84px;
+  }
+}
+
 @media (max-width: 640px) {
 
   .mapApp :global(.map-frame .map-selected),
