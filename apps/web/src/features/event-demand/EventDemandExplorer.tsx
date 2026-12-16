@@ -203,14 +203,14 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
           {voteError && <p className={styles.error} role="alert">{voteError}</p>}
 
           {loading ? (
-            <div className={styles.state} role="status">Загружаем идеи…</div>
+            <div className={`${styles.state} ${styles.loadingState}`} role="status">Загружаем идеи…</div>
           ) : error ? (
-            <div className={styles.state}>
+            <div className={`${styles.state} ${styles.errorState}`}>
               <p role="alert">{error}</p>
               <button type="button" className={styles.secondaryButton} onClick={() => setRefreshKey((value) => value + 1)}>Повторить</button>
             </div>
           ) : demands.length === 0 ? (
-            <div className={styles.state}>
+            <div className={`${styles.state} ${styles.emptyState}`}>
               <h3>Пока таких идей нет</h3>
               <p>Добавьте свою — возможно, её тоже ждут.</p>
             </div>
