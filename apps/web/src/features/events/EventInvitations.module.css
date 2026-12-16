@@ -3,13 +3,13 @@
   gap: 9px;
   margin-top: 20px;
   padding-top: 18px;
-  border-top: 1px solid var(--line, #e1e6ec);
+  border-top: 1px solid var(--line, #d8d8cf);
 }
 
 .panel h3,
 .dialog h2 {
   margin: 0;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -.15px;
@@ -19,7 +19,7 @@
 .dialogHeader p,
 .item > p {
   margin: 0;
-  color: var(--muted, #657384);
+  color: var(--muted, #62665d);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -36,17 +36,17 @@
   min-width: 0;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--line, #d7dee7);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--surface, #fff);
-  color: var(--ink, #17212b);
+  background: var(--surface, #f8f7f2);
+  color: var(--ink, #242821);
   font: inherit;
   font-size: 14px;
 }
 
 .inviteForm select:focus-visible {
-  border-color: var(--accent, #2466d1);
-  outline: 3px solid #2466d126;
+  border-color: var(--accent, #ff7548);
+  outline: 3px solid #ff754826;
   outline-offset: 1px;
 }
 
@@ -55,10 +55,10 @@
 .openButton {
   min-height: 42px;
   padding: 0 14px;
-  border: 1px solid var(--accent, #2466d1);
+  border: 1px solid var(--accent, #ff7548);
   border-radius: var(--radius-sm, 8px);
-  background: var(--accent, #2466d1);
-  color: #fff;
+  background: var(--accent, #ff7548);
+  color: #f8f7f2;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -68,8 +68,8 @@
 .inviteForm button:hover:not(:disabled),
 .actions button:hover:not(:disabled),
 .openButton:hover {
-  border-color: var(--accent-hover, #1a55b8);
-  background: var(--accent-hover, #1a55b8);
+  border-color: var(--accent-hover, #e6623d);
+  background: var(--accent-hover, #e6623d);
 }
 
 .inviteForm button:disabled,
@@ -81,15 +81,15 @@
 
 .openButton {
   min-height: 40px;
-  border-color: var(--line, #e1e6ec);
-  background: var(--surface, #fff);
-  color: var(--ink, #344252);
+  border-color: var(--line, #d8d8cf);
+  background: var(--surface, #f8f7f2);
+  color: var(--ink, #42463c);
   white-space: nowrap;
 }
 
 .openButton:hover {
   border-color: #b8c9e2;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   background: var(--accent-soft, #edf3fd);
 }
 
@@ -100,16 +100,16 @@
   flex: 0 0 auto;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--surface, #fff);
-  color: var(--muted, #657384);
+  background: var(--surface, #f8f7f2);
+  color: var(--muted, #62665d);
   cursor: pointer;
 }
 
 .closeButton:hover {
-  background: var(--paper, #f4f6f8);
-  color: var(--ink, #17212b);
+  background: var(--paper, #edecE5);
+  color: var(--ink, #242821);
 }
 
 .closeButton svg {
@@ -147,27 +147,27 @@
 }
 
 .state {
-  color: var(--muted, #657384);
-  background: var(--paper, #f4f6f8);
+  color: var(--muted, #62665d);
+  background: var(--paper, #edecE5);
 }
 
 .empty {
-  color: var(--muted, #657384);
-  background: var(--paper, #f4f6f8);
+  color: var(--muted, #62665d);
+  background: var(--paper, #edecE5);
 }
 
 .emptyState {
   display: grid;
   gap: 4px;
   padding: 16px;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--paper, #f4f6f8);
+  background: var(--paper, #edecE5);
 }
 
 .emptyTitle {
   margin: 0;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font-size: 14px;
   font-weight: 700;
 }
@@ -182,7 +182,7 @@
   padding: 0 2px;
   border: 0;
   background: transparent;
-  color: var(--accent, #2466d1);
+  color: var(--accent, #ff7548);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -198,15 +198,15 @@
   margin: auto;
   padding: 22px;
   overflow: auto;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-lg, 16px);
-  background: var(--surface, #fff);
-  color: var(--ink, #17212b);
-  box-shadow: 0 24px 72px #17212b2e;
+  background: var(--surface, #f8f7f2);
+  color: var(--ink, #242821);
+  box-shadow: 0 24px 72px #2428212e;
 }
 
 .dialog::backdrop {
-  background: #17212b70;
+  background: #24282170;
   backdrop-filter: blur(3px);
 }
 
@@ -235,9 +235,9 @@
   display: grid;
   gap: 7px;
   padding: 15px;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-md, 12px);
-  background: var(--surface, #fff);
+  background: var(--surface, #f8f7f2);
 }
 
 .itemTitle {
@@ -245,7 +245,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font-size: 14px;
 }
 
@@ -259,13 +259,13 @@
   flex: 0 0 auto;
   padding: 4px 7px;
   border-radius: 5px;
-  background: var(--paper, #f4f6f8);
-  color: var(--muted, #657384);
+  background: var(--paper, #edecE5);
+  color: var(--muted, #62665d);
   font-size: 11px;
 }
 
 .item time {
-  color: var(--muted, #657384);
+  color: var(--muted, #62665d);
   font-size: 12px;
 }
 
@@ -277,19 +277,19 @@
 }
 
 .actions .decline {
-  border-color: var(--line, #e1e6ec);
-  background: var(--surface, #fff);
-  color: var(--ink, #344252);
+  border-color: var(--line, #d8d8cf);
+  background: var(--surface, #f8f7f2);
+  color: var(--ink, #42463c);
 }
 
 .actions .decline:hover:not(:disabled) {
   border-color: #cbd5e1;
-  background: var(--paper, #f4f6f8);
+  background: var(--paper, #edecE5);
 }
 
 .dialog :focus-visible,
 .panel :focus-visible {
-  outline: 3px solid #2466d155;
+  outline: 3px solid #ff754855;
   outline-offset: 2px;
 }
 

@@ -3,9 +3,9 @@
   gap: 12px;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-md, 12px);
-  background: var(--surface, #fff);
+  background: var(--surface, #f8f7f2);
 }
 
 .heading {
@@ -15,7 +15,7 @@
 
 .heading h3 {
   margin: 0;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font-size: 14px;
   font-weight: 700;
 }
@@ -25,7 +25,7 @@
 .status,
 .error {
   margin: 0;
-  color: var(--muted, #657384);
+  color: var(--muted, #62665d);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -34,7 +34,7 @@
   display: grid;
   gap: 7px;
   min-width: 0;
-  color: #344252;
+  color: #42463c;
   font-size: 13px;
   font-weight: 650;
 }
@@ -50,22 +50,22 @@
   min-width: 0;
   min-height: 44px;
   padding: 9px 12px;
-  border: 1px solid var(--line, #d7dee7);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--surface, #fff);
-  color: var(--ink, #17212b);
+  background: var(--surface, #f8f7f2);
+  color: var(--ink, #242821);
   font: inherit;
   font-size: 14px;
   font-weight: 450;
 }
 
 .root .field input::placeholder {
-  color: var(--subtle, #8793a1);
+  color: var(--subtle, #777a70);
 }
 
 .root .field input:focus-visible {
-  border-color: var(--accent, #2466d1);
-  outline: 3px solid #2466d126;
+  border-color: var(--accent, #ff7548);
+  outline: 3px solid #ff754826;
   outline-offset: 1px;
 }
 
@@ -83,10 +83,10 @@
   min-width: 84px;
   min-height: 44px;
   padding: 0 15px;
-  border: 1px solid var(--accent, #2466d1);
+  border: 1px solid var(--accent, #ff7548);
   border-radius: var(--radius-sm, 8px);
-  background: var(--accent, #2466d1);
-  color: #fff;
+  background: var(--accent, #ff7548);
+  color: #f8f7f2;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -94,8 +94,8 @@
 }
 
 .searchButton:hover:not(:disabled) {
-  border-color: var(--accent-hover, #1a55b8);
-  background: var(--accent-hover, #1a55b8);
+  border-color: var(--accent-hover, #e6623d);
+  background: var(--accent-hover, #e6623d);
 }
 
 .searchButton:disabled {
@@ -105,13 +105,13 @@
 
 .searchButton:focus-visible,
 .result:focus-visible {
-  outline: 3px solid #2466d155;
+  outline: 3px solid #ff754855;
   outline-offset: 2px;
 }
 
 .attribution {
   margin-top: -6px;
-  color: var(--subtle, #8793a1);
+  color: var(--subtle, #777a70);
   font-size: 11px;
 }
 
@@ -123,9 +123,9 @@
   padding: 5px;
   overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--surface, #fff);
+  background: var(--surface, #f8f7f2);
 }
 
 .result {
@@ -137,7 +137,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font: inherit;
   font-size: 13px;
   line-height: 1.45;
