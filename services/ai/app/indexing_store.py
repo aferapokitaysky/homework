@@ -16,6 +16,12 @@ class StoredEventState:
     model: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class SemanticEventMatch:
+    event_id: UUID
+    score: float
+
+
 class EventIndexStore:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
@@ -35,7 +41,7 @@ class EventIndexStore:
             database=database,
             user=user,
             password=password,
-            min_size=1,
+            min_size=0,
             max_size=4,
             command_timeout=10,
             init=register_vector,
@@ -133,3 +139,38 @@ class EventIndexStore:
                 raise ValueError("Public event writes require a content hash and model")
 
         return True
+
+    async def search_public_candidates(
+        self,
+        embedding: list[float],
+        candidate_ids: list[UUID],
+        model: str,
+        limit: int,
+    ) -> list[SemanticEventMatch]:
+        if not candidate_ids:
+            return []
+
+        rows = await self._pool.fetch(
+            """
+            SELECT embedding.event_id,
+                   1 - (embedding.embedding <=> $1) AS score
+            FROM ai_index.event_embeddings AS embedding
+            JOIN ai_index.event_index_state AS state USING (event_id)
+            WHERE embedding.event_id = ANY($2::uuid[])
+              AND embedding.model = $3
+              AND state.status = 'public'
+            ORDER BY embedding.embedding <=> $1, embedding.event_id
+            LIMIT $4
+            """,
+            Vector(embedding),
+            candidate_ids,
+            model,
+            limit,
+        )
+        return [
+            SemanticEventMatch(
+                event_id=row["event_id"],
+                score=max(0.0, min(1.0, float(row["score"]))),
+            )
+            for row in rows
+        ]

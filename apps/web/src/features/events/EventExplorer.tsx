@@ -29,7 +29,7 @@ import {
   type EventCategory,
   type LocalEvent,
 } from "@/lib/events";
-import { buildEventQuery, parseEventPage } from "@/lib/eventQuery";
+import { buildEventQuery, parseEventPage } from "./api/eventQuery";
 import { canManageEvent, hasActiveParticipation, parseParticipationStatus, participationStatusLabel } from "./participation";
 
 const EventMap = dynamic(() => import("./EventMap").then((module) => module.EventMap), {
@@ -180,7 +180,7 @@ export function EventExplorer() {
     const controller = new AbortController();
     requestRef.current = controller;
     try {
-      const params = buildEventQuery({ category, day, query: settledQuery, viewport: settledViewport, savedOnly, page: requestedPage });
+      const params = buildEventQuery({ category, day, query: settledQuery, viewport: settledViewport, savedOnly, semantic: true, page: requestedPage });
       const response = await fetch(`${apiBase}/events${params.size ? `?${params}` : ""}`, {
         credentials: "include",
         headers: { Accept: "application/json" },

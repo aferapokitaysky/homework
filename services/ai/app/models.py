@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
@@ -50,6 +51,23 @@ class RankedEvent(ApiModel):
 class RankingResponse(ApiModel):
     ranked_events: list[RankedEvent]
     source: Literal["gemini", "rules"]
+
+
+class SemanticSearchRequest(ApiModel):
+    query: str = Field(min_length=3, max_length=300)
+    candidate_event_ids: list[UUID] = Field(min_length=1, max_length=500)
+
+    @field_validator("candidate_event_ids")
+    @classmethod
+    def validate_candidate_ids(cls, values: list[UUID]) -> list[UUID]:
+        if len(values) != len(set(values)):
+            raise ValueError("Candidate event IDs must be unique")
+        return values
+
+
+class SemanticSearchResponse(ApiModel):
+    matches: list[RankedEvent]
+    source: Literal["gemini"]
 
 
 class GeminiRanking(ApiModel):

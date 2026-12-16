@@ -9,12 +9,14 @@ describe("event query parameters", () => {
       query: "  концерт  ",
       viewport: "30,50,31,51",
       savedOnly: false,
+      semantic: true,
       page: 2,
       pageSize: 20,
     });
 
     expect(params.get("category")).toBe("music");
     expect(params.get("q")).toBe("концерт");
+    expect(params.get("semantic")).toBe("true");
     expect(params.get("page")).toBe("2");
     expect(params.get("pageSize")).toBe("20");
     expect(params.get("minLongitude")).toBe("30");
@@ -24,11 +26,27 @@ describe("event query parameters", () => {
   });
 
   it("ignores invalid dates and malformed map bounds", () => {
-    const params = buildEventQuery({ category: "Все события", day: "2026-02-30", query: "", viewport: "1,2,3", savedOnly: true, page: 0 });
+    const params = buildEventQuery({ category: "Все события", day: "2026-02-30", query: "", viewport: "1,2,3", savedOnly: true, semantic: true, page: 0 });
     expect(params.has("from")).toBe(false);
     expect(params.has("minLatitude")).toBe(false);
     expect(params.get("page")).toBe("1");
     expect(params.get("scope")).toBe("saved");
+    expect(params.has("semantic")).toBe(false);
+  });
+
+  it("keeps short queries on exact text search", () => {
+    const params = buildEventQuery({
+      category: "Все события",
+      day: "",
+      query: "it",
+      viewport: "",
+      savedOnly: false,
+      semantic: true,
+      page: 1,
+    });
+
+    expect(params.get("q")).toBe("it");
+    expect(params.has("semantic")).toBe(false);
   });
 
   it("keeps selected dates aligned with Kyiv daylight-saving changes", () => {
