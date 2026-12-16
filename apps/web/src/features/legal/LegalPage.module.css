@@ -10,15 +10,15 @@
 .sections { display: grid; gap: 30px; margin-top: 42px; }
 .section { display: grid; gap: 10px; }
 .section h2 { margin: 0; color: var(--ink); font-size: 19px; letter-spacing: -.3px; }
-.section p { margin: 0; color: #344252; font-size: 15px; line-height: 1.75; }
-.section ul { display: grid; gap: 9px; margin: 0; padding-left: 21px; color: #344252; font-size: 15px; line-height: 1.7; }
-.contact { margin-top: 32px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.section p { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.8; }
+.section ul { display: grid; gap: 9px; margin: 0; padding-left: 21px; color: var(--ink); font-size: 15px; line-height: 1.75; }
+.contact { margin-top: 32px; padding: 16px 18px; border: 0; border-left: 3px solid var(--lavender); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: color-mix(in srgb, var(--lavender) 18%, var(--surface)); }
 .contact p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
-.contact a { color: var(--accent); overflow-wrap: anywhere; }
+.contact a { color: #a34427; overflow-wrap: anywhere; text-underline-offset: 3px; }
 .contactMissing { color: var(--warning) !important; }
 .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line); }
-.nav a { min-height: 38px; display: inline-flex; align-items: center; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; color: #475569; font-size: 12px; text-decoration: none; }
-.nav a:hover { border-color: #b8c9e2; background: var(--accent-soft); color: var(--accent); }
+.nav a { min-height: 38px; display: inline-flex; align-items: center; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; text-decoration: none; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.nav a:hover { border-color: var(--lavender); background: #f1f0fa; color: var(--ink); }
 
 @media (max-width: 640px) {
   .page { width: min(100% - 28px, 720px); margin-top: 14px; }
@@ -28,4 +28,8 @@
   .sections { gap: 25px; margin-top: 32px; }
   .section h2 { font-size: 17px; }
   .section p, .section ul { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav a { transition: none; }
 }
