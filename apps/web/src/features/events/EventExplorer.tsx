@@ -97,13 +97,20 @@ export function EventExplorer() {
     };
 
     updateCurrentTime();
-    const timer = window.setInterval(updateCurrentTime, 30_000);
+    const now = Date.now();
+    const nextTransition = events
+      .flatMap((event) => [Date.parse(event.startsAt), event.endsAt ? Date.parse(event.endsAt) : Number.NaN])
+      .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now)
+      .sort((a, b) => a - b)[0];
+    const timer = nextTransition === undefined
+      ? null
+      : window.setTimeout(updateCurrentTime, Math.min(nextTransition - now + 50, 2_147_000_000));
     document.addEventListener("visibilitychange", updateCurrentTimeWhenVisible);
     return () => {
-      window.clearInterval(timer);
+      if (timer !== null) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", updateCurrentTimeWhenVisible);
     };
-  }, []);
+  }, [events]);
 
   useEffect(() => {
     participationRequestIds.current.clear();

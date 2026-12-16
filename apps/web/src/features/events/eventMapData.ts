@@ -1,9 +1,10 @@
 import type { FeatureCollection, Point } from "geojson";
-import type { LocalEvent } from "@/lib/events";
+import type { EventCategory, LocalEvent } from "@/lib/events";
 
 export type EventMapProperties = {
   eventId: string;
   title: string;
+  category: EventCategory;
 };
 
 export function toEventFeatureCollection(
@@ -14,7 +15,7 @@ export function toEventFeatureCollection(
     features: events.map((event) => ({
       type: "Feature",
       id: event.id,
-      properties: { eventId: event.id, title: event.title },
+      properties: { eventId: event.id, title: event.title, category: event.category },
       geometry: {
         type: "Point",
         coordinates: [event.longitude, event.latitude],

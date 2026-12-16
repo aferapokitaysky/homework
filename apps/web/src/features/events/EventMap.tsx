@@ -25,7 +25,9 @@ const buildingsSourceLayer = process.env.NEXT_PUBLIC_MAP_BUILDINGS_SOURCE_LAYER 
 const eventsSourceId = "poruch-events";
 const clustersLayerId = "poruch-event-clusters";
 const clusterCountLayerId = "poruch-event-cluster-count";
+const eventHaloLayerId = "poruch-event-halo";
 const eventsLayerId = "poruch-event-points";
+const eventCoreLayerId = "poruch-event-core";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
@@ -36,6 +38,8 @@ function prefersReducedMotion() {
 export function EventMap({ point,onPick,center,events, selectedId, reducedMotion = false, mapLabel = "Карта событий", mapDescription = "Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.", onSelect, onBoundsChange, onUnavailable }: EventMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const initialCenter = useRef<[number,number]>(point??center??[30.5234,50.4501]);
+  const eventsRef = useRef(events);
+  eventsRef.current = events;
   const pickRef=useRef(onPick);
   useEffect(()=>{pickRef.current=onPick},[onPick]);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -156,10 +160,10 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
         source: eventsSourceId,
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": ["step", ["get", "point_count"], "#4779c5", 25, "#315f9f", 100, "#244b7f"],
-          "circle-radius": ["step", ["get", "point_count"], 17, 25, 21, 100, 26],
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 2,
+          "circle-color": ["step", ["get", "point_count"], "#ff7548", 25, "#c9f36b", 100, "#242821"],
+          "circle-radius": ["step", ["get", "point_count"], 18, 25, 22, 100, 27],
+          "circle-stroke-color": "#fffefa",
+          "circle-stroke-width": 3,
         },
       });
       map.addLayer({
@@ -170,9 +174,23 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
         layout: {
           "text-field": ["get", "point_count_abbreviated"],
           "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
-          "text-size": 12,
+          "text-size": 13,
         },
-        paint: { "text-color": "#ffffff" },
+        paint: { "text-color": ["case", [">=", ["get", "point_count"], 100], "#edece5", "#242821"] },
+      });
+      map.addLayer({
+        id: eventHaloLayerId,
+        type: "circle",
+        source: eventsSourceId,
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#242821", ["match", ["get", "category"], "Музыка", "#ff7548", "Спорт", "#c9f36b", "IT", "#b9b4e7", "Еда", "#ff7548", "Искусство", "#b9b4e7", "Вечеринки", "#ff7548", "Фестивали", "#c9f36b", "Встречи", "#c9f36b", "#242821"]],
+          "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 19, 12],
+          "circle-blur": 0.6,
+          "circle-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 0.3, 0.13],
+          "circle-radius-transition": { duration: 220, delay: 0 },
+          "circle-opacity-transition": { duration: 220, delay: 0 },
+        },
       });
       map.addLayer({
         id: eventsLayerId,
@@ -180,10 +198,24 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
         source: eventsSourceId,
         filter: ["!", ["has", "point_count"]],
         paint: {
-          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#174c9e", "#2466d1"],
+          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#242821", ["match", ["get", "category"], "Музыка", "#ff7548", "Спорт", "#c9f36b", "IT", "#b9b4e7", "Еда", "#ff7548", "Искусство", "#b9b4e7", "Вечеринки", "#ff7548", "Фестивали", "#c9f36b", "Встречи", "#c9f36b", "#242821"]],
           "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 10, 7],
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": "#fffefa",
           "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 3, 2],
+          "circle-radius-transition": { duration: 180, delay: 0 },
+          "circle-stroke-width-transition": { duration: 180, delay: 0 },
+        },
+      });
+      map.addLayer({
+        id: eventCoreLayerId,
+        type: "circle",
+        source: eventsSourceId,
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 2.7, 2],
+          "circle-color": ["case", ["boolean", ["feature-state", "selected"], false], "#c9f36b", "#242821"],
+          "circle-opacity": 0.94,
+          "circle-radius-transition": { duration: 180, delay: 0 },
         },
       });
       map.on("click", clustersLayerId, (event) => {
@@ -215,7 +247,9 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
       setBuildingVisibility();
       map.moveLayer(clustersLayerId);
       map.moveLayer(clusterCountLayerId);
+      map.moveLayer(eventHaloLayerId);
       map.moveLayer(eventsLayerId);
+      map.moveLayer(eventCoreLayerId);
       const bounds = map.getBounds();
       onBoundsChangeRef.current([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(","));
     });
@@ -268,6 +302,36 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
     selectedEventIdRef.current = selectedId;
   }, [events, loaded, selectedId]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded || !selectedId) return;
+
+    const event = eventsRef.current.find((item) => item.id === selectedId);
+    if (!event) return;
+
+    const markerElement = document.createElement("button");
+    markerElement.type = "button";
+    markerElement.className = "event-map-marker";
+    markerElement.style.setProperty("--marker-color", markerColor(event.category));
+    markerElement.style.setProperty("--marker-center-color", "#c9f36b");
+    markerElement.setAttribute("aria-label", `Выбрано: ${event.title}`);
+    markerElement.title = event.title;
+    const markerCenter = document.createElement("span");
+    markerCenter.setAttribute("aria-hidden", "true");
+    markerElement.append(markerCenter);
+
+    const selectEvent = () => onSelectRef.current(event.id);
+    markerElement.addEventListener("click", selectEvent);
+    const marker = new Marker({ element: markerElement, anchor: "bottom" })
+      .setLngLat([event.longitude, event.latitude])
+      .addTo(map);
+
+    return () => {
+      markerElement.removeEventListener("click", selectEvent);
+      marker.remove();
+    };
+  }, [loaded, selectedId]);
+
   useEffect(()=>{
  const map=mapRef.current;if(!map||!point)return;
  const marker=new Marker({color:"#ed4936"}).setLngLat(point).addTo(map);
@@ -283,4 +347,19 @@ export function EventMap({ point,onPick,center,events, selectedId, reducedMotion
   <div ref={containerRef} className="map-canvas" role="region" aria-label={mapLabel} aria-describedby="event-map-help" aria-busy={!loaded} />
   <span id="event-map-help" className="sr-only">{mapDescription}</span>
  </>;
+}
+
+function markerColor(category: LocalEvent["category"]): string {
+  const colors: Partial<Record<LocalEvent["category"], string>> = {
+    Музыка: "#ff7548",
+    Спорт: "#c9f36b",
+    IT: "#b9b4e7",
+    Еда: "#ff7548",
+    Искусство: "#b9b4e7",
+    Вечеринки: "#ff7548",
+    Фестивали: "#c9f36b",
+    Встречи: "#c9f36b",
+    Другое: "#b9b4e7",
+  };
+  return colors[category] ?? "#b9b4e7";
 }

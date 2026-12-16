@@ -1,22 +1,22 @@
 .page {
-  --ink: #17212b;
-  --muted: #5e6d7c;
-  --subtle: #788696;
-  --line: #dce3e9;
-  --surface: #fff;
-  --accent: #2466d1;
-  --accent-hover: #1a55b8;
-  --accent-soft: #edf3fd;
-  --warning: #835417;
-  --warning-soft: #faf1e3;
+  --ink: #242821;
+  --muted: #62665d;
+  --subtle: #85877d;
+  --line: #d8d8cf;
+  --surface: #f8f7f2;
+  --accent: #ff7548;
+  --accent-hover: #e6623d;
+  --accent-soft: #ffe4d9;
+  --warning: #805925;
+  --warning-soft: #f5eddb;
   --radius-sm: 9px;
   --radius-md: 14px;
-  --shadow-float: 0 12px 36px #23364a1c, 0 2px 7px #23364a12;
+  --shadow-float: 0 12px 38px #24282122;
   position: relative;
   width: 100%;
   min-height: 100vh;
   padding: 18px;
-  background: #f0f3f5;
+  background: var(--paper);
   color: var(--ink);
 }
 
@@ -97,13 +97,13 @@
 .buttonPrimary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--ink);
 }
 
 .buttonPrimary:hover {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
-  color: #fff;
+  color: var(--ink);
 }
 
 .page :focus-visible {

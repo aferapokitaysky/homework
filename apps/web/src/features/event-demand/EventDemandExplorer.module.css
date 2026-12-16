@@ -1,8 +1,8 @@
 .explorer {
-  --demand-ink: #17232b;
-  --demand-muted: #65747d;
-  --demand-line: #dfe7e7;
-  --demand-blue: #126e83;
+  --demand-ink: var(--ink);
+  --demand-muted: var(--muted);
+  --demand-line: var(--line);
+  --demand-blue: #a94429;
   width: min(100% - 40px, 1120px);
   margin: 48px auto 72px;
   color: var(--demand-ink);
@@ -68,8 +68,9 @@
 .results,
 .createPanel {
   border: 1px solid var(--demand-line);
-  border-radius: 18px;
-  background: #fff;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .results {
@@ -99,10 +100,10 @@
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid #d6e0e1;
+  border: 1px solid var(--demand-line);
   border-radius: 10px;
   outline: none;
-  background: #fff;
+  background: var(--surface);
   color: var(--demand-ink);
   font: inherit;
   font-size: 14px;
@@ -117,7 +118,7 @@
 .primaryButton:focus-visible,
 .secondaryButton:focus-visible,
 .moreButton:focus-visible {
-  outline: 3px solid #7ab8c6;
+  outline: 3px solid color-mix(in srgb, var(--accent) 42%, transparent);
   outline-offset: 2px;
 }
 
@@ -156,14 +157,16 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid #e5ebeb;
-  border-radius: 13px;
-  background: #fff;
-  transition: border-color .15s ease, background .15s ease;
+  border-radius: 16px;
+  background: var(--surface);
+  transition: border-color var(--duration-quick) ease, background var(--duration-quick) ease, transform var(--duration-quick) var(--ease-ui), box-shadow var(--duration-quick) ease;
 }
 
 .demandCard:hover {
-  border-color: #bfd3d7;
-  background: #fcfefe;
+  border-color: #d3c7b7;
+  background: #fcfaf5;
+  box-shadow: 0 7px 18px #29241c0d;
+  transform: translateY(-1px);
 }
 
 .demandCopy {
@@ -314,6 +317,19 @@
 .primaryButton {
   min-height: 44px;
   margin-top: 2px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--duration-quick) ease, transform var(--duration-quick) var(--ease-ui);
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
 }
 
 .state {
