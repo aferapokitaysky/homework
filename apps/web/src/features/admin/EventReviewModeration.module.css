@@ -25,13 +25,13 @@
 
 .toolbar {
   padding-bottom: 18px;
-  border-bottom: 1px solid #e2e8e5;
+  border-bottom: 1px solid var(--line);
 }
 
 .toolbar h3,
 .reviewHeader h4 {
   margin: 0;
-  color: #31454b;
+  color: var(--ink);
   font-size: 16px;
   font-weight: 680;
 }
@@ -39,12 +39,12 @@
 .toolbar p,
 .reviewHeader p {
   margin: 5px 0 0;
-  color: #71807e;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .reviewHeader code {
-  color: #7a8985;
+  color: var(--subtle);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -73,16 +73,16 @@
 .refresh,
 .cancel,
 .pagination button {
-  border-color: #d9e2de;
-  background: #fff;
-  color: #405753;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .refresh:hover:not(:disabled),
 .cancel:hover:not(:disabled),
 .pagination button:hover:not(:disabled) {
-  border-color: #b9cbc4;
-  background: #f0f5f2;
+  border-color: var(--lavender);
+  background: #f1f0fa;
 }
 
 .refresh:disabled,
@@ -106,7 +106,7 @@
 }
 
 .filters label {
-  color: #627570;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 650;
 }
@@ -114,10 +114,10 @@
 .filters select {
   min-height: 40px;
   padding: 0 34px 0 11px;
-  border: 1px solid #d9e2de;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fff;
-  color: #31454b;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   font-size: 13px;
 }
@@ -129,7 +129,7 @@
 .reject:focus-visible,
 .cancel:focus-visible,
 .pagination button:focus-visible {
-  outline: 3px solid #739b88;
+  outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
   outline-offset: 2px;
 }
 
@@ -153,9 +153,9 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  border: 1px solid #ead2c8;
-  background: #fff7f3;
-  color: #904a39;
+  border: 1px solid #e9b3a0;
+  background: #ffe4d9;
+  color: #71351f;
 }
 
 .alert svg {
@@ -176,14 +176,14 @@
   align-items: center;
   justify-content: center;
   padding: 25px 18px;
-  color: #71807e;
+  color: var(--muted);
   font-size: 13px;
   text-align: center;
 }
 
 .state h4 {
   margin: 0;
-  color: #31454b;
+  color: var(--ink);
   font-size: 15px;
 }
 
@@ -201,25 +201,25 @@
   place-items: center;
   margin-bottom: 12px;
   border-radius: 13px;
-  background: #eaf1ed;
-  color: #58756b;
+  background: #e9f2d3;
+  color: var(--ink);
 }
 
 .spinner {
-  border: 2px solid #dbe6e0;
-  border-top-color: #50766a;
+  border: 2px solid #d8d8cf;
+  border-top-color: var(--accent);
   border-radius: 50%;
 }
 
 .retry {
   margin-top: 15px;
-  background: #203b3d;
-  color: #fff;
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .retry:hover,
 .approve:hover:not(:disabled) {
-  background: #315452;
+  background: #3b4036;
 }
 
 .list {
@@ -233,9 +233,9 @@
 .review {
   min-width: 0;
   padding: clamp(15px, 2.4vw, 21px);
-  border: 1px solid #e0e7e3;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 8px rgb(29 56 48 / 3%);
 }
 
@@ -253,20 +253,20 @@
 .status {
   padding: 5px 9px;
   border-radius: 20px;
-  background: #fff2dc;
-  color: #89591c;
+  background: #f5eddb;
+  color: #805925;
   font-size: 10px;
   font-weight: 700;
 }
 
 .approved {
-  background: #eaf2ee;
-  color: #446b5d;
+  background: #e9f2d3;
+  color: #3e5b16;
 }
 
 .rejected {
-  background: #fff0ed;
-  color: #914b3c;
+  background: #ffe4d9;
+  color: #a34427;
 }
 
 .reviewMeta time {
@@ -288,14 +288,14 @@
   flex-direction: column;
   gap: 5px;
   padding: 10px 12px;
-  border: 1px solid #edf0ee;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fafcfb;
+  background: #f1f0fa;
 }
 
 .rating > span,
 .comment > span {
-  color: #71807e;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -311,7 +311,7 @@
 
 .comment p {
   margin: 5px 0 0;
-  color: #263b40;
+  color: var(--ink);
   font-size: 13px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -324,29 +324,29 @@
   gap: 8px;
   margin-top: 15px;
   padding-top: 13px;
-  border-top: 1px solid #edf0ee;
+  border-top: 1px solid var(--line);
 }
 
 .approve {
-  background: #203b3d;
-  color: #fff;
+  background: var(--ink);
+  color: var(--ink);
 }
 
 .reject {
-  border-color: #e4e5e0;
-  background: #fff;
+  border-color: var(--line);
+  background: var(--surface);
   color: #665b56;
 }
 
 .reject:hover:not(:disabled) {
-  border-color: #dfbcb1;
+  border-color: var(--accent);
   background: #fff7f4;
-  color: #8b4b3c;
+  color: #a34427;
 }
 
 .confirmation p {
   margin: 0;
-  color: #536762;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -359,7 +359,7 @@
 .pagination {
   margin-top: 15px;
   padding: 12px 2px 0;
-  color: #73827e;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -396,7 +396,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .spinning,
-  .spinner { animation-duration: 2.5s; }
+  .spinner { animation: none; }
   .refresh,
   .retry,
   .approve,
