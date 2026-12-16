@@ -496,7 +496,8 @@ export function EventExplorer() {
     <main className={`app-shell ${styles.mapApp}`}>
       <aside className="rail" aria-label="Главная навигация">
         <a className="brand-lockup" href="#top" aria-label="Поруч — главная">
-          <span className="brand-mark"><span>п</span></span>
+          <span className="brand-mark" aria-hidden="true"><img src="/brand/mascots.png" alt="" /></span>
+          <img className="brand-lockup-image" src="/brand/poruch-logo.png" alt="Поруч — события рядом" />
           <span className="brand-name">Поруч<small>События рядом</small></span>
         </a>
         <nav className="rail-nav" aria-label="Разделы">

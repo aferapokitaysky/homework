@@ -3,9 +3,10 @@
   --demand-muted: var(--muted);
   --demand-line: var(--line);
   --demand-blue: #a94429;
-  width: min(100% - 40px, 1120px);
-  margin: 48px auto 72px;
+  width: min(1120px, calc(100cqi - var(--rail-width) - 48px));
+  margin: 48px 24px 72px calc(var(--rail-width) + 24px);
   color: var(--demand-ink);
+  transition: width 220ms cubic-bezier(.2, .75, .25, 1), margin-left 220ms cubic-bezier(.2, .75, .25, 1);
 }
 
 .header {
@@ -380,6 +381,9 @@
 }
 
 @media (max-width: 760px) {
+  .explorer {
+    transition: none;
+  }
   .explorer {
     width: min(100% - 28px, 600px);
     margin: 30px auto 48px;
