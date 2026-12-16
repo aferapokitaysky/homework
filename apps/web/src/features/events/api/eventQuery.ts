@@ -1,4 +1,4 @@
-import { categoryCode, type EventCategory } from "./events";
+import { categoryCode, type EventCategory } from "@/lib/events";
 
 export type EventQuery = {
   category: EventCategory | "Все события";
@@ -6,6 +6,7 @@ export type EventQuery = {
   query: string;
   viewport: string;
   savedOnly: boolean;
+  semantic?: boolean;
   page: number;
   pageSize?: number;
 };
@@ -69,7 +70,10 @@ export function buildEventQuery(input: EventQuery): URLSearchParams {
   if (input.category !== "Все события") params.set("category", categoryCode(input.category));
 
   const query = input.query.trim();
-  if (query) params.set("q", query);
+  if (query) {
+    params.set("q", query);
+    if (input.semantic && query.length >= 3 && !input.savedOnly) params.set("semantic", "true");
+  }
 
   const bounds = localDayBounds(input.day);
   if (bounds) {

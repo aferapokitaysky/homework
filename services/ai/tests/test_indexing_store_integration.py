@@ -43,6 +43,16 @@ def test_postgres_store_upserts_tombstones_and_rejects_stale_messages() -> None:
             assert state.content_hash == "a" * 64
             assert state.model == "integration-test"
 
+            outsider_id = uuid4()
+            matches = await store.search_public_candidates(
+                embedding=[0.01] * 768,
+                candidate_ids=[event_id, outsider_id],
+                model="integration-test",
+                limit=5,
+            )
+            assert [match.event_id for match in matches] == [event_id]
+            assert matches[0].score == pytest.approx(1)
+
             applied = await store.apply_event(
                 event_id=event_id,
                 message_id=first_message_id,
@@ -54,6 +64,15 @@ def test_postgres_store_upserts_tombstones_and_rejects_stale_messages() -> None:
             assert state is not None
             assert state.status == "private"
             assert state.content_hash is None
+            assert (
+                await store.search_public_candidates(
+                    embedding=[0.01] * 768,
+                    candidate_ids=[event_id],
+                    model="integration-test",
+                    limit=5,
+                )
+                == []
+            )
 
             applied = await store.apply_event(
                 event_id=event_id,

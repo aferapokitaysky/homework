@@ -109,6 +109,57 @@ def test_internal_endpoint_rejects_duplicate_candidate_ids() -> None:
     assert "Candidate event IDs must be unique" in response.text
 
 
+def test_semantic_search_requires_service_token() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/events/semantic-search",
+            json={
+                "query": "музика поруч",
+                "candidateEventIds": ["38123456-7890-1234-5678-901234567890"],
+            },
+        )
+
+    assert response.status_code == 401
+
+
+def test_semantic_search_rejects_duplicate_candidate_ids() -> None:
+    event_id = "38123456-7890-1234-5678-901234567890"
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/events/semantic-search",
+            headers={"X-Service-Token": "local-development-token"},
+            json={"query": "музика поруч", "candidateEventIds": [event_id, event_id]},
+        )
+
+    assert response.status_code == 422
+    assert "Candidate event IDs must be unique" in response.text
+
+
+def test_semantic_search_is_unavailable_without_embedding_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "GEMINI_API_KEY",
+        "AI_INDEX_DB_HOST",
+        "AI_INDEX_DB_NAME",
+        "AI_INDEX_DB_USER",
+        "AI_INDEX_DB_PASSWORD",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/internal/v1/events/semantic-search",
+            headers={"X-Service-Token": "local-development-token"},
+            json={
+                "query": "музика поруч",
+                "candidateEventIds": ["38123456-7890-1234-5678-901234567890"],
+            },
+        )
+
+    assert response.status_code == 503
+
+
 def test_internal_endpoint_returns_camel_case_event_id() -> None:
     with TestClient(app) as client:
         response = client.post(

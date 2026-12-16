@@ -7,15 +7,17 @@ using Microsoft.EntityFrameworkCore;
 using Poruch.CoreApi.Contracts;
 using Poruch.CoreApi.Domain;
 using Poruch.CoreApi.Infrastructure;
+using Poruch.CoreApi.Recommendations;
 
 namespace Poruch.CoreApi.Controllers;
 
 [ApiController]
 [Route("api/v1/events")]
-public sealed class EventsController(AppDbContext db) : ControllerBase
+public sealed class EventsController(AppDbContext db, EventSemanticSearch semanticSearch) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
+    [EnableRateLimiting("event-search")]
     public async Task<ActionResult<PageResponse<EventResponse>>> List(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -28,12 +30,15 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         [FromQuery] double? minLatitude = null,
         [FromQuery] double? maxLatitude = null,
         [FromQuery] double? minLongitude = null,
-        [FromQuery] double? maxLongitude = null)
+        [FromQuery] double? maxLongitude = null,
+        [FromQuery] bool semantic = false,
+        CancellationToken cancellationToken = default)
     {
         var mineOnly = string.Equals(scope, "mine", StringComparison.OrdinalIgnoreCase);
         var savedOnly = string.Equals(scope, "saved", StringComparison.OrdinalIgnoreCase);
         if (page < 1 || pageSize is < 1 or > 50 || (from.HasValue && to.HasValue && from > to) ||
             (!string.IsNullOrWhiteSpace(scope) && !mineOnly && !savedOnly) || q is { Length: > 120 } ||
+            (semantic && (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 3)) ||
             !ValidBounds(minLatitude, maxLatitude, min: -90, max: 90) ||
             !ValidBounds(minLongitude, maxLongitude, min: -180, max: 180))
         {
@@ -90,7 +95,7 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
         if (!string.IsNullOrWhiteSpace(category))
             query = query.Where(item => item.Category == category.Trim());
 
-        if (!string.IsNullOrWhiteSpace(q))
+        if (!semantic && !string.IsNullOrWhiteSpace(q))
         {
             var pattern = $"%{q.Trim()}%";
             query = query.Where(item => EF.Functions.ILike(item.Title, pattern) ||
@@ -106,9 +111,20 @@ public sealed class EventsController(AppDbContext db) : ControllerBase
 
         // В текущей схеме нет платных событий, поэтому все события соответствуют фильтру freeOnly.
 
-        var total = await query.CountAsync();
-        var events = await query.OrderBy(item => item.StartsAt).ThenBy(item => item.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        int total;
+        IReadOnlyList<EventRecord> events;
+        if (semantic)
+        {
+            var result = await semanticSearch.SearchAsync(query, q!, page, pageSize, cancellationToken);
+            total = result.Total;
+            events = result.Events;
+        }
+        else
+        {
+            total = await query.CountAsync(cancellationToken);
+            events = await query.OrderBy(item => item.StartsAt).ThenBy(item => item.Id)
+                .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        }
         var eventIds = events.Select(item => item.Id).ToArray();
         var attendeeCounts = await db.ParticipationRequests.AsNoTracking()
             .Where(request => eventIds.Contains(request.EventId) && request.Status == ParticipationStatus.Approved)

@@ -5,14 +5,19 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Logging.Abstractions;
 using Poruch.CoreApi.Domain;
 using Poruch.CoreApi.Infrastructure;
+using Poruch.CoreApi.Recommendations;
 
 namespace Poruch.CoreApi.Tests;
 
 public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private readonly WebApplicationFactory<Program> factory;
+    private readonly SemanticSearchHandler semanticSearchHandler = new();
 
     public EventApiTests(PostgresFixture fixture)
     {
@@ -24,8 +29,24 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
                 {
                     ["ConnectionStrings:Postgres"] = fixture.ConnectionString,
                     ["Cors:AllowedOrigins:0"] = "http://localhost",
-                    ["Internal:ServiceToken"] = "test-service-token"
+                    ["Internal:ServiceToken"] = "test-service-token",
+                    ["AI_SERVICE_URL"] = "http://ai:8000",
+                    ["AI_SERVICE_TOKEN"] = "test-ai-token"
                 }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<AiSemanticSearchClient>();
+                services.AddSingleton(_ => new AiSemanticSearchClient(
+                    new HttpClient(semanticSearchHandler),
+                    new ConfigurationBuilder()
+                        .AddInMemoryCollection(new Dictionary<string, string?>
+                        {
+                            ["AI_SERVICE_URL"] = "http://ai:8000",
+                            ["AI_SERVICE_TOKEN"] = "test-ai-token"
+                        })
+                        .Build(),
+                    NullLogger<AiSemanticSearchClient>.Instance));
+            });
         });
     }
 
@@ -52,6 +73,39 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.False(eventPayload.TryGetProperty("organizerId", out _));
         Assert.Equal(isPublic, eventPayload.TryGetProperty("title", out _));
         Assert.Equal(isPublic, eventPayload.TryGetProperty("description", out _));
+    }
+
+    [Fact]
+    public async Task SemanticSearchSendsOnlyPublicEventsWithinTimeAndMapFilters()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "semantic-search-owner");
+        var startsAt = DateTimeOffset.UtcNow.AddDays(3);
+        var allowedEventId = await CreateEvent(
+            organizer, "Quiet evening", "music", "Public", null, startsAt);
+        await CreateEvent(
+            organizer, "Outside map", "music", "Public", null, startsAt, latitude: 49.0);
+        await CreateEvent(
+            organizer, "Outside date", "music", "Public", null, startsAt.AddDays(4));
+        var privateEventId = await CreateEvent(
+            organizer, "Private gathering", "music", "Private", null, startsAt);
+        var from = Uri.EscapeDataString(startsAt.AddMinutes(-1).ToString("O"));
+        var to = Uri.EscapeDataString(startsAt.AddHours(1).ToString("O"));
+
+        using var response = await organizer.GetAsync(
+            $"/api/v1/events?q=evening+plans&semantic=true&from={from}&to={to}" +
+            "&minLatitude=50.4&maxLatitude=50.5&minLongitude=30.4&maxLongitude=30.6");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var item = Assert.Single(payload.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(allowedEventId, item.GetProperty("id").GetGuid());
+        using var request = JsonDocument.Parse(semanticSearchHandler.RequestBody!);
+        Assert.Equal("evening plans", request.RootElement.GetProperty("query").GetString());
+        var candidateIds = request.RootElement.GetProperty("candidateEventIds")
+            .EnumerateArray().Select(value => value.GetGuid()).ToArray();
+        Assert.Equal([allowedEventId], candidateIds);
+        Assert.DoesNotContain(privateEventId, candidateIds);
     }
 
     [Fact]
@@ -861,11 +915,14 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         string visibility,
         string? venue,
         DateTimeOffset? startsAt = null,
-        int capacity = 20)
+        int capacity = 20,
+        double latitude = 50.45,
+        double longitude = 30.52)
     {
         var csrf = await GetCsrfToken(client);
         using var response = await PostJson(client, "/api/v1/events",
-            EventBody(title, category, visibility, venue, startsAt ?? DateTimeOffset.UtcNow.AddDays(2), capacity), csrf);
+            EventBody(title, category, visibility, venue, startsAt ?? DateTimeOffset.UtcNow.AddDays(2), capacity,
+                latitude, longitude), csrf);
         Assert.True(response.StatusCode == HttpStatusCode.Created,
             $"Event creation failed: {response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -878,7 +935,9 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         string visibility,
         string? venue,
         DateTimeOffset startsAt,
-        int capacity = 20) => new
+        int capacity = 20,
+        double latitude = 50.45,
+        double longitude = 30.52) => new
         {
             title,
             description = "Event API integration test",
@@ -887,8 +946,8 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
             endsAt = startsAt.AddHours(2),
             visibility,
             capacity,
-            latitude = 50.45,
-            longitude = 30.52,
+            latitude,
+            longitude,
             venue
         };
 
@@ -939,6 +998,28 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     public void Dispose() => factory.Dispose();
+
+    private sealed class SemanticSearchHandler : HttpMessageHandler
+    {
+        public string? RequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Assert.Equal("test-ai-token", request.Headers.GetValues("X-Service-Token").Single());
+            RequestBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+            using var body = JsonDocument.Parse(RequestBody);
+            var matches = body.RootElement.GetProperty("candidateEventIds")
+                .EnumerateArray()
+                .Select(value => new { eventId = value.GetGuid(), score = 0.9 })
+                .ToArray();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { matches, source = "gemini" })
+            };
+        }
+    }
 }
 
 public sealed class EventRecordValidationTests

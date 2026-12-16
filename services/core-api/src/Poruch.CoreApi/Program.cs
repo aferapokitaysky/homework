@@ -54,6 +54,7 @@ builder.Services.AddOptions<EventDemandOptions>()
     .ValidateOnStart();
 builder.Services.AddHostedService<OutboxPublisherService>();
 builder.Services.AddScoped<EventCompletionProcessor>();
+builder.Services.AddScoped<EventSemanticSearch>();
 builder.Services.AddSingleton<AvatarImageProcessor>();
 builder.Services.AddHostedService<EventCompletionWorker>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -125,6 +126,7 @@ builder.Services.AddSingleton(jwtKeyMaterial);
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<BootstrapAdminInitializer>();
 builder.Services.AddHttpClient<AiRecommendationClient>(client => client.Timeout = TimeSpan.FromSeconds(4));
+builder.Services.AddHttpClient<AiSemanticSearchClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = "BearerOrCookie";
@@ -233,6 +235,16 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("event-search", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 60,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
             AutoReplenishment = true
