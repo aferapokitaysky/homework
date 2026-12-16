@@ -16,7 +16,6 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
       - ./services/ai/sql:/opt/ai-indexer:ro
-      - ./services/ai/sql/init-index.sh:/docker-entrypoint-initdb.d/02-ai-indexing.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
