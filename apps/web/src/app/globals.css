@@ -399,3 +399,38 @@ h1 span { color: var(--accent); font-family: inherit; font-style: normal; font-w
   .event-map-marker { animation: none; }
   .event-map-marker::after { animation: none; }
 }
+
+/* Нативные списки сохраняют системное меню, оформление касается только поля. */
+select:not([multiple]):not([size]) {
+  min-height: 44px;
+  padding: 10px 42px 10px 14px;
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23242821' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color var(--duration-quick) ease, box-shadow var(--duration-quick) ease, background-color var(--duration-quick) ease;
+}
+
+select:not([multiple]):not([size]):hover:not(:disabled) {
+  border-color: var(--lavender);
+}
+
+select:not([multiple]):not([size]):focus-visible {
+  border-color: var(--accent);
+  outline: 3px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+select:not([multiple]):not([size]):disabled {
+  border-color: var(--line);
+  background-color: color-mix(in srgb, var(--paper) 72%, var(--surface));
+  color: var(--subtle);
+  cursor: not-allowed;
+  opacity: 1;
+}
