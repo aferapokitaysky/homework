@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorText } from "@/lib/http";
 import styles from "./ProfileContactsSection.module.css";
 
@@ -30,6 +30,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
   const [draft, setDraft] = useState(value);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const submitting = useRef(false);
 
   useEffect(() => {
     setDraft(value);
@@ -42,7 +43,8 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSaving) return;
+    if (isSaving || submitting.current) return;
+    submitting.current = true;
     setSaved(false);
     setError("");
     try {
@@ -50,6 +52,8 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
       setSaved(true);
     } catch (cause) {
       setError(errorText(cause));
+    } finally {
+      submitting.current = false;
     }
   }
 
@@ -73,6 +77,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
             id="profile-contact-email"
             name="contactEmail"
             type="email"
+            disabled={isSaving}
             autoComplete="email"
             maxLength={254}
             value={draft.contactEmail}
@@ -86,6 +91,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
             id="profile-contact-phone"
             name="contactPhone"
             type="tel"
+            disabled={isSaving}
             autoComplete="tel"
             inputMode="tel"
             maxLength={16}
@@ -106,6 +112,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
               id="profile-contact-telegram"
               name="contactTelegram"
               type="text"
+              disabled={isSaving}
               autoComplete="off"
               maxLength={33}
               pattern="@?[A-Za-z][A-Za-z0-9_]{4,31}"
@@ -123,6 +130,7 @@ export function ProfileContactsSection({ value, onSave, isSaving }: Props) {
             id="profile-show-contacts"
             name="showContactsToFriendsAndParticipants"
             type="checkbox"
+            disabled={isSaving}
             checked={draft.showContactsToFriendsAndParticipants}
             onChange={(event) => updateDraft({ ...draft, showContactsToFriendsAndParticipants: event.target.checked })}
           />

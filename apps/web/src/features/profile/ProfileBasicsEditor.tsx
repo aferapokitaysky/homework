@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { request, RequestError, errorText } from "@/lib/http";
 import { ProfileBasicsSection } from "./ProfileBasicsSection";
 import { profileAvatarUrl } from "./ProfileAvatar";
@@ -40,6 +40,7 @@ export function ProfileBasicsEditor({
   const [avatar, setAvatar] = useState<File | null>();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const savingRef = useRef(false);
   const dirty = bio !== savedBio || avatar !== undefined;
 
   function resetFeedback() {
@@ -49,7 +50,8 @@ export function ProfileBasicsEditor({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !dirty) return;
+    if (busy || savingRef.current || !dirty) return;
+    savingRef.current = true;
     resetFeedback();
     onBusyChange(true);
     let bioSaved = false;
@@ -77,6 +79,7 @@ export function ProfileBasicsEditor({
         : errorText(cause);
       setError((bioSaved ? "Описание сохранено. Фото не обновлено. " : "") + message);
     } finally {
+      savingRef.current = false;
       onBusyChange(false);
     }
   }
@@ -92,6 +95,7 @@ export function ProfileBasicsEditor({
         errorMessage={error}
         onDescriptionChange={(value) => { resetFeedback(); setBio(value); }}
         onAvatarChange={(file) => { resetFeedback(); setAvatar(file ?? (avatarUrl ? null : undefined)); }}
+        onAvatarReset={() => { resetFeedback(); setAvatar(undefined); }}
       />
       <button className={styles.secondaryButton} disabled={busy || !dirty} type="submit">Сохранить фото и описание</button>
       {saved && <p role="status" className={styles.status}>Изменения сохранены</p>}

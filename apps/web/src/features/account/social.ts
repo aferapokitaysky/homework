@@ -20,6 +20,11 @@ export type RelationshipState = {
   outgoingRequest: boolean;
 };
 
+export function relationshipListsComplete(pages: SocialPages, failed: SocialSection[]): boolean {
+  return failed.length === 0 && (["following", "friends", "incoming", "outgoing"] as const)
+    .every(section => pages[section].items.length >= pages[section].total);
+}
+
 export function socialEmptyState(section: SocialSection): string {
   switch (section) {
     case "followers": return "Когда кто-то подпишется на вас, его профиль появится здесь.";

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectParticipationDecisionNotifications } from "./participationDecisionConnection";
 
 const hub = vi.hoisted(() => ({
-  start: vi.fn(), stop: vi.fn(), off: vi.fn(), on: vi.fn(), onreconnecting: vi.fn(), onclose: vi.fn(),
+  start: vi.fn(), stop: vi.fn(), off: vi.fn(), on: vi.fn(), onreconnecting: vi.fn(), onreconnected: vi.fn(), onclose: vi.fn(),
   withUrl: vi.fn().mockReturnThis(), withAutomaticReconnect: vi.fn().mockReturnThis(),
   configureLogging: vi.fn().mockReturnThis(),
 }));
@@ -73,6 +73,26 @@ describe("SignalR-уведомления об участии", () => {
     subscription.stop();
     hub.onclose.mock.calls[0][0]();
     expect(onUnavailable).toHaveBeenCalledOnce();
+  });
+
+  it("повторяет подключение после сбоя и отменяет повтор при выходе", async () => {
+    vi.useFakeTimers();
+    try {
+      hub.start.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
+      hub.stop.mockResolvedValue(undefined);
+      const unavailable = vi.fn();
+      const available = vi.fn();
+      const session = connectParticipationDecisionNotifications(vi.fn(), unavailable, undefined, available);
+      await Promise.resolve();
+      expect(unavailable).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(available).toHaveBeenCalledOnce();
+      session.stop();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(hub.start).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("получает адресный запрос отзыва по той же connection и игнорирует дубликаты", async () => {

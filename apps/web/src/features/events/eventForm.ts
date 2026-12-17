@@ -1,3 +1,5 @@
+import { categories } from "@/lib/events";
+
 export type EventFormValues = {
   title: string;
   description: string;
@@ -30,18 +32,32 @@ export function prepareEventPayload(
   manualCoordinates: { latitude: string; longitude: string },
   manual: boolean,
   now = Date.now(),
+  originalStart?: string,
 ): EventPayloadResult {
   const title = values.title.trim();
-  const startsAt = new Date(values.startsAt);
+  const startsAt = new Date(originalStart ?? values.startsAt);
   const endsAt = new Date(values.endsAt);
   const latitude = manual ? Number(manualCoordinates.latitude) : point?.[1];
   const longitude = manual ? Number(manualCoordinates.longitude) : point?.[0];
 
-  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt.getTime() <= now || endsAt <= startsAt) {
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) ||
+      (startsAt.getTime() <= now && !originalStart) || endsAt.getTime() <= now || endsAt <= startsAt) {
     return { payload: null, error: "Укажите будущее время начала и окончание позже начала." };
   }
   if (title.length < 3 || title.length > 120) {
     return { payload: null, error: "Название должно содержать от 3 до 120 символов." };
+  }
+  if (values.description.trim().length > 5000) {
+    return { payload: null, error: "Описание должно содержать не больше 5000 символов." };
+  }
+  if (!Object.hasOwn(categories, values.category)) {
+    return { payload: null, error: "Выберите категорию события." };
+  }
+  if (values.visibility !== "Public" && values.visibility !== "Private") {
+    return { payload: null, error: "Выберите видимость события." };
+  }
+  if (values.venue.trim().length > 120) {
+    return { payload: null, error: "Название места должно содержать не больше 120 символов." };
   }
   if (manual && (!manualCoordinates.latitude.trim() || !manualCoordinates.longitude.trim())) {
     return { payload: null, error: "Укажите широту и долготу." };
@@ -60,7 +76,7 @@ export function prepareEventPayload(
       title,
       description: values.description.trim(),
       category: values.category,
-      visibility: values.visibility === "Private" ? "Private" : "Public",
+      visibility: values.visibility,
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
       capacity,

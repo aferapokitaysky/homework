@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { EventExplorer } from "./EventExplorer";
+
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("@/features/notifications/NotificationInbox", () => ({ NotificationInbox: () => null }));
+vi.mock("@/features/notifications/ParticipationDecisionToast", () => ({ ParticipationDecisionToast: () => null }));
+vi.mock("@/features/account/Account", () => ({
+  Auth: ({ onUser }: { onUser: (user: { id: string; displayName: string; email: string; roles: string[] }) => void }) =>
+    <button onClick={() => onUser({ id: "user-1", displayName: "Анна", email: "a@example.test", roles: [] })}>Войти сейчас</button>,
+  Profile: () => null,
+}));
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+
+afterEach(() => {
+  if (root) act(() => root?.unmount());
+  container?.remove();
+  root = undefined;
+  container = undefined;
+  vi.unstubAllGlobals();
+});
+
+describe("сессия каталога", () => {
+  it("переключает карту и список с сохранением состояния переключателя", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 401 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const map = container.querySelector<HTMLButtonElement>('[aria-label="Карта"]');
+    const list = container.querySelector<HTMLButtonElement>('[aria-label="Список"]');
+    expect(map?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => list?.click());
+    expect(list?.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".results-layout--list-mode")).not.toBeNull();
+    await act(async () => map?.click());
+    expect(map?.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".results-layout--list-mode")).toBeNull();
+  });
+
+  it("возвращает фокус к поиску из раздела идей", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 401 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    await act(async () => container?.querySelector<HTMLButtonElement>('[aria-label="Идеи для города"]')?.click());
+    expect(container.querySelector('[aria-label="Поиск событий"]')).toBeNull();
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(container.querySelector('input[aria-label="Поиск событий"]'));
+    scrollTo.mockRestore();
+  });
+
+  it("не сбрасывает вход при позднем ответе проверки сессии", async () => {
+    let finishSession!: (response: Response) => void;
+    const pendingSession = new Promise<Response>(resolve => { finishSession = resolve; });
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("/me")) return pendingSession;
+      return Promise.resolve(new Response(JSON.stringify({ items: [], page: 1, pageSize: 20, total: 0 })));
+    }));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    await act(async () => container?.querySelector<HTMLButtonElement>('[aria-label="Войти в аккаунт"]')?.click());
+    const login = Array.from(container.querySelectorAll("button")).find(button => button.textContent === "Войти сейчас");
+    expect(login).toBeDefined();
+    await act(async () => login?.click());
+    await act(async () => finishSession(new Response(null, { status: 401 })));
+    expect(container.querySelector('[aria-label="Открыть профиль Анна"]')).not.toBeNull();
+  });
+});

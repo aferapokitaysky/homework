@@ -54,6 +54,27 @@ public sealed class ReviewRequestNotificationHandler(
         }
 
         await sender.SendAsync(message.RecipientUserId!.Value.ToString(), notification, cancellationToken);
+        database.Notifications.Add(new UserNotification
+        {
+            Id = message.EventId,
+            UserId = message.RecipientUserId!.Value,
+            Kind = "review",
+            TargetId = notification.EventId,
+            Title = notification.Title,
+            CreatedAt = message.OccurredAt
+        });
+        var subscriptions = await database.PushSubscriptions.AsNoTracking()
+            .Where(item => item.UserId == message.RecipientUserId!.Value)
+            .Select(item => item.Id).ToListAsync(cancellationToken);
+        foreach (var subscriptionId in subscriptions)
+        {
+            database.PushDeliveries.Add(new PushDelivery
+            {
+                NotificationId = message.EventId,
+                SubscriptionId = subscriptionId,
+                NextAttempt = timeProvider.GetUtcNow()
+            });
+        }
         database.ProcessedDomainEvents.Add(new ProcessedDomainEvent
         {
             Id = message.EventId,

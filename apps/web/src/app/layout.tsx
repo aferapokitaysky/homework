@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 import { SiteFooter } from "@/features/legal/SiteFooter";
+import { PushReadSync } from "@/features/notifications/PushReadSync";
 
 export const metadata: Metadata = {
   title: "Поруч — события рядом",
@@ -13,6 +14,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="ru">
       <body>
+        <PushReadSync />
         {children}
         <SiteFooter />
       </body>

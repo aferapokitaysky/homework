@@ -27,9 +27,10 @@ describe("информация о сервисе", () => {
   });
 
   it("показывает владельцу необходимость подтвердить условия до запуска", () => {
-    const html = renderToStaticMarkup(<LegalPage document={termsDocument} />);
+    const html = renderToStaticMarkup(<LegalPage path="/terms" document={termsDocument} />);
 
     expect(html).toContain("перед публичным запуском владелец должен подтвердить контакты");
+    expect(html).toContain('aria-current="page" href="/terms"');
     expect(html).toContain("Правила сообщества");
     expect(html).toContain("Конфиденциальность");
   });

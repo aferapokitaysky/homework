@@ -11,11 +11,19 @@
 
 .editor {
   container-type: inline-size;
-  max-height: max(180px, calc(100dvh - 150px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 6px;
-  scroll-padding: 12px;
+}
+
+:global(dialog):has(.editor) {
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px 76px;
+}
+
+.editor > button[type="submit"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow: 0 -8px 0 8px var(--surface);
 }
 
 .editor,
@@ -46,6 +54,14 @@
   font-size: 12px;
   line-height: 1.55;
   color: var(--muted);
+}
+
+.coverPreview {
+  width: min(100%, 320px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
 }
 
 .group label {
@@ -128,7 +144,7 @@
 .group label {
   display: grid;
   gap: 7px;
-  color: #344252;
+  color: #42463c;
   font-size: 13px;
   font-weight: 650;
 }
@@ -140,10 +156,10 @@
   min-width: 0;
   min-height: 46px;
   padding: 10px 13px;
-  border: 1px solid var(--line, #d7dee7);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--surface, #fff);
-  color: var(--ink, #17212b);
+  background-color: var(--surface, #f8f7f2);
+  color: var(--ink, #242821);
   font: inherit;
   font-size: 14px;
   font-weight: 450;
@@ -152,7 +168,9 @@
 .group input:focus-visible,
 .group select:focus-visible,
 .group textarea:focus-visible {
-  border-color: var(--accent, #2466d1);
-  outline: 3px solid #2466d126;
+  border-color: var(--accent, #ff7548);
+  outline: 3px solid #ff754826;
   outline-offset: 1px;
 }
+
+.group select:not([multiple]) { padding-right: 42px; }

@@ -14,6 +14,7 @@ using Poruch.Realtime.Membership;
 using Poruch.Realtime.Messaging;
 using Poruch.Realtime.RateLimiting;
 using Poruch.Realtime.Security;
+using Poruch.Realtime.Push;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -89,6 +90,8 @@ builder.Services.AddScoped<ParticipationDecisionNotificationHandler>();
 builder.Services.AddScoped<ReviewRequestNotificationHandler>();
 builder.Services.AddSingleton<IUserNotificationSender, SignalRUserNotificationSender>();
 builder.Services.AddSingleton<IReviewRequestNotificationSender, SignalRReviewRequestNotificationSender>();
+builder.Services.Configure<PushOptions>(builder.Configuration.GetSection("Push"));
+builder.Services.AddHostedService<PushDeliveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<DomainEventConsumerService>();
 builder.Services.AddHttpClient("core", client =>
@@ -204,7 +207,12 @@ if (cookieEnabled)
     });
 }
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Bearer", policy => policy
+        .AddAuthenticationSchemes("Bearer")
+        .RequireAuthenticatedUser());
+});
 builder.Services.AddSignalR(options =>
     {
         options.MaximumReceiveMessageSize = 16 * 1024;
@@ -235,6 +243,102 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 app.MapHealthChecks("/health/ready");
 app.MapHub<EventsHub>("/hubs/events", options => options.CloseOnAuthenticationExpiration = true)
     .RequireAuthorization();
+app.MapGet("/hubs/events/push/config", (Microsoft.Extensions.Options.IOptions<PushOptions> options) =>
+    Results.Ok(new { publicKey = options.Value.Enabled ? options.Value.PublicKey : null }))
+    .RequireAuthorization("Bearer");
+
+app.MapPost("/hubs/events/push/status", async (
+    [Microsoft.AspNetCore.Mvc.FromBody] PushEndpointRequest request, ClaimsPrincipal user, RealtimeDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
+    if (!PushPolicy.ValidEndpoint(request.Endpoint)) return Results.BadRequest();
+    var enabled = await db.PushSubscriptions.AnyAsync(
+        item => item.UserId == userId && item.Endpoint == request.Endpoint, cancellationToken);
+    return Results.Ok(new { enabled });
+}).RequireAuthorization("Bearer");
+
+app.MapPut("/hubs/events/push/subscription", async (
+    PushSubscriptionRequest request, ClaimsPrincipal user, RealtimeDbContext db,
+    Microsoft.Extensions.Options.IOptions<PushOptions> options, CancellationToken cancellationToken) =>
+{
+    var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
+    if (!options.Value.Enabled) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    if (!PushPolicy.ValidEndpoint(request.Endpoint) || !PushPolicy.ValidKey(request.P256dh, 65)
+        || !PushPolicy.ValidKey(request.Auth, 16)) return Results.BadRequest();
+
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    // Сериализуем регистрацию одного endpoint при одновременных запросах.
+    var endpointHash = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.Endpoint)));
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({endpointHash})", cancellationToken);
+    var existing = await db.PushSubscriptions.SingleOrDefaultAsync(item => item.Endpoint == request.Endpoint, cancellationToken);
+    if (existing is not null && existing.UserId != userId)
+    {
+        db.PushSubscriptions.Remove(existing);
+        await db.SaveChangesAsync(cancellationToken);
+        existing = null;
+    }
+    if (existing is null)
+    {
+        db.PushSubscriptions.Add(new PushSubscriptionRecord
+        {
+            Id = Guid.NewGuid(), UserId = userId, Endpoint = request.Endpoint,
+            P256dh = request.P256dh, Auth = request.Auth
+        });
+    }
+    else
+    {
+        existing.P256dh = request.P256dh;
+        existing.Auth = request.Auth;
+    }
+    await db.SaveChangesAsync(cancellationToken);
+    await transaction.CommitAsync(cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization("Bearer");
+
+app.MapDelete("/hubs/events/push/subscription", async (
+    [Microsoft.AspNetCore.Mvc.FromBody] PushEndpointRequest request, ClaimsPrincipal user, RealtimeDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
+    await db.PushSubscriptions.Where(item => item.UserId == userId && item.Endpoint == request.Endpoint)
+        .ExecuteDeleteAsync(cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization("Bearer");
+
+app.MapGet("/hubs/events/notifications", async (
+    ClaimsPrincipal user, RealtimeDbContext database, CancellationToken cancellationToken) =>
+{
+    var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
+
+    var notifications = await database.Notifications.AsNoTracking()
+        .Where(item => item.UserId == userId)
+        .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
+        .Take(100)
+        .Select(item => new { item.Id, item.Kind, item.TargetId, item.EventId, item.Title, item.CreatedAt, item.ReadAt })
+        .ToListAsync(cancellationToken);
+    return Results.Ok(notifications);
+}).RequireAuthorization("Bearer");
+
+app.MapPut("/hubs/events/notifications/{id:guid}/read", async (
+    Guid id, ClaimsPrincipal user, RealtimeDbContext database, TimeProvider clock,
+    CancellationToken cancellationToken) =>
+{
+    var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
+
+    var exists = await database.Notifications.AnyAsync(
+        item => item.Id == id && item.UserId == userId, cancellationToken);
+    if (!exists) return Results.NotFound();
+
+    await database.Notifications.Where(item => item.Id == id && item.UserId == userId && item.ReadAt == null)
+        .ExecuteUpdateAsync(update => update.SetProperty(item => item.ReadAt, clock.GetUtcNow()), cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization("Bearer");
+
 app.MapGet("/hubs/events/{eventId:guid}/messages", async (
     Guid eventId,
     DateTimeOffset? before,
@@ -280,3 +384,6 @@ app.MapGet("/hubs/events/{eventId:guid}/messages", async (
 await app.RunAsync();
 
 public partial class Program;
+
+public sealed record PushSubscriptionRequest(string Endpoint, string P256dh, string Auth);
+public sealed record PushEndpointRequest(string Endpoint);

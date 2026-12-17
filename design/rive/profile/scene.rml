@@ -1,0 +1,12 @@
+<Rive version="1" kind="fragment">
+    <ImageAsset file="art.png" name="profile" id="0:60"/>
+    <Artboard name="Profile" width="300" height="240" styleId="0:5" defaultStateMachineId="0:7" id="0:2">
+        <LayoutComponentStyle id="0:5"/>
+        <Image assetId="0:60" x="150" y="120" scaleX="0.7" scaleY="0.7" id="0:14"/>
+        <StateMachine name="Profile" id="0:7">
+            <StateMachineLayer id="0:8">
+                <AnyState x="0" y="-120"/><ExitState x="400" y="-120"/><EntryState x="0" y="0"/>
+            </StateMachineLayer>
+        </StateMachine>
+    </Artboard>
+</Rive>

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Poruch.Realtime.Data;
@@ -63,6 +64,28 @@ public sealed class ParticipationDecisionNotificationHandler(
             new ParticipationDecisionNotification(message.EventId, message.AggregateId, decision, message.OccurredAt),
             cancellationToken);
 
+        database.Notifications.Add(new UserNotification
+        {
+            Id = message.EventId,
+            UserId = message.RecipientUserId.Value,
+            Kind = decision == "Approved" ? "approved" : "rejected",
+            TargetId = message.AggregateId,
+            EventId = ReadEventId(message.Payload),
+            Title = null,
+            CreatedAt = message.OccurredAt
+        });
+        var subscriptions = await database.PushSubscriptions.AsNoTracking()
+            .Where(item => item.UserId == message.RecipientUserId!.Value)
+            .Select(item => item.Id).ToListAsync(cancellationToken);
+        foreach (var subscriptionId in subscriptions)
+        {
+            database.PushDeliveries.Add(new PushDelivery
+            {
+                NotificationId = message.EventId,
+                SubscriptionId = subscriptionId,
+                NextAttempt = timeProvider.GetUtcNow()
+            });
+        }
         database.ProcessedDomainEvents.Add(new ProcessedDomainEvent
         {
             Id = message.EventId,
@@ -71,5 +94,14 @@ public sealed class ParticipationDecisionNotificationHandler(
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    private static Guid? ReadEventId(JsonElement? payload)
+    {
+        if (payload is not { ValueKind: JsonValueKind.Object } ||
+            !payload.Value.TryGetProperty("eventId", out var value) ||
+            value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out var id) || id == Guid.Empty)
+            return null;
+        return id;
     }
 }

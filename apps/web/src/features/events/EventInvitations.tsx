@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import Image from "next/image";
 import { errorText, request } from "@/lib/http";
 import { canRespondToInvitation, parseEventInvitations, parseInvitableFriends } from "./invitations";
 import type { EventInvitation, InvitableFriend } from "./invitations";
 import styles from "./EventInvitations.module.css";
+import { AnimatedIllustration } from "../AnimatedIllustration";
 
 type ManagerProps = {
   eventId: string;
@@ -14,49 +16,67 @@ type ManagerProps = {
 
 export function EventInvitations({ eventId, canInvite }: ManagerProps) {
   const [friends, setFriends] = useState<InvitableFriend[]>([]);
+  const [friendPage, setFriendPage] = useState(1);
+  const [friendTotal, setFriendTotal] = useState(0);
   const [selectedFriendId, setSelectedFriendId] = useState("");
+  const [selectedFriend, setSelectedFriend] = useState<InvitableFriend | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const friendsRequest = useRef<AbortController | null>(null);
+  const invitationPending = useRef(false);
 
-  const loadFriends = useCallback(async (signal?: AbortSignal) => {
+  const loadFriends = useCallback(async () => {
+    friendsRequest.current?.abort();
+    const controller = new AbortController();
+    friendsRequest.current = controller;
     setLoading(true);
     setLoadError(null);
     try {
-      const payload = await request<unknown>(`/events/${encodeURIComponent(eventId)}/invitations/friends`, "GET", undefined, signal);
+      const payload = await request<{ total: number }>(`/events/${encodeURIComponent(eventId)}/invitations/friends?page=${friendPage}&pageSize=50`, "GET", undefined, controller.signal);
+      if (controller.signal.aborted) return;
       const available = parseInvitableFriends(payload);
+      const total = Number.isSafeInteger(payload.total) && payload.total >= 0 ? payload.total : available.length;
+      if (friendPage > Math.max(1, Math.ceil(total / 50))) {
+        setFriendPage(Math.max(1, Math.ceil(total / 50)));
+        return;
+      }
       setFriends(available);
-      setSelectedFriendId((current) => available.some((friend) => friend.id === current) ? current : "");
+      setFriendTotal(total);
     } catch (cause) {
-      if (!signal?.aborted) setLoadError(errorText(cause));
+      if (!controller.signal.aborted) setLoadError(errorText(cause));
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [eventId]);
+  }, [eventId, friendPage]);
 
   useEffect(() => {
     if (!canInvite) return;
-    const controller = new AbortController();
-    void loadFriends(controller.signal);
-    return () => controller.abort();
+    void loadFriends();
+    return () => friendsRequest.current?.abort();
   }, [canInvite, loadFriends]);
 
   const invite = async () => {
-    if (!selectedFriendId || busy) return;
+    if (!selectedFriendId || invitationPending.current) return;
+    invitationPending.current = true;
     setBusy(true);
     setActionError(null);
     setMessage(null);
     try {
       await request(`/events/${encodeURIComponent(eventId)}/invitations`, "POST", { userId: selectedFriendId });
-      const friend = friends.find((item) => item.id === selectedFriendId);
+      const friend = selectedFriend;
       setFriends((current) => current.filter((item) => item.id !== selectedFriendId));
+      setFriendTotal(current => Math.max(0, current - 1));
       setSelectedFriendId("");
+      setSelectedFriend(null);
       setMessage(friend ? `Приглашение отправлено: ${friend.displayName}.` : "Приглашение отправлено.");
+      void loadFriends();
     } catch (cause) {
       setActionError(errorText(cause));
     } finally {
+      invitationPending.current = false;
       setBusy(false);
     }
   };
@@ -72,22 +92,33 @@ export function EventInvitations({ eventId, canInvite }: ManagerProps) {
           <p className={styles.error} role="alert">{loadError}</p>
           <button className={styles.retry} type="button" onClick={() => void loadFriends()}>Загрузить ещё раз</button>
         </div>
-      ) : friends.length === 0 ? (
+      ) : friends.length === 0 && friendTotal === 0 ? (
         <p className={styles.empty}>Сейчас некому отправить приглашение.</p>
       ) : (
         <div className={styles.inviteForm}>
           <label className="sr-only" htmlFor="event-invite-friend">Друг</label>
           <select id="event-invite-friend" value={selectedFriendId} onChange={(event) => {
             setSelectedFriendId(event.target.value);
+            setSelectedFriend(friends.find(friend => friend.id === event.target.value) ?? null);
             setActionError(null);
           }}>
             <option value="">Выберите друга</option>
+            {selectedFriend && !friends.some(friend => friend.id === selectedFriend.id) && <option value={selectedFriend.id}>{selectedFriend.displayName}</option>}
             {friends.map((friend) => <option key={friend.id} value={friend.id}>{friend.displayName}</option>)}
           </select>
           <button type="button" disabled={!selectedFriendId || busy} onClick={() => void invite()}>
             {busy ? "Отправляем…" : "Пригласить"}
           </button>
         </div>
+      )}
+      {!loading && !loadError && friendTotal > 50 && (
+        <nav className={styles.pagination} aria-label="Страницы друзей">
+          <span>Страница {friendPage} из {Math.ceil(friendTotal / 50)}</span>
+          <div>
+            <button type="button" disabled={friendPage === 1 || busy} onClick={() => setFriendPage(current => current - 1)}>Назад</button>
+            <button type="button" disabled={friendPage >= Math.ceil(friendTotal / 50) || busy} onClick={() => setFriendPage(current => current + 1)}>Дальше</button>
+          </div>
+        </nav>
       )}
       {actionError && <p className={styles.error} role="alert">{actionError}</p>}
       {message && <p className={styles.message} role="status" aria-live="polite">{message}</p>}
@@ -97,26 +128,35 @@ export function EventInvitations({ eventId, canInvite }: ManagerProps) {
 
 export function EventInvitationInbox({ onAccepted }: { onAccepted: (eventId: string) => void }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const decisionPending = useRef(false);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<EventInvitation[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const loadInvitations = useCallback(async (signal?: AbortSignal) => {
+  const loadInvitations = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoading(true);
     setLoadError(null);
     try {
-      const payload = await request<unknown>("/event-invitations?page=1&pageSize=50", "GET", undefined, signal);
+      const payload = await request<{ total: number }>(`/event-invitations?page=${page}&pageSize=50`, "GET", undefined, controller.signal);
+      if (controller.signal.aborted) return;
       setItems(parseEventInvitations(payload));
+      setTotal(Number.isSafeInteger(payload.total) && payload.total >= 0 ? payload.total : 0);
     } catch (cause) {
-      if (!signal?.aborted) setLoadError(errorText(cause));
+      if (!controller.signal.aborted) setLoadError(errorText(cause));
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -127,12 +167,13 @@ export function EventInvitationInbox({ onAccepted }: { onAccepted: (eventId: str
 
   useEffect(() => {
     if (!open) return;
-    const controller = new AbortController();
-    void loadInvitations(controller.signal);
-    return () => controller.abort();
+    void loadInvitations();
+    return () => requestRef.current?.abort();
   }, [loadInvitations, open]);
 
   const decide = async (invitation: EventInvitation, decision: "Accept" | "Decline") => {
+    if (decisionPending.current) return;
+    decisionPending.current = true;
     setBusyId(invitation.id);
     setActionError(null);
     setMessage(null);
@@ -146,6 +187,7 @@ export function EventInvitationInbox({ onAccepted }: { onAccepted: (eventId: str
     } catch (cause) {
       setActionError(errorText(cause));
     } finally {
+      decisionPending.current = false;
       setBusyId(null);
     }
   };
@@ -155,13 +197,15 @@ export function EventInvitationInbox({ onAccepted }: { onAccepted: (eventId: str
   return (
     <>
       <button className={styles.openButton} type="button" onClick={() => setOpen(true)}>
-        Приглашения{pendingCount > 0 ? ` · ${pendingCount}` : ""}
+        <Image src="/brand/mascots/cutouts/atlas-04/friends-greeting.png" alt="" width={323} height={250} />
+        <span>Приглашения{pendingCount > 0 ? ` · ${pendingCount}` : ""}</span>
       </button>
       <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="invitation-inbox-heading" onCancel={() => setOpen(false)} onClose={() => setOpen(false)}>
         <div className={styles.dialogHeader}>
-          <div>
-            <h2 id="invitation-inbox-heading">Приглашения в события</h2>
-            <p>Выберите, принять приглашение или отказаться.</p>
+          <div className={styles.headerCopy}>
+            <span className={styles.headerLabel}>Входящие</span>
+            <h2 id="invitation-inbox-heading">Приглашения</h2>
+            <p>Отвечайте на приглашения в события.</p>
           </div>
           <button className={styles.closeButton} type="button" aria-label="Закрыть" onClick={() => setOpen(false)}><X aria-hidden="true" /></button>
         </div>
@@ -173,8 +217,11 @@ export function EventInvitationInbox({ onAccepted }: { onAccepted: (eventId: str
         </div>}
         {loading ? <p className={styles.state} role="status">Загружаем приглашения…</p> : items.length === 0 && !loadError ? (
           <div className={styles.emptyState}>
-            <p className={styles.emptyTitle}>Приглашений пока нет</p>
-            <p className={styles.empty}>Когда вас пригласят, приглашение появится здесь.</p>
+            <AnimatedIllustration src="/brand/mascots/cutouts/atlas-02/scene-01-02.png" alt="" width={280} height={240} />
+            <div>
+              <p className={styles.emptyTitle}>Приглашений пока нет</p>
+              <p className={styles.empty}>Здесь появятся приглашения от организаторов.</p>
+            </div>
           </div>
         ) : items.length > 0 ? (
           <ul className={styles.list}>
@@ -200,6 +247,15 @@ export function EventInvitationInbox({ onAccepted }: { onAccepted: (eventId: str
             ))}
           </ul>
         ) : null}
+        {!loading && !loadError && total > 50 && (
+          <nav className={styles.pagination} aria-label="Страницы приглашений">
+            <span>Страница {page} из {Math.ceil(total / 50)}</span>
+            <div>
+              <button type="button" disabled={page === 1} onClick={() => setPage(current => current - 1)}>Назад</button>
+              <button type="button" disabled={page >= Math.ceil(total / 50)} onClick={() => setPage(current => current + 1)}>Дальше</button>
+            </div>
+          </nav>
+        )}
       </dialog>
     </>
   );

@@ -2,8 +2,41 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const stylesheet = readFileSync(new URL("./EventExplorer.module.css", import.meta.url), "utf8");
+const editorStyles = readFileSync(new URL("./EventEditor.module.css", import.meta.url), "utf8");
+const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
 
 describe("адаптивная карта событий", () => {
+  it("сохраняет заголовок и действия фильтров при прокрутке", () => {
+    expect(discoveryStyles).toMatch(/\.panel \.title\s*\{[^}]*position: sticky;[^}]*top: -16px/);
+    expect(discoveryStyles).toMatch(/\.panel \.actions\s*\{[^}]*position: sticky;[^}]*bottom: -16px/);
+    expect(discoveryStyles).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.panel \.actions\s*\{ bottom: -12px/);
+  });
+  it("оставляет прокрутку редактора диалогу и закрепляет публикацию", () => {
+    expect(editorStyles).not.toMatch(/\.editor\s*\{[^}]*overflow-y/);
+    expect(editorStyles).toMatch(/\.editor > button\[type="submit"\]\s*\{[^}]*position: sticky;[^}]*bottom: 0/);
+    expect(editorStyles).toMatch(/:global\(dialog\):has\(\.editor\)\s*\{[^}]*scroll-padding-block/);
+  });
+  it("выделяет заголовку события всю ширину на телефоне", () => {
+    expect(stylesheet).toMatch(/@media \(max-width: 540px\)[\s\S]*?\.detailSheet \.detailHero h2\s*\{[^}]*grid-column: 1 \/ -1;[^}]*margin: 0/);
+    expect(stylesheet).toMatch(/\.detailMascot\s*\{\s*grid-column: 2;\s*grid-row: 2;/);
+  });
+  it("позволяет прокручивать страницы вне карты с закреплённой навигацией", () => {
+    expect(stylesheet).toMatch(/\.documentPage\s*\{[^}]*height: auto;[^}]*overflow: visible/);
+    expect(stylesheet).toMatch(/\.documentPage :global\(\.rail\)\s*\{\s*position: fixed/);
+  });
+
+  it("использует короткие подписи навигации на телефоне", () => {
+    expect(stylesheet).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.rail-button span\[data-mobile-label\]::after\)\s*\{\s*content: attr\(data-mobile-label\)/);
+  });
+
+  it("переносит длинные названия и адреса в карточках", () => {
+    expect(stylesheet).toMatch(/\.event-title\)\s*\{[^}]*-webkit-line-clamp: 2;[^}]*white-space: normal/);
+    expect(stylesheet).toMatch(/\.event-subtitle > span\)\s*\{[^}]*-webkit-line-clamp: 2;[^}]*overflow-wrap: anywhere/);
+  });
+  it("показывает подпись входа или профиля в мобильной навигации", () => {
+    expect(stylesheet).toMatch(/\.account-shortcut-mobile-label\)\s*\{\s*display: none/);
+    expect(stylesheet).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.account-shortcut-mobile-label\)\s*\{\s*display: block/);
+  });
   it("рассчитывает правую панель от ширины самой карты", () => {
     expect(stylesheet).toMatch(/container-type: inline-size/);
     expect(stylesheet).toMatch(/\.event-results\)\s*\{[^}]*width: min\(var\(--results-width\), calc\(100cqi/);
@@ -12,12 +45,37 @@ describe("адаптивная карта событий", () => {
   });
 
   it("оставляет заголовок списка целым в узкой панели", () => {
+    expect(stylesheet).toMatch(/@media \(min-width: 641px\) and \(max-width: 1040px\)[\s\S]*?\.results-layout--list-mode \.event-results\)\s*\{\s*top: 140px/);
+    expect(stylesheet).toMatch(/\.results-layout--list-mode \.event-results\)\s*\{\s*top: 124px/);
     expect(stylesheet).toMatch(/\.results-heading > div\)\s*\{\s*min-width: 0/);
-    expect(stylesheet).toMatch(/\.sort-label\)\s*\{\s*flex: none;\s*white-space: nowrap/);
+    expect(stylesheet).toMatch(/\.sort-label\)\s*\{[^}]*flex: none;[^}]*white-space: nowrap/);
+    expect(stylesheet).toMatch(/\.sort-control\)\s*\{[^}]*width: max-content;[^}]*max-width: 100%/);
+    expect(stylesheet).toMatch(/\.results-heading > div\)\s*\{\s*flex: 1 1 120px/);
+    expect(stylesheet).toMatch(/\.sort-select\)\s*\{[^}]*appearance: none;[^}]*width: auto;[^}]*padding-inline: 12px 34px/);
   });
 
   it("сохраняет короткие переходы и поддержку reduced motion", () => {
-    expect(stylesheet).toMatch(/\.event-card\)\s*\{[^}]*transition: background 150ms ease, transform 170ms ease/);
+    expect(stylesheet).toMatch(/\.event-card\)\s*\{[^}]*transition: background 150ms ease, border-color 150ms ease, transform 170ms ease, box-shadow 170ms ease/);
     expect(stylesheet).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+  });
+
+  it("анимирует общую ширину навигации для зависимых панелей", () => {
+    const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
+    expect(stylesheet).toMatch(/@property --rail-width\s*\{[^}]*inherits: true/);
+    expect(stylesheet).toMatch(/transition: --rail-width 220ms/);
+    expect(discoveryStyles).toMatch(/left: calc\(var\(--rail-width, 72px\) \+ 28px\)/);
+    expect(discoveryStyles).toMatch(/\.dock\s*\{\s*position: absolute/);
+  });
+
+  it("сохраняет доступ к результатам под открытыми фильтрами на узком экране", () => {
+    expect(stylesheet).toMatch(/@media \(min-width: 641px\) and \(max-width: 856px\)[\s\S]*?#event-filters:popover-open[\s\S]*?top: min\(440px, 66dvh\)/);
+    expect(stylesheet).toMatch(/#event-filters:popover-open\)\) :global\(\.results-layout .event-results\)\s*\{[^}]*top: calc\(80px \+ 45dvh\)/);
+    const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
+    expect(discoveryStyles).toMatch(/\.panel\s*\{[^}]*max-height: 45dvh/);
+  });
+
+  it("позволяет прокручивать навигацию в низком окне", () => {
+    expect(stylesheet).toMatch(/\.mapApp\s*\{[^}]*min-height: 0/);
+    expect(stylesheet).toMatch(/@media \(min-width: 641px\) and \(max-height: 560px\)[\s\S]*?\.rail\)\s*\{[^}]*overflow-y: auto/);
   });
 });

@@ -16,6 +16,7 @@ type ProfileBasicsSectionProps = {
   disabled?: boolean;
   errorMessage?: string;
   onAvatarChange: (file: File | null) => void;
+  onAvatarReset?: () => void;
   onDescriptionChange: (description: string) => void;
 };
 
@@ -43,6 +44,7 @@ export function ProfileBasicsSection({
   disabled = isSaving,
   errorMessage = "",
   onAvatarChange,
+  onAvatarReset,
   onDescriptionChange,
 }: ProfileBasicsSectionProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -129,18 +131,24 @@ export function ProfileBasicsSection({
               className={styles.secondaryButton}
               type="button"
               disabled={disabled}
-              aria-describedby={fileError ? "profile-avatar-error" : undefined}
+              aria-describedby={["profile-avatar-help", fileError ? "profile-avatar-error" : ""].filter(Boolean).join(" ")}
               onClick={() => inputRef.current?.click()}
             >
               {visibleAvatarUrl ? "Заменить фото" : "Выбрать фото"}
             </button>
-            {visibleAvatarUrl && (
+            {selectedFile && onAvatarReset ? (
+              <button className={styles.textButton} type="button" disabled={disabled} onClick={() => {
+                setFileError("");
+                if (inputRef.current) inputRef.current.value = "";
+                onAvatarReset();
+              }}>Отменить выбор</button>
+            ) : visibleAvatarUrl && (
               <button className={styles.textButton} type="button" disabled={disabled} onClick={removeImage}>
                 Удалить
               </button>
             )}
           </div>
-          <p className={styles.hint}>JPEG, PNG или WebP · до 5 МБ</p>
+          <p className={styles.srOnly} id="profile-avatar-help">Поддерживаются JPEG, PNG и WebP размером до 5 МБ.</p>
           {fileError && <p className={styles.error} id="profile-avatar-error" role="alert">{fileError}</p>}
         </div>
 

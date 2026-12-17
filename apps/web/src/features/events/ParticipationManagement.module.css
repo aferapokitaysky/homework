@@ -4,7 +4,7 @@
   min-width: 0;
   margin-top: 20px;
   padding-top: 18px;
-  border-top: 1px solid var(--line, #e1e6ec);
+  border-top: 1px solid var(--line, #d8d8cf);
 }
 
 .heading,
@@ -26,7 +26,7 @@
 
 .heading h3 {
   margin: 0;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -.15px;
@@ -37,7 +37,7 @@
 .emptyState > .state,
 .pagination {
   margin: 0;
-  color: var(--muted, #657384);
+  color: var(--muted, #62665d);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -49,7 +49,7 @@
   padding: 0 4px;
   border: 0;
   background: transparent;
-  color: var(--accent, #2466d1);
+  color: var(--accent, #ff7548);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -76,9 +76,9 @@
 .item {
   align-items: flex-start;
   padding: 13px;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-md, 12px);
-  background: var(--surface, #fff);
+  background: var(--surface, #f8f7f2);
 }
 
 .person {
@@ -92,10 +92,10 @@
   height: 40px;
   flex: 0 0 40px;
   place-items: center;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: 50%;
   background: var(--accent-soft, #edf3fd);
-  color: var(--accent, #2466d1);
+  color: var(--accent, #ff7548);
   font-size: 14px;
   font-weight: 700;
 }
@@ -108,7 +108,7 @@
 
 .identity strong {
   overflow: hidden;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font-size: 14px;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -116,7 +116,7 @@
 }
 
 .identity time {
-  color: var(--muted, #657384);
+  color: var(--muted, #62665d);
   font-size: 12px;
 }
 
@@ -129,10 +129,10 @@
 .actions button {
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--surface, #fff);
-  color: var(--ink, #344252);
+  background: var(--surface, #f8f7f2);
+  color: var(--ink, #42463c);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -140,18 +140,18 @@
 }
 
 .actions button:hover:not(:disabled) {
-  background: var(--paper, #f4f6f8);
+  background: var(--paper, #edecE5);
 }
 
 .actions .approve {
-  border-color: var(--accent, #2466d1);
-  background: var(--accent, #2466d1);
-  color: #fff;
+  border-color: var(--accent, #ff7548);
+  background: var(--accent, #ff7548);
+  color: #f8f7f2;
 }
 
 .actions .approve:hover:not(:disabled) {
-  border-color: var(--accent-hover, #1a55b8);
-  background: var(--accent-hover, #1a55b8);
+  border-color: var(--accent-hover, #e6623d);
+  background: var(--accent-hover, #e6623d);
 }
 
 .error,
@@ -185,14 +185,14 @@
   display: grid;
   gap: 5px;
   padding: 15px;
-  border: 1px solid var(--line, #e1e6ec);
+  border: 1px solid var(--line, #d8d8cf);
   border-radius: var(--radius-sm, 8px);
-  background: var(--paper, #f4f6f8);
+  background: var(--paper, #edecE5);
 }
 
 .emptyTitle {
   margin: 0;
-  color: var(--ink, #17212b);
+  color: var(--ink, #242821);
   font-size: 14px;
   font-weight: 700;
 }
@@ -210,7 +210,7 @@
 }
 
 .panel :focus-visible {
-  outline: 3px solid #2466d155;
+  outline: 3px solid #ff754855;
   outline-offset: 2px;
 }
 

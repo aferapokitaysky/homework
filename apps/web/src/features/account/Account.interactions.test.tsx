@@ -18,12 +18,9 @@ afterEach(() => {
 });
 
 describe("настройка видимости истории событий", () => {
-  it("отправляет полный контракт PATCH при включении истории", async () => {
+  it("изменяет только видимость истории", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({
-        displayName: "Данило",
-        interests: ["Music", "Sport"],
-        showInterestsOnProfile: false,
         showEventHistoryOnProfile: false,
         contactEmail: null,
         phone: null,
@@ -54,9 +51,6 @@ describe("настройка видимости истории событий", 
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
       method: "PATCH",
       body: JSON.stringify({
-        displayName: "Данило",
-        interests: ["Music", "Sport"],
-        showInterestsOnProfile: false,
         showEventHistoryOnProfile: true,
       }),
     });
@@ -122,7 +116,7 @@ describe("фото и описание профиля", () => {
     expect(description.form!.textContent).toContain("Описание сохранено. Фото не обновлено.");
     await act(async () => save.click());
     expect(fetchMock.mock.calls[6]).toMatchObject(["/api/v1/me/profile/avatar", { method: "DELETE" }]);
-    expect(container!.querySelector("img")).toBeNull();
+    expect(container!.querySelector("[data-profile-avatar] img")).toBeNull();
     expect(save.disabled).toBe(true);
   });
 
@@ -137,7 +131,9 @@ describe("фото и описание профиля", () => {
     const file = new File(["photo"], "avatar.png", { type: "image/png" });
     Object.defineProperty(input, "files", { value: [file] });
     act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-    expect(description.form!.querySelector("img")?.src).toBe("blob:preview");
+    const preview = Array.from(description.form!.querySelectorAll<HTMLImageElement>("img"))
+      .find(image => image.getAttribute("src") === "blob:preview");
+    expect(preview?.src).toBe("blob:preview");
     fetchMock.mockResolvedValueOnce(jsonResponse({ token: "csrf" }))
       .mockResolvedValueOnce(jsonResponse({ avatarUrl }));
     await act(async () => save.click());

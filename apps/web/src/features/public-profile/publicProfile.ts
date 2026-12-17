@@ -8,6 +8,8 @@ export type PublicProfileEventHistoryItem = {
   category: string;
   startsAt: string;
   role: "Organizer" | "Participant";
+  coverUrl?: string | null;
+  photoUrls?: string[] | null;
 };
 export type PublicProfile = {
   id: string;
@@ -91,6 +93,11 @@ function isEventHistoryItem(value: unknown): value is PublicProfileEventHistoryI
     typeof item.slug === "string" && item.slug.length > 0 &&
     typeof item.title === "string" && item.title.trim().length > 0 &&
     typeof item.category === "string" &&
+    (item.coverUrl == null || (typeof item.coverUrl === "string" &&
+      item.coverUrl === `/api/v1/events/${item.eventId}/cover`)) &&
+    (item.photoUrls == null || (Array.isArray(item.photoUrls) && item.photoUrls.length <= 12 &&
+      item.photoUrls.every(url => typeof url === "string" && url === `/api/v1/events/${item.eventId}/photos/${url.split("/").at(-1)}` &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url.split("/").at(-1) ?? "")))) &&
     typeof item.startsAt === "string" && Number.isFinite(Date.parse(item.startsAt)) &&
     (item.role === "Organizer" || item.role === "Participant");
 }

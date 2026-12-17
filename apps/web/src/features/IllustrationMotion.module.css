@@ -1,0 +1,70 @@
+.illustration {
+  transform-origin: center bottom;
+}
+
+.illustrationFrame { display: inline-grid; place-items: center; position: relative; max-width: 100%; min-width: 0; }
+.reviewSparkles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; fill: var(--lavender, #b9b4e7); opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .reviewSparkles { animation: reviewSparkle 900ms ease-out both; }
+  .illustration {
+    animation: appear 420ms ease-out both;
+  }
+  .illustrationFrame[data-motion="bell"] .illustration { animation: bell 700ms ease-out both; }
+  .illustrationFrame[data-motion="music"] .illustration { animation: music 850ms ease-in-out both; }
+  .illustrationFrame[data-motion="art"] .illustration,
+  .illustrationFrame[data-motion="search"] .illustration { animation: tilt 700ms ease-in-out both; }
+  .illustrationFrame[data-motion="reviews"] .illustration { animation: celebrate 900ms ease-out both; }
+  .illustrationFrame[data-visible="false"] .illustration,
+  .illustrationFrame[data-visible="false"] .reviewSparkles { animation-play-state: paused; }
+  .gesture { animation-name: gesture; }
+}
+
+@keyframes reviewSparkle {
+  0%, 20% { opacity: 0; transform: scale(.85); }
+  45% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .illustration { animation: none; }
+}
+
+@keyframes appear {
+  0% { opacity: 0; transform: translateY(5px) scale(.96); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes gesture {
+  0% { opacity: 0; transform: translateY(5px) rotate(-4deg); }
+  55% { opacity: 1; transform: translateY(-2px) rotate(4deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes bell {
+  0% { opacity: 0; transform: rotate(0); }
+  25% { opacity: 1; transform: rotate(-8deg); }
+  48% { transform: rotate(7deg); }
+  72% { transform: rotate(-3deg); }
+  100% { transform: none; }
+}
+@keyframes music {
+  0% { opacity: 0; transform: translateY(4px); }
+  25%, 65% { opacity: 1; transform: translateY(-3px) rotate(-4deg); }
+  45%, 85% { transform: translateY(1px) rotate(4deg); }
+  100% { transform: none; }
+}
+@keyframes tilt {
+  0% { opacity: 0; transform: rotate(0); }
+  35% { opacity: 1; transform: rotate(-5deg); }
+  65% { transform: rotate(4deg); }
+  100% { transform: none; }
+}
+@keyframes celebrate {
+  0% { opacity: 0; transform: translateY(4px) scale(.95); }
+  30% { opacity: 1; transform: translateY(-7px) rotate(-5deg); }
+  55% { transform: translateY(0) rotate(4deg); }
+  75% { transform: translateY(-3px) rotate(-2deg); }
+  100% { transform: none; }
+}

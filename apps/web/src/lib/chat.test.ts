@@ -135,7 +135,7 @@ describe("Соединение SignalR", () => {
     expect(hub.invoke.mock.calls[2]).toEqual(sent);
     hub.invoke.mockRejectedValueOnce(new Error("You do not have access to this event chat."));
     await expect(session.send("Другое")).rejects.toThrow();
-    expect(listener.state).toHaveBeenLastCalledWith({ status: "error", message: expect.stringContaining("участникам") });
+    expect(listener.state).toHaveBeenLastCalledWith({ status: "restricted", message: expect.stringContaining("участникам") });
     expect(hub.stop).toHaveBeenCalledOnce();
   });
 });

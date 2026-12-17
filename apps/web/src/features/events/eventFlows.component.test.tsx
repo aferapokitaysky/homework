@@ -40,15 +40,20 @@ describe("экраны событий", () => {
     expect(html).toContain("OpenStreetMap");
   });
 
-  it("показывает понятное состояние подключения чата без индикатора-точки", () => {
+  it("не подключает чат до открытия панели", () => {
     const html = renderToStaticMarkup(<EventChat eventId={eventId} userId="user-1" />);
 
     expect(html).toContain("Чат события");
-    expect(html).toContain("Подключаемся…");
-    expect(html).toContain("Подключаемся к чату…");
-    expect(html).toContain('role="log"');
-    expect(html).toContain('data-status="connecting"');
-    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("Открыть");
+    expect(html).not.toContain('role="log"');
+  });
+
+  it("сохраняет заголовок чата для гостя без подключения", () => {
+    const html = renderToStaticMarkup(<EventChat eventId={eventId} userId="" />);
+    expect(html).toContain("Чат события");
+    expect(html).toContain("Войдите, чтобы открыть чат события.");
+    expect(html).not.toContain('role="log"');
   });
 
   it("показывает загрузку списка друзей и пустое состояние входящих приглашений", () => {
@@ -58,7 +63,8 @@ describe("экраны событий", () => {
     const inbox = renderToStaticMarkup(<EventInvitationInbox onAccepted={vi.fn()} />);
 
     expect(invitationManager).toContain("Загружаем список друзей…");
-    expect(inbox).toContain("Приглашения в события");
+    expect(inbox).toContain("Приглашения</h2>");
+    expect(inbox).toContain("atlas-02%2Fscene-01-02.png");
     expect(inbox).toContain("Приглашений пока нет");
   });
 

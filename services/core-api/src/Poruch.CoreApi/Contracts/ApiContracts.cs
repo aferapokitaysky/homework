@@ -58,7 +58,8 @@ public sealed record EventResponse(
     int AttendeesCount = 0,
     string? ParticipationStatus = null,
     string? Venue = null,
-    bool IsSaved = false);
+    bool IsSaved = false,
+    string? CoverUrl = null);
 
 public sealed record PublicEventDetailResponse(
     Guid Id,
@@ -158,7 +159,9 @@ public sealed record PublicProfileEventHistoryItem(
     string Title,
     string Category,
     DateTimeOffset StartsAt,
-    string Role);
+    string Role,
+    string? CoverUrl = null,
+    string[]? PhotoUrls = null);
 
 public sealed record PublicProfileResponse(
     Guid Id,

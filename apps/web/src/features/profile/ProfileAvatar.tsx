@@ -9,7 +9,7 @@ export function profileAvatarUrl(userId: string, path: unknown) {
 export function ProfileAvatar({ name, url, className }: { name: string; url: string | null; className: string }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
-    <span className={className} aria-hidden="true">
+    <span className={className} aria-hidden="true" data-profile-avatar>
       {url && url !== failedUrl ? (
         // Аватар выдаётся напрямую через API без кеширования.
         // eslint-disable-next-line @next/next/no-img-element

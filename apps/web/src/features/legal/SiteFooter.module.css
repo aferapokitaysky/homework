@@ -1,11 +1,11 @@
-.footer { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; padding: 20px max(24px, calc((100% - 1280px) / 2)); border-top: 1px solid var(--line); background: var(--surface); }
+.footer { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; padding: 20px max(24px, calc((100% - 1280px) / 2)); border-top: 1px solid var(--line); background: var(--paper); }
 .brand { color: var(--ink); font-size: 15px; font-weight: 800; text-decoration: none; }
 .footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; }
 .footer nav a, .cookieButton { padding: 3px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; text-decoration: none; cursor: pointer; }
-.footer nav a:hover, .cookieButton:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.footer nav a:hover, .cookieButton:hover { color: #a34427; text-decoration: underline; text-underline-offset: 3px; }
 .footer small { color: var(--subtle); font-size: 11px; white-space: nowrap; }
-dialog.cookieDialog:not(.detail-backdrop):not(.modal-backdrop) { width: min(540px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: 0 24px 72px #17212b2e; }
-dialog.cookieDialog::backdrop { background: #17212b70; backdrop-filter: blur(3px); }
+dialog.cookieDialog:not(.detail-backdrop):not(.modal-backdrop) { width: min(540px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: 0 24px 72px #24282138; }
+dialog.cookieDialog::backdrop { background: #24282194; backdrop-filter: blur(3px); }
 .dialogContent { display: grid; gap: 18px; padding: 24px; }
 .dialogHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .dialogHeader h2 { margin: 0; font-size: 20px; letter-spacing: -.4px; }
@@ -15,7 +15,7 @@ dialog.cookieDialog::backdrop { background: #17212b70; backdrop-filter: blur(3px
 .cookieRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 15px 0; border-top: 1px solid var(--line); }
 .cookieRow h3 { margin: 0; font-size: 14px; }
 .cookieRow p { max-width: 330px; margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
-.alwaysOn, .unavailable { flex: none; padding: 6px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.alwaysOn, .unavailable { flex: none; padding: 6px 9px; border-radius: 999px; background: var(--lime); color: var(--ink); font-size: 11px; font-weight: 650; white-space: nowrap; }
 .unavailable { background: var(--paper); color: var(--muted); }
 .dialogActions { display: flex; justify-content: flex-end; }
 .dialogActions button { min-width: 110px; }
@@ -28,7 +28,23 @@ dialog.cookieDialog::backdrop { background: #17212b70; backdrop-filter: blur(3px
   .alwaysOn, .unavailable { align-self: flex-start; }
 }
 
+@media (max-width: 640px) {
+  :global(body):has([data-document-page="true"]) .footer {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 420px) {
   .dialogContent { padding: 20px; }
   .dialogHeader { gap: 10px; }
+}
+
+.brand { display: inline-flex; width: 112px; }
+.brand img { width: 100%; height: auto; }
+
+@media (min-width: 641px) {
+  :global(body):has([data-document-page="true"]) .footer {
+    position: relative;
+    z-index: 31;
+  }
 }

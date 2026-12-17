@@ -31,11 +31,8 @@ describe("экран входа и регистрации", () => {
 });
 
 describe("профиль пользователя", () => {
-  it("отправляет обязательные поля профиля вместе с настройкой истории", () => {
-    expect(profileHistoryVisibilityPayload(" Данило ", ["Music", "Sport"], false, true)).toEqual({
-      displayName: " Данило ",
-      interests: ["Music", "Sport"],
-      showInterestsOnProfile: false,
+  it("изменяет только видимость истории", () => {
+    expect(profileHistoryVisibilityPayload(true)).toEqual({
       showEventHistoryOnProfile: true,
     });
   });

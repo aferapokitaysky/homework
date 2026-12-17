@@ -50,6 +50,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(item => item.Description).HasMaxLength(5000).IsRequired();
             entity.Property(item => item.Category).HasMaxLength(60).IsRequired();
             entity.Property(item => item.Venue).HasMaxLength(120);
+            entity.Property(item => item.CoverObjectKey).HasMaxLength(128);
+            entity.Property(item => item.GalleryPhotoIds).HasColumnType("uuid[]").IsRequired();
             entity.Property(item => item.CompletionRecordedAt);
             entity.HasIndex(item => new { item.Status, item.StartsAt });
             entity.HasIndex(item => new { item.Visibility, item.StartsAt });

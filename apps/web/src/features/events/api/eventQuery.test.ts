@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildEventQuery, localDayBounds, parseEventPage } from "./eventQuery";
+import { buildEventQuery, eventCatalogScope, localDayBounds, parseEventPage } from "./eventQuery";
 
 describe("event query parameters", () => {
+  it("разделяет каталог и сохранённые события разных аккаунтов", () => {
+    const scopes = [eventCatalogScope(false), eventCatalogScope(true), eventCatalogScope(true, "a"), eventCatalogScope(true, "b")];
+    expect(new Set(scopes).size).toBe(4);
+    expect(eventCatalogScope(false, "a")).toBe(eventCatalogScope(false, "b"));
+  });
+
   it("uses API category codes, exact local-day bounds, map bounds, and pagination", () => {
     const params = buildEventQuery({
       category: "Музыка",
@@ -23,6 +29,14 @@ describe("event query parameters", () => {
     expect(params.get("maxLatitude")).toBe("51");
     expect(params.get("from")).toBe(localDayBounds("2026-05-19")?.from);
     expect(params.get("to")).toBe(localDayBounds("2026-05-19")?.to);
+  });
+
+  it("requests chronological sorting without semantic ranking for latest results", () => {
+    const params = buildEventQuery({ category: "Все события", day: "", query: "концерт", viewport: "", savedOnly: false, semantic: true, sort: "latest", page: 2 });
+    expect(params.get("sort")).toBe("latest");
+    expect(params.get("q")).toBe("концерт");
+    expect(params.has("semantic")).toBe(false);
+    expect(params.get("page")).toBe("2");
   });
 
   it("ignores invalid dates and malformed map bounds", () => {

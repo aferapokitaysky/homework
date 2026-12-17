@@ -1,23 +1,23 @@
 .history { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-.history summary { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; border-radius: 7px; color: #344252; font-size: 13px; font-weight: 650; cursor: pointer; list-style: none; }
+.history summary { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; border-radius: 7px; color: var(--ink); font-size: 13px; font-weight: 650; cursor: pointer; list-style: none; }
 .history summary::-webkit-details-marker { display: none; }
 .history summary svg:last-child { transition: transform 140ms ease; }
 .history[open] summary svg:last-child { transform: rotate(180deg); }
-.history summary:focus-visible, .pagination button:focus-visible, .state button:focus-visible { outline: 3px solid #2466d126; outline-offset: 3px; }
+.history summary:focus-visible, .pagination button:focus-visible, .state button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 3px; }
 .content { padding: 5px 0 0; }
 .timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .timeline li { display: grid; gap: 5px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .timeline li:last-child { border-bottom: 0; }
 .timeline p { margin: 0; color: var(--ink); font-size: 13px; }
 .timeline time, .actor { color: var(--muted); font-size: 12px; }
-.actor code { overflow-wrap: anywhere; color: #536274; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.actor code { overflow-wrap: anywhere; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .empty, .state { margin: 0; padding: 8px 0; color: var(--muted); font-size: 13px; }
 .state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .state p { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: var(--danger); }
-.state button, .pagination button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: #344252; font: inherit; font-size: 12px; cursor: pointer; }
-.state button:hover:not(:disabled), .pagination button:hover:not(:disabled) { border-color: #b8c9e2; background: #f6f8fa; }
+.state button, .pagination button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.state button:hover:not(:disabled), .pagination button:hover:not(:disabled) { border-color: var(--lavender); background: #f1f0fa; }
 .state button:disabled, .pagination button:disabled { cursor: not-allowed; opacity: .5; }
-.spinner { width: 16px; height: 16px; border: 2px solid #dfe6ef; border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+.spinner { width: 16px; height: 16px; border: 2px solid #d8d8cf; border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 .pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; }
 
 @keyframes spin { to { transform: rotate(360deg); } }

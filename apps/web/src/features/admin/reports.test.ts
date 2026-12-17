@@ -121,3 +121,10 @@ describe("event reports", () => {
     );
   });
 });
+import { reportReasonError } from "./reports";
+
+it("проверяет длину причины после удаления пробелов", () => {
+  expect(reportReasonError("     ")).toContain("5–1000");
+  expect(reportReasonError("  Текст  ")).toBe("");
+  expect(reportReasonError("а".repeat(1001))).toContain("5–1000");
+});

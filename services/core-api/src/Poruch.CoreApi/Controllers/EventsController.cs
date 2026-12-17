@@ -8,12 +8,14 @@ using Poruch.CoreApi.Contracts;
 using Poruch.CoreApi.Domain;
 using Poruch.CoreApi.Infrastructure;
 using Poruch.CoreApi.Recommendations;
+using Poruch.CoreApi.Services;
 
 namespace Poruch.CoreApi.Controllers;
 
 [ApiController]
 [Route("api/v1/events")]
-public sealed class EventsController(AppDbContext db, EventSemanticSearch semanticSearch) : ControllerBase
+public sealed class EventsController(AppDbContext db, EventSemanticSearch semanticSearch,
+    IAvatarObjectStore images, AvatarImageProcessor imageProcessor, ILogger<EventsController> logger) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
@@ -32,11 +34,14 @@ public sealed class EventsController(AppDbContext db, EventSemanticSearch semant
         [FromQuery] double? minLongitude = null,
         [FromQuery] double? maxLongitude = null,
         [FromQuery] bool semantic = false,
+        [FromQuery] string? sort = null,
         CancellationToken cancellationToken = default)
     {
+        var newestFirst = string.Equals(sort, "latest", StringComparison.OrdinalIgnoreCase);
+        var validSort = string.IsNullOrEmpty(sort) || newestFirst || string.Equals(sort, "earliest", StringComparison.OrdinalIgnoreCase);
         var mineOnly = string.Equals(scope, "mine", StringComparison.OrdinalIgnoreCase);
         var savedOnly = string.Equals(scope, "saved", StringComparison.OrdinalIgnoreCase);
-        if (page < 1 || pageSize is < 1 or > 50 || (from.HasValue && to.HasValue && from > to) ||
+        if (!validSort || (semantic && newestFirst) || page < 1 || page > int.MaxValue / Math.Max(1, pageSize) || pageSize is < 1 or > 50 || (from.HasValue && to.HasValue && from > to) ||
             (!string.IsNullOrWhiteSpace(scope) && !mineOnly && !savedOnly) || q is { Length: > 120 } ||
             (semantic && (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 3)) ||
             !ValidBounds(minLatitude, maxLatitude, min: -90, max: 90) ||
@@ -97,9 +102,9 @@ public sealed class EventsController(AppDbContext db, EventSemanticSearch semant
 
         if (!semantic && !string.IsNullOrWhiteSpace(q))
         {
-            var pattern = $"%{q.Trim()}%";
-            query = query.Where(item => EF.Functions.ILike(item.Title, pattern) ||
-                EF.Functions.ILike(item.Description, pattern) || EF.Functions.ILike(item.Category, pattern));
+            var pattern = EventSearchPattern.Contains(q);
+            query = query.Where(item => EF.Functions.ILike(item.Title, pattern, "\\") ||
+                EF.Functions.ILike(item.Description, pattern, "\\") || EF.Functions.ILike(item.Category, pattern, "\\"));
         }
 
         if (from is not null) query = query.Where(item => item.StartsAt >= from);
@@ -122,8 +127,10 @@ public sealed class EventsController(AppDbContext db, EventSemanticSearch semant
         else
         {
             total = await query.CountAsync(cancellationToken);
-            events = await query.OrderBy(item => item.StartsAt).ThenBy(item => item.Id)
-                .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+            var ordered = newestFirst
+                ? query.OrderByDescending(item => item.StartsAt).ThenBy(item => item.Id)
+                : query.OrderBy(item => item.StartsAt).ThenBy(item => item.Id);
+            events = await ordered.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
         }
         var eventIds = events.Select(item => item.Id).ToArray();
         var attendeeCounts = await db.ParticipationRequests.AsNoTracking()
@@ -235,6 +242,172 @@ public sealed class EventsController(AppDbContext db, EventSemanticSearch semant
         return Ok(response);
     }
 
+    [HttpGet("{eventId:guid}/cover")]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting("avatar-read")]
+    public async Task<IActionResult> Cover(Guid eventId, CancellationToken cancellationToken)
+    {
+        var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken);
+        if (item?.CoverObjectKey is null) return NotFound();
+        if (item.Visibility == EventVisibility.Private && !await CanViewPrivate(item)) return NotFound();
+        var content = await images.GetAsync(item.CoverObjectKey, cancellationToken);
+        return content is null ? NotFound() : File(content, "image/webp");
+    }
+
+    [HttpGet("{eventId:guid}/photos")]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Photos(Guid eventId, CancellationToken cancellationToken)
+    {
+        var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken);
+        if (item is null || (item.Visibility == EventVisibility.Private && !await CanViewPrivate(item))) return NotFound();
+        return Ok(item.GalleryPhotoIds.Select(id => PhotoUrl(eventId, id)));
+    }
+
+    [HttpGet("{eventId:guid}/photos/{photoId:guid}")]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting("avatar-read")]
+    public async Task<IActionResult> Photo(Guid eventId, Guid photoId, CancellationToken cancellationToken)
+    {
+        var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken);
+        if (item is null || !item.GalleryPhotoIds.Contains(photoId) ||
+            (item.Visibility == EventVisibility.Private && !await CanViewPrivate(item))) return NotFound();
+        var content = await images.GetAsync(PhotoKey(eventId, photoId), cancellationToken);
+        return content is null ? NotFound() : File(content, "image/webp");
+    }
+
+    [HttpPost("{eventId:guid}/photos")]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("avatar-write")]
+    [RequestSizeLimit(5 * 1024 * 1024 + 64 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 5 * 1024 * 1024 + 64 * 1024)]
+    public async Task<IActionResult> UploadPhoto(Guid eventId, [FromForm] IFormFile? file, CancellationToken cancellationToken)
+    {
+        var owner = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken);
+        if (owner is null) return NotFound();
+        if (!await CanManage(owner)) return Forbid();
+        if (file is null || file.Length is < 1 or > AvatarImageProcessor.MaxUploadBytes) return BadRequest();
+        byte[] content;
+        try
+        {
+            await using var input = file.OpenReadStream();
+            content = await imageProcessor.ProcessCoverAsync(input, cancellationToken);
+        }
+        catch (InvalidAvatarImageException) { return BadRequest(); }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var item = await db.Events.FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (item is null) return NotFound();
+        if (!await CanManage(item)) return Forbid();
+        if (item.Status == EventStatus.Cancelled || item.GalleryPhotoIds.Length >= 12) return Conflict();
+        var photoId = Guid.NewGuid();
+        var key = PhotoKey(eventId, photoId);
+        await images.PutAsync(key, content, cancellationToken);
+        item.GalleryPhotoIds = [.. item.GalleryPhotoIds, photoId];
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await DeleteCoverObject(key);
+            throw;
+        }
+        return Ok(item.GalleryPhotoIds.Select(id => PhotoUrl(eventId, id)));
+    }
+
+    [HttpDelete("{eventId:guid}/photos/{photoId:guid}")]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("avatar-write")]
+    public async Task<IActionResult> DeletePhoto(Guid eventId, Guid photoId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var item = await db.Events.FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (item is null) return NotFound();
+        if (!await CanManage(item)) return Forbid();
+        if (item.Status == EventStatus.Cancelled) return Conflict();
+        if (!item.GalleryPhotoIds.Contains(photoId)) return NotFound();
+        item.GalleryPhotoIds = item.GalleryPhotoIds.Where(id => id != photoId).ToArray();
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await DeleteCoverObject(PhotoKey(eventId, photoId));
+        return Ok(item.GalleryPhotoIds.Select(id => PhotoUrl(eventId, id)));
+    }
+
+    private static string PhotoKey(Guid eventId, Guid photoId) => $"event-photos/{eventId:D}/{photoId:N}.webp";
+    private static string PhotoUrl(Guid eventId, Guid photoId) => $"/api/v1/events/{eventId:D}/photos/{photoId:D}";
+
+    [HttpPost("{eventId:guid}/cover")]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("avatar-write")]
+    [RequestSizeLimit(5 * 1024 * 1024 + 64 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 5 * 1024 * 1024 + 64 * 1024)]
+    public async Task<IActionResult> UploadCover(Guid eventId, [FromForm] IFormFile? file, CancellationToken cancellationToken)
+    {
+        var owner = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken);
+        if (owner is null) return NotFound();
+        if (!await CanManage(owner)) return Forbid();
+        if (file is null || file.Length is < 1 or > AvatarImageProcessor.MaxUploadBytes) return BadRequest();
+        byte[] content;
+        try
+        {
+            await using var input = file.OpenReadStream();
+            content = await imageProcessor.ProcessCoverAsync(input, cancellationToken);
+        }
+        catch (InvalidAvatarImageException)
+        {
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid cover image" });
+        }
+        return await ChangeCover(eventId, content, cancellationToken);
+    }
+
+    [HttpDelete("{eventId:guid}/cover")]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("avatar-write")]
+    public Task<IActionResult> DeleteCover(Guid eventId, CancellationToken cancellationToken) =>
+        ChangeCover(eventId, null, cancellationToken);
+
+    private async Task<IActionResult> ChangeCover(Guid eventId, byte[]? content, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var item = await db.Events.FromSqlInterpolated($"SELECT * FROM events WHERE \"Id\" = {eventId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (item is null) return NotFound();
+        if (!await CanManage(item)) return Forbid();
+        if (item.Status == EventStatus.Cancelled) return Conflict();
+        var oldKey = item.CoverObjectKey;
+        var newKey = content is null ? null : $"event-covers/{eventId:D}/{Guid.NewGuid():N}.webp";
+        if (newKey is not null && content is not null) await images.PutAsync(newKey, content, cancellationToken);
+        item.CoverObjectKey = newKey;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            if (newKey is not null) await DeleteCoverObject(newKey);
+            throw;
+        }
+        if (oldKey is not null) await DeleteCoverObject(oldKey);
+        return Ok(new { coverUrl = newKey is null ? null : $"/api/v1/events/{eventId:D}/cover" });
+    }
+
+    private async Task DeleteCoverObject(string key)
+    {
+        try { await images.DeleteAsync(key, CancellationToken.None); }
+        catch (Exception exception) { logger.LogWarning(exception, "Could not remove an obsolete event cover"); }
+    }
+
     [HttpPatch("{eventId:guid}")]
     [Authorize]
     [ValidateAntiForgeryToken]
@@ -253,6 +426,11 @@ public sealed class EventsController(AppDbContext db, EventSemanticSearch semant
         if (item.Status == EventStatus.Cancelled)
             return Conflict(new ProblemDetails { Status = 409, Title = "Cancelled events cannot be edited" });
 
+        var now = DateTimeOffset.UtcNow;
+        if (item.EndsAt <= now)
+            return Conflict(new ProblemDetails { Status = 409, Title = "Completed events cannot be edited" });
+        var originalStart = item.StartsAt;
+
         item.Title = request.Title?.Trim() ?? item.Title;
         item.Description = request.Description?.Trim() ?? item.Description;
         item.Category = request.Category?.Trim() ?? item.Category;
@@ -268,7 +446,7 @@ public sealed class EventsController(AppDbContext db, EventSemanticSearch semant
         item.PublicLatitude = request.Latitude is null ? item.PublicLatitude : Math.Round(request.Latitude.Value, 2);
         item.PublicLongitude = request.Longitude is null ? item.PublicLongitude : Math.Round(request.Longitude.Value, 2);
 
-        if (!item.IsValid(DateTimeOffset.UtcNow))
+        if (item.EndsAt <= now || !item.IsValid(now, allowStarted: originalStart <= now && item.StartsAt == originalStart))
             return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid event data" });
 
         if (request.Capacity is not null)
@@ -404,7 +582,7 @@ public sealed class EventsController(AppDbContext db, EventSemanticSearch semant
         item.EndsAt, item.Visibility, item.Status, item.Capacity, item.PublicLatitude,
         item.PublicLongitude, item.CreatedAt, attendeesCount, participationStatus,
         CanViewPrivateVenue(item, participationStatus) ? item.Venue : null,
-        isSaved);
+        isSaved, item.CoverObjectKey is null ? null : $"/api/v1/events/{item.Id:D}/cover");
 
     private bool CanViewPrivateVenue(EventRecord item, string? participationStatus) =>
         item.Visibility != EventVisibility.Private ||

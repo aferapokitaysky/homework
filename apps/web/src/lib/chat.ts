@@ -52,6 +52,7 @@ export function mergeChatMessages(current: ChatMessage[], incoming: ChatMessage[
 }
 
 export class ChatError extends Error {}
+export class ChatAccessError extends ChatError {}
 
 export function chatError(reason: unknown, fallback: string) {
   if (reason instanceof ChatError) return reason.message;
@@ -64,6 +65,7 @@ export function chatError(reason: unknown, fallback: string) {
 }
 
 function checkResponse(response: Response, fallback: string) {
+  if (response.status === 403) throw new ChatAccessError("Чат доступен организатору и подтверждённым участникам.");
   if (!response.ok) throw new ChatError(chatError(new Error(String(response.status)), fallback));
 }
 

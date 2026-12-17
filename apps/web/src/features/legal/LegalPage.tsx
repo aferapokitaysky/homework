@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import type { LegalDocument } from "./legalDocuments";
 import styles from "./LegalPage.module.css";
@@ -12,11 +13,11 @@ const legalLinks = [
   ["Правила сообщества", "/community-guidelines"],
 ] as const;
 
-export function LegalPage({ document, children }: { document: LegalDocument; children?: ReactNode }) {
+export function LegalPage({ document, path, children }: { document: LegalDocument; path: string; children?: ReactNode }) {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <Link className={styles.brand} href="/">Поруч</Link>
+        <Link className={styles.brand} href="/" aria-label="Поруч — к событиям"><Image src="/brand/poruch-lockup.png" alt="Поруч" width={2172} height={724} /></Link>
         <Link className={styles.back} href="/">К событиям</Link>
       </header>
       <article className={styles.content}>
@@ -34,7 +35,9 @@ export function LegalPage({ document, children }: { document: LegalDocument; chi
         </div>
         {children}
         <nav className={styles.nav} aria-label="Правовая информация">
-          {legalLinks.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
+          {legalLinks.map(([label, href]) => (
+            <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>
+          ))}
         </nav>
       </article>
     </main>

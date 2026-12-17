@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function CookiesPage() {
-  return <LegalPage document={cookiesDocument} />;
+  return <LegalPage path="/cookies" document={cookiesDocument} />;
 }
