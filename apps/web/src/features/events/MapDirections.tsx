@@ -8,9 +8,13 @@ export function MapDirections({ event }: { event: Pick<LocalEvent, "latitude" | 
     { id: "google", label: "Google Maps", icon: "/brand/map-providers/google-maps.png" },
     { id: "apple", label: "Apple Карты", icon: "/brand/map-providers/apple-maps.png" },
   ] as const;
-  const links = providers.map(provider => ({ ...provider, href: getDirectionsUrl(event, provider.id) }));
-  if (links.some(link => !link.href)) return <p>Для этого события не указаны корректные координаты места.</p>;
-  return <div className={styles.links}>{links.map(link => <a key={link.id} href={link.href!} target="_blank" rel="noopener noreferrer">
-    <Image src={link.icon} alt="" width={24} height={24} /><span>{link.label}</span>
+  const links = providers.flatMap(provider => {
+    const href = getDirectionsUrl(event, provider.id);
+    return href ? [{ ...provider, href }] : [];
+  });
+  if (!links.length) return <p>Для этого события не указаны корректные координаты места.</p>;
+  return <div className={styles.links}>{links.map(link => <a key={link.id} href={link.href} target="_blank" rel="noopener noreferrer"
+    aria-label={`${link.label} — открыть маршрут в новой вкладке`}>
+    <Image src={link.icon} alt="" width={24} height={24} /><span translate="no">{link.label}</span>
   </a>)}</div>;
 }
