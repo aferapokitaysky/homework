@@ -766,10 +766,13 @@ export function EventExplorer() {
                   </div>
                 </fieldset>
                 {mode !== "recommended" && <label className={bar.filterGroup}><span>Порядок событий</span>
-                  <select value={sort} onChange={event => setSort(event.target.value === "latest" ? "latest" : "earliest")}>
-                    <option value="earliest">Сначала ранние</option>
-                    <option value="latest">Сначала поздние</option>
-                  </select>
+                  <span className={bar.selectControl}>
+                    <select value={sort} onChange={event => setSort(event.target.value === "latest" ? "latest" : "earliest")}>
+                      <option value="earliest">Сначала ранние</option>
+                      <option value="latest">Сначала поздние</option>
+                    </select>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </span>
                 </label>}
                 <label className={bar.recommendation}>
                   <input type="checkbox" checked={mode === "recommended"}

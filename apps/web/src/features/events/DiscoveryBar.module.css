@@ -236,3 +236,8 @@
 .panel .recommendation:has(input:checked) { border-color:#758b3e; background:#e3edc6; }
 
 .panel select { padding-right:42px; }
+.selectControl { position: relative; display: block; }
+.selectControl select { appearance: none; display: block; padding-inline: 12px 42px; }
+.selectControl svg { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #55594f; }
+.panel .filterGroup input[type="date"] { color-scheme: light; font-variant-numeric: tabular-nums; }
+.panel .filterGroup input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .75; }
