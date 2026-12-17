@@ -959,7 +959,7 @@ export function EventExplorer() {
                     onDismiss={() => { setCancelConfirmId(null); setCancelError(null); }}
                   />
                 ) : (
-                  <button className="quiet" onClick={() => setCancelConfirmId(detailEvent.id)}>Отменить событие</button>
+                  <button className={styles.cancelAction} type="button" onClick={() => setCancelConfirmId(detailEvent.id)}>Отменить событие</button>
                 )}
               </section>
             )}

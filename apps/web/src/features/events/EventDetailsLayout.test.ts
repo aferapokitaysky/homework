@@ -5,6 +5,11 @@ const directions = readFileSync(new URL("./MapDirections.module.css", import.met
 const styles = readFileSync(new URL("./EventExplorer.module.css", import.meta.url), "utf8");
 
 describe("компоновка деталей события", () => {
+  it("выделяет отмену события и сохраняет доступный фокус", () => {
+    expect(styles).toMatch(/\.managementActions \.cancelAction\s*\{[^}]*min-height: 44px;[^}]*var\(--danger\)/);
+    expect(styles).toMatch(/\.cancelAction:focus-visible\s*\{[^}]*outline: 2px solid var\(--danger\)/);
+  });
+
   it("переносит ссылки маршрута по доступной ширине панели", () => {
     expect(directions).toMatch(/\.links\s*\{[^}]*repeat\(auto-fit,minmax\(min\(100%,140px\),1fr\)\)/);
   });
