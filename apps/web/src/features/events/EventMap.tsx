@@ -112,15 +112,27 @@ export const EventMap = memo(function EventMap({ point,onPick,center,events, sel
     const locationControlElement = document.createElement("div");
     locationControlElement.className = "maplibregl-ctrl map-location-control";
     locationControlElement.append(locationButton);
-    const locationStatus = document.createElement("span");
+    const locationStatus = document.createElement("div");
     locationStatus.className = "map-location-status";
-    locationStatus.setAttribute("role", "status");
+    const locationMessage = document.createElement("span");
+    locationMessage.setAttribute("role", "status");
+    const dismissLocation = document.createElement("button");
+    dismissLocation.type = "button";
+    dismissLocation.className = "map-location-dismiss";
+    dismissLocation.setAttribute("aria-label", "Закрыть сообщение о местоположении");
+    dismissLocation.textContent = "×";
+    locationStatus.append(locationMessage, dismissLocation);
     locationStatus.hidden = true;
     locationControlElement.append(locationStatus);
     const showLocationStatus = (message: string) => {
-      locationStatus.textContent = message;
+      locationMessage.textContent = message;
       locationStatus.hidden = !message;
     };
+    const dismissLocationStatus = () => {
+      showLocationStatus("");
+      locationButton.focus({ preventScroll: true });
+    };
+    dismissLocation.addEventListener("click", dismissLocationStatus);
     const locateUser = () => {
       showLocationStatus("");
       if (!navigator.geolocation) {
@@ -165,6 +177,7 @@ export const EventMap = memo(function EventMap({ point,onPick,center,events, sel
       onAdd: () => locationControlElement,
       onRemove: () => {
         locationButton.removeEventListener("click", locateUser);
+        dismissLocation.removeEventListener("click", dismissLocationStatus);
         currentLocationMarker?.remove();
       },
     };

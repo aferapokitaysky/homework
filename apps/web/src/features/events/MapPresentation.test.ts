@@ -25,3 +25,10 @@ it("обновляет камеру при изменении координат
   expect(source).toContain("const centerLatitude = center?.[1]");
   expect(source).toMatch(/\},\[centerLongitude, centerLatitude\]\);/);
 });
+
+it("предоставляет отдельное закрытие сообщения геолокации с возвратом фокуса", () => {
+  const source = readFileSync(new URL("./EventMap.tsx", import.meta.url), "utf8");
+  expect(source).toContain('dismissLocation.setAttribute("aria-label", "Закрыть сообщение о местоположении")');
+  expect(source).toMatch(/dismissLocationStatus = \(\) => \{\s*showLocationStatus\(""\);\s*locationButton.focus\(\{ preventScroll: true \}\)/);
+  expect(source).toContain('dismissLocation.removeEventListener("click", dismissLocationStatus)');
+});
