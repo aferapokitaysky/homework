@@ -27,6 +27,52 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("после сброса поиска возвращает результаты и убирает пустое состояние", async () => {
+    const event = { id: "event-1", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z", venue: "Парк", latitude: 50, longitude: 30 };
+    const fetchEvents = vi.fn(async (url: string) => {
+      if (url.endsWith("/me")) return new Response(null, { status: 401 });
+      const query = new URL(url, "http://localhost").searchParams.get("q");
+      return new Response(JSON.stringify({ items: query ? [] : [event], page: 1, pageSize: 20, total: query ? 0 : 1 }));
+    });
+    vi.stubGlobal("fetch", fetchEvents);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Поиск событий"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "нет совпадений");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+    const reset = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(button => button.textContent === "Сбросить фильтры");
+    expect(reset).toBeDefined();
+    await act(async () => reset?.click());
+    expect(input.value).toBe("");
+    expect(container.querySelector(".event-card")?.textContent).toContain("Встреча");
+    expect(container.textContent).not.toContain("Не нашли событий по этим условиям");
+    expect(fetchEvents.mock.calls.some(([url]) => url.includes("q="))).toBe(true);
+  });
+
+  it("сбрасывает категорию и повторно загружает события", async () => {
+    const event = { id: "event-1", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z", venue: "Парк", latitude: 50, longitude: 30 };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/me")) return new Response(null, { status: 401 });
+      const filtered = new URL(url, "http://localhost").searchParams.has("category");
+      return new Response(JSON.stringify({ items: filtered ? [] : [event], page: 1, pageSize: 20, total: filtered ? 0 : 1 }));
+    }));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const button = (label: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>("button")).find(element => element.textContent === label);
+    await act(async () => button("Спорт")?.click());
+    expect(container.textContent).toContain("Не нашли событий по этим условиям");
+    await act(async () => button("Сбросить фильтры")?.click());
+    expect(button("Все события")?.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".event-card")?.textContent).toContain("Встреча");
+  });
+
   it("возвращает фокус на сохранённую карточку после закрытия", async () => {
     const prototype = HTMLDialogElement.prototype;
     const showModal = prototype.showModal;
