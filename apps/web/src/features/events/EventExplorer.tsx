@@ -242,6 +242,11 @@ export function EventExplorer() {
     setSaveError(null);
     if (!savedOnly) setView("map");
     else {
+      detailOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setCancelConfirmId(null);
+      setCancelError(null);
+      setParticipationMessage(null);
+      setSaveError(null);
       setDetailSnapshot(eventsRef.current.find(event => event.id === eventId) ?? null);
       setDetailId(eventId);
     }
