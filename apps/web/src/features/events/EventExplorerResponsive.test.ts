@@ -29,9 +29,11 @@ describe("адаптивная карта событий", () => {
     expect(stylesheet).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.rail-button span\[data-mobile-label\]::after\)\s*\{\s*content: attr\(data-mobile-label\)/);
   });
 
-  it("переносит длинные названия и адреса в карточках", () => {
-    expect(stylesheet).toMatch(/\.event-title\)\s*\{[^}]*-webkit-line-clamp: 2;[^}]*white-space: normal/);
-    expect(stylesheet).toMatch(/\.event-subtitle > span\)\s*\{[^}]*-webkit-line-clamp: 2;[^}]*overflow-wrap: anywhere/);
+  it("показывает длинные названия и адреса карточек целиком", () => {
+    expect(stylesheet).toMatch(/\.event-title\)\s*\{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere/);
+    expect(stylesheet).toMatch(/\.event-subtitle\)\s*\{[^}]*white-space: normal/);
+    expect(stylesheet).toMatch(/\.event-subtitle > span\)\s*\{[^}]*overflow-wrap: anywhere/);
+    expect(stylesheet).not.toMatch(/\.event-(?:title|subtitle > span)\)\s*\{[^}]*line-clamp/);
   });
   it("показывает подпись входа или профиля в мобильной навигации", () => {
     expect(stylesheet).toMatch(/\.account-shortcut-mobile-label\)\s*\{\s*display: none/);
