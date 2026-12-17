@@ -24,6 +24,7 @@ import bar from "./DiscoveryBar.module.css";
 import { getDirectionsUrl, getEventStatus, nextEventStatusTransition } from "./eventPresentation";
 import { createEventPreviewSummary, type EventPreviewSummary } from "./eventPreview";
 import { DiscoveryState } from "./DiscoveryState";
+import { DiscoveryLoading } from "./DiscoveryLoading";
 import { AnimatedIllustration } from "../AnimatedIllustration";
 import { EventGallery } from "./EventGallery";
 import { MapDirections } from "./MapDirections";
@@ -559,7 +560,7 @@ export function EventExplorer() {
     setSelectedId(null);
     setReloadToken((current) => current + 1);
   };
-  const compactMapState = mapAvailable && (loading || recommendationState === "loading"
+  const compactMapState = mapAvailable && view === "map" && !savedOnly && (loading || recommendationState === "loading"
     || Boolean(apiError) || filteredEvents.length === 0);
 
   useEffect(() => {
@@ -817,7 +818,7 @@ export function EventExplorer() {
                 <button type="button" onClick={() => void loadEvents()}>Повторить</button>
               </div>}
 
-              {loading || recommendationState === "loading" ? <div className="state-card"><span className="loader" /><p>{recommendationState === "loading" ? "Ищем подходящие события…" : "Загружаем события…"}</p></div> : apiError ? (
+              {loading || recommendationState === "loading" ? <DiscoveryLoading recommending={recommendationState === "loading"} /> : apiError ? (
                 <DiscoveryState
                   title={apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}
                   message={apiError === "Не удалось загрузить события." ? "Проверьте подключение и повторите попытку." : apiError}

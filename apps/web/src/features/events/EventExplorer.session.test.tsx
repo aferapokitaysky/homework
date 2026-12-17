@@ -27,6 +27,22 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("сохраняет заголовок списка при переключении во время загрузки", async () => {
+    let finishEvents!: (response: Response) => void;
+    const pendingEvents = new Promise<Response>(resolve => { finishEvents = resolve; });
+    vi.stubGlobal("fetch", vi.fn((url: string) => url.endsWith("/me")
+      ? Promise.resolve(new Response(null, { status: 401 })) : pendingEvents));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    await act(async () => container?.querySelector<HTMLButtonElement>('[aria-label="Список"]')?.click());
+    expect(container.querySelector(".results-layout--map-state")).toBeNull();
+    expect(container.querySelector(".results-heading h2")?.textContent).toBe("События рядом");
+    expect(container.querySelector('.state-card[role="status"]')?.textContent).toContain("Загружаем события");
+    await act(async () => finishEvents(new Response(JSON.stringify({ items: [], page: 1, pageSize: 20, total: 0 }))));
+  });
+
   it("показывает пустое состояние после повторной загрузки с теми же условиями", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
       ? new Response(null, { status: 401 })
