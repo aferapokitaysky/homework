@@ -45,57 +45,9 @@
 
 .mapHeading {
   margin: 0;
-  color: #536274;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.mapActions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: 9px;
-}
-
-.mapLink {
-  min-width: 0;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--surface);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.35;
-  text-align: center;
-  text-decoration: none;
-  transition: background .15s ease, border-color .15s ease, transform .15s ease;
-}
-
-.mapLink span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.mapLink:hover {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  transform: translateY(-1px);
-}
-
-.mapLink:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 32%, transparent);
-  outline-offset: 2px;
-}
-
-.mapProviderIcon {
-  width: 20px;
-  height: 20px;
-  flex: none;
 }
 
 .mapUnavailable {
@@ -232,6 +184,15 @@
   gap: 9px;
   min-width: 0;
 }
+
+.detailActions :global(.detail-action) {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.detailActions :global(.detail-action) :global(.icon) { flex: none; }
 
 .managementActions {
   padding: 16px;
@@ -1386,9 +1347,7 @@
   .mapApp :global(.results-layout--list .event-results),
   .mapApp :global(.maplibregl-ctrl-bottom-left),
   .mapApp :global(.event-card),
-  .mapApp :global(.mapLink) {
-    transition: none;
-  }
+
 
   .mapApp :global(.mini-card) {
     animation: none;
@@ -1417,7 +1376,6 @@
   .detailBadges { grid-column: 1; }
   .detailMascot { grid-column: 2; grid-row: 2; height: 44px; }
   .detailSheet :global(.detail-ratings) { grid-template-columns: minmax(0,1fr); }
-  .mapLink { padding-inline: 6px; gap: 5px; }
 }
 
 .detailToolbar {
