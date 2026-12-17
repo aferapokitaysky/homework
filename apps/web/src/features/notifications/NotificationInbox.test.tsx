@@ -19,6 +19,36 @@ vi.mock("./pushSettings", () => ({
 }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+it("очищает ошибку прочтения при повторном открытии уведомлений", async () => {
+  const item: InboxNotification = { id: "notice", targetId: "event", kind: "approved", title: null,
+    createdAt: "2026-12-16T12:00:00Z", readAt: null };
+  const request = vi.mocked(requestInbox);
+  request.mockResolvedValueOnce([item]).mockResolvedValueOnce([item]).mockRejectedValueOnce(new Error("Нет связи"))
+    .mockResolvedValueOnce([item]);
+  const prototype = HTMLDialogElement.prototype;
+  const showModal = prototype.showModal, close = prototype.close;
+  prototype.showModal = function () { this.open = true; };
+  prototype.close = function () { this.open = false; };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<NotificationInbox />));
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-label^="Уведомления,"]')!;
+    await act(async () => trigger.click());
+    await act(async () => container.querySelector<HTMLButtonElement>("li button")!.click());
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Закрыть"]')!.click());
+    await act(async () => trigger.click());
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector("li button")).not.toBeNull();
+  } finally {
+    act(() => root.unmount()); container.remove();
+    prototype.showModal = showModal; prototype.close = close;
+    request.mockReset();
+  }
+});
+
 it("сохраняет непрочитанное уведомление при ошибке и отмечает только выбранное", async () => {
   const item: InboxNotification = {
     id: "notice-1", targetId: "event-1", kind: "approved", title: null,

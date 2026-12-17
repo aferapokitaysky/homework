@@ -143,6 +143,7 @@ export function NotificationInbox() {
   const unread = items.filter(item => !item.readAt).length;
   return <>
     <button className={styles.trigger} type="button" aria-label={`Уведомления, непрочитанных: ${unread}`} onClick={() => {
+      setError("");
       setOpen(true);
       setRevision(value => value + 1);
     }}><Bell size={20} aria-hidden="true" />{unread > 0 && <span>{unread > 99 ? "99+" : unread}</span>}</button>
