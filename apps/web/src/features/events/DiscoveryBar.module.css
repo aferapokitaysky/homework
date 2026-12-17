@@ -146,7 +146,7 @@
   .panel { max-height: calc(min(440px, 66dvh) - 94px); }
 }
 
-@media (min-width: 857px) and (max-width: 1016px) {
+@media (min-width: 857px) and (max-width: 1080px) {
   :global(:has(.rail:hover)) .panel,
   :global(:has(.rail:focus-within)) .panel {
     max-height: calc(min(440px, 66dvh) - 94px);

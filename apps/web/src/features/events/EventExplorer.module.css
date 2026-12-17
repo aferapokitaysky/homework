@@ -1029,7 +1029,7 @@
   }
 }
 
-@media (min-width: 857px) and (max-width: 1016px) {
+@media (min-width: 857px) and (max-width: 1080px) {
   .mapApp:has(:global(.rail:hover)):has(:global(#event-filters:popover-open)) :global(.event-results),
   .mapApp:has(:global(.rail:focus-within)):has(:global(#event-filters:popover-open)) :global(.event-results) {
     top: min(440px, 66dvh);
