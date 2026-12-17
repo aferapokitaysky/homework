@@ -333,6 +333,7 @@ export function EventExplorer() {
       const result = parseEventPage(await response.json(), parseEventResponse);
       if (controller.signal.aborted) return;
       hasLoadedEvents.current = true;
+      if (!append) setDismissedEmptyStateKey(null);
       setEvents((current) => append ? appendEventPage(current, result.items) : result.items);
       if (!append && !savedOnly) {
         setMapPages([]);
