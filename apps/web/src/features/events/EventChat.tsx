@@ -30,18 +30,22 @@ export function EventChat({ eventId, userId }: EventChatProps) {
 
 function ChatDisclosure({ eventId, userId }: EventChatProps) {
   const [open, setOpen] = useState(false);
+  const contentId = useId();
   return (
     <section className={styles.room} aria-label="Чат события">
       <button
         type="button"
         className={styles.disclosure}
         aria-expanded={open}
+        aria-controls={contentId}
         onClick={() => setOpen(value => !value)}
       >
         <span><MessagesSquare size={19} aria-hidden="true" />Чат события</span>
         <span>{open ? "Свернуть" : "Открыть"}</span>
       </button>
-      {open && <ChatRoom eventId={eventId} userId={userId} />}
+      <div id={contentId} hidden={!open}>
+        {open && <ChatRoom eventId={eventId} userId={userId} />}
+      </div>
     </section>
   );
 }
@@ -171,7 +175,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
             </label>
             <div className={styles.actions}>
               <span id={hint} role={tooLong ? "alert" : undefined}>
-                {tooLong ? `Сообщение длиннее лимита на ${bytes - maxMessageBytes} байт` : `${bytes} из ${maxMessageBytes} байт`}
+                {tooLong ? `Сообщение длиннее лимита на ${bytes - maxMessageBytes} байт` : state.status !== "connected" ? "Отправка станет доступна после подключения." : `${bytes} из ${maxMessageBytes} байт`}
               </span>
               <button className="primary" type="submit" disabled={!canSend}>
                 <Send size={16} aria-hidden="true" />
