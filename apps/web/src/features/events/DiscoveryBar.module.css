@@ -14,8 +14,8 @@
 
 .dock {
   position: absolute;
-  left: calc(var(--rail-width, 72px) + 28px);
-  right: 18px;
+  left: var(--discovery-left, 100px);
+  right: var(--discovery-right, 18px);
   top: 14px;
   box-sizing: border-box;
   display: flex;
@@ -74,9 +74,9 @@
 
 .panel {
   position: fixed;
-  inset: 82px auto auto calc(var(--rail-width, 72px) + 28px);
+  inset: var(--discovery-panel-top, 82px) auto auto var(--discovery-left, 100px);
   box-sizing: border-box;
-  width: min(394px, calc(100vw - var(--rail-width, 72px) - 56px));
+  width: min(394px, calc(100vw - var(--discovery-left, 100px) - var(--discovery-right, 18px)));
   margin: 0;
   max-height: calc(100dvh - 100px);
   overflow: auto;
@@ -132,14 +132,14 @@
 }
 
 @media (max-width: 1040px) {
-  .inbox { top: 84px; left: calc(var(--rail-width, 72px) + 28px); right: auto; }
+  .inbox { top: 84px; left: var(--discovery-left, 100px); right: auto; }
   .dock button span { display: none; }
   .dock button { padding-inline: 10px; }
-  .panel { width: min(360px, calc(100vw - var(--rail-width, 72px) - 56px)); }
+  .panel { width: min(360px, calc(100vw - var(--discovery-left, 100px) - var(--discovery-right, 18px))); }
 }
 
 @media (min-width: 641px) and (max-width: 820px) {
-  .panel { width: min(360px, calc(100vw - var(--rail-width, 72px) - 56px)); }
+  .panel { width: min(360px, calc(100vw - var(--discovery-left, 100px) - var(--discovery-right, 18px))); }
 }
 
 @media (min-width: 641px) and (max-width: 856px) {
