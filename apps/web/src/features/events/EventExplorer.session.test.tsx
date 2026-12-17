@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventExplorer } from "./EventExplorer";
 
+vi.hoisted(() => { vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/api/v1"); });
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("@/features/notifications/NotificationInbox", () => ({ NotificationInbox: () => null }));
 vi.mock("@/features/notifications/ParticipationDecisionToast", () => ({ ParticipationDecisionToast: () => null }));
@@ -26,6 +27,26 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("показывает пустое состояние после повторной загрузки с теми же условиями", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 })
+      : new Response(JSON.stringify({ items: [], page: 1, pageSize: 20, total: 0 }))));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const close = () => container?.querySelector<HTMLButtonElement>('[aria-label="Закрыть сообщение"]');
+    expect(close()).not.toBeNull();
+    await act(async () => close()?.click());
+    expect(close()).toBeNull();
+    const sort = container.querySelector<HTMLSelectElement>('[aria-label="Сортировка событий"]')!;
+    await act(async () => {
+      sort.value = "latest";
+      sort.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(close()).not.toBeNull();
+  });
+
   it("переключает карту и список с сохранением состояния переключателя", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 401 })));
     container = document.createElement("div");
