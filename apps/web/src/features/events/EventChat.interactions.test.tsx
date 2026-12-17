@@ -29,3 +29,27 @@ it("подключает чат при открытии и освобождае�
     vi.mocked(connectChat).mockClear();
   }
 });
+
+it("обновляет подсказку отправки при подключении и потере связи", () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<EventChat eventId="11111111-1111-1111-1111-111111111111" userId="user" />));
+    const disclosure = container.querySelector("button")!;
+    expect(document.getElementById(disclosure.getAttribute("aria-controls")!)).not.toBeNull();
+    act(() => disclosure.click());
+    const listener = vi.mocked(connectChat).mock.lastCall![1];
+    expect(container.textContent).toContain("Отправка станет доступна после подключения");
+    act(() => listener.state({ status: "connected" }));
+    expect(container.textContent).toContain("Здесь пока нет сообщений");
+    expect(container.textContent).toContain("0 из 4096 байт");
+    act(() => listener.state({ status: "reconnecting" }));
+    expect(container.textContent).toContain("Отправка станет доступна после подключения");
+    expect(container.querySelector('button[type="submit"]')?.hasAttribute("disabled")).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(connectChat).mockClear();
+  }
+});
