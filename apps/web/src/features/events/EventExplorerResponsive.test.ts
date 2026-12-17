@@ -74,6 +74,10 @@ describe("адаптивная карта событий", () => {
     expect(discoveryStyles).toMatch(/\.panel\s*\{[^}]*max-height: 45dvh/);
   });
 
+  it("размещает результаты ниже фильтров при раскрытой навигации на планшете", () => {
+    expect(stylesheet).toMatch(/@media \(min-width: 857px\) and \(max-width: 1080px\)[\s\S]*?\.rail:focus-within[\s\S]*?#event-filters:popover-open[\s\S]*?top: min\(440px, 66dvh\)/);
+  });
+
   it("позволяет прокручивать навигацию в низком окне", () => {
     expect(stylesheet).toMatch(/\.mapApp\s*\{[^}]*min-height: 0/);
     expect(stylesheet).toMatch(/@media \(min-width: 641px\) and \(max-height: 560px\)[\s\S]*?\.rail\)\s*\{[^}]*overflow-y: auto/);
