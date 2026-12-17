@@ -890,9 +890,7 @@
 
 .mapApp :global(.date-badge small) { color: var(--muted); }
 .mapApp :global(.event-title) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  display: block;
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.4;
@@ -907,10 +905,6 @@
 .mapApp :global(.event-subtitle > .icon) { flex: none; }
 .mapApp :global(.event-subtitle > span) {
   min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
