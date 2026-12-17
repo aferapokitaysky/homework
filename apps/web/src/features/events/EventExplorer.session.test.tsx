@@ -27,6 +27,25 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("применяет порядок из фильтров к списку событий", async () => {
+    const fetchEvents = vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 })
+      : new Response(JSON.stringify({ items: [], page: 1, pageSize: 20, total: 0 })));
+    vi.stubGlobal("fetch", fetchEvents);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const sort = container.querySelector<HTMLSelectElement>("#event-filters select")!;
+    expect(sort.closest("label")?.textContent).toContain("Порядок событий");
+    await act(async () => {
+      sort.value = "latest";
+      sort.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(fetchEvents.mock.calls.some(([url]) => new URL(url, "http://localhost").searchParams.get("sort") === "latest")).toBe(true);
+    expect(container.querySelector<HTMLSelectElement>('[aria-label="Сортировка событий"]')?.value).toBe("latest");
+  });
+
   it("после сброса поиска возвращает результаты и убирает пустое состояние", async () => {
     const event = { id: "event-1", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z", venue: "Парк", latitude: 50, longitude: 30 };
     const fetchEvents = vi.fn(async (url: string) => {
