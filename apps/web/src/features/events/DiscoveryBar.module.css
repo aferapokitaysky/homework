@@ -13,13 +13,18 @@
 }
 
 .dock {
-  left: calc(var(--rail-width, 72px) + 18px);
+  position: absolute;
+  left: calc(var(--rail-width, 72px) + 28px);
+  right: 18px;
   top: 14px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   padding: 7px;
   gap: 4px;
-  width: min(760px, calc(100% - var(--rail-width, 72px) - 36px));
+  width: auto;
+  max-width: 760px;
+  transition: box-shadow 180ms ease;
 }
 
 .dock button, .panel button, .search, .actions, .title {
@@ -69,32 +74,52 @@
 
 .panel {
   position: fixed;
-  inset: 82px auto auto calc(var(--rail-width, 72px) + 18px);
-  width: min(394px, calc(100vw - var(--rail-width, 72px) - 44px));
+  inset: 82px auto auto calc(var(--rail-width, 72px) + 28px);
+  box-sizing: border-box;
+  width: min(394px, calc(100vw - var(--rail-width, 72px) - 56px));
   margin: 0;
   max-height: calc(100dvh - 100px);
   overflow: auto;
   overscroll-behavior: contain;
   padding: 16px;
   scrollbar-color: #24282138 transparent;
+  transform-origin: top left;
 }
 
 .title, .actions { justify-content: space-between; }
+.panel .title {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  padding-block: 8px;
+  background: #EDECE5;
+}
+.panel .actions {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  padding-bottom: 8px;
+  background: #EDECE5;
+}
 .title { font-size: 19px; }
+.panel .filterGroup { min-width: 0; margin: 0 0 14px; padding: 13px; border: 1px solid #24282118; border-radius: 14px; background: #f7f6f0; }
+.groupLabel { display: block; margin-bottom: 4px; color: #242821; font-size: 14px; }
 .panel label, .panel legend { font-weight: 650; font-size: 14px; }
-.panel label { display: grid; gap: 6px; margin-block: 12px 18px; }
+.panel label { display: grid; gap: 7px; margin-block: 0 14px; }
+.panel label.filterGroup { margin-block: 0 14px; }
 .panel input { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #24282130; border-radius: 11px; background: #f8f7f2; color: #242821; }
 .panel fieldset {
   border: 0;
   padding: 0;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 5px;
   min-width: 0;
 }
 .panel legend { margin-bottom: 8px; }
-.panel fieldset button { justify-content: flex-start; padding-inline: 8px; font-size: 13px; }
+.categoryGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.panel .categoryGrid button { justify-content: flex-start; min-width: 0; padding-inline: 10px; font-size: 13px; }
 .panel button[aria-pressed="true"] { color: #242821; background: #C9F36B; }
 .personal { width: 100%; margin-block: 8px; }
 .personal::before { content: ""; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 4px; }
@@ -107,21 +132,44 @@
 }
 
 @media (max-width: 1040px) {
-  .inbox { top: 84px; left: calc(var(--rail-width, 72px) + 18px); right: auto; }
+  .inbox { top: 84px; left: calc(var(--rail-width, 72px) + 28px); right: auto; }
   .dock button span { display: none; }
   .dock button { padding-inline: 10px; }
+  .panel { width: min(360px, calc(100vw - var(--rail-width, 72px) - 56px)); }
+}
+
+@media (min-width: 641px) and (max-width: 820px) {
+  .panel { width: min(360px, calc(100vw - var(--rail-width, 72px) - 56px)); }
+}
+
+@media (min-width: 641px) and (max-width: 856px) {
+  .panel { max-height: calc(min(440px, 66dvh) - 94px); }
+}
+
+@media (min-width: 857px) and (max-width: 1016px) {
+  :global(:has(.rail:hover)) .panel,
+  :global(:has(.rail:focus-within)) .panel {
+    max-height: calc(min(440px, 66dvh) - 94px);
+  }
 }
 
 @media (max-width: 640px) {
-  .dock, .panel { left: 10px; top: 10px; width: calc(100% - 20px); }
+  .dock, .panel { left: 10px; right: 10px; top: 10px; width: auto; max-width: none; }
+  .dock { transition: top 180ms ease, width 180ms ease, left 180ms ease, box-shadow 180ms ease; }
   .search input { text-overflow: ellipsis; }
   .dock { padding: 5px; gap: 1px; border-radius: 16px; }
   .search { padding-left: 6px; gap: 4px; }
   .dock button { padding: 0 6px; min-width: 38px; }
   .panel, .inbox { top: 72px; left: 10px; }
-  .panel { padding: 12px; width: calc(100% - 20px); }
-  .panel fieldset button { gap: 5px; padding-inline: 4px; }
+  .panel { padding: 12px; width: calc(100% - 20px); max-height: 45dvh; }
+  .panel .title { top: -12px; }
+  .panel .actions { bottom: -12px; }
+  .panel .categoryGrid button { gap: 6px; padding-inline: 8px; }
   .actions button { padding-inline: 8px; font-size: 13px; }
+}
+
+@media (max-height: 480px) {
+  .panel { max-height: min(35dvh, max(48px, calc(100dvh - 210px))); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -130,6 +178,61 @@
   .create:is(:hover,:focus-visible) svg { rotate: 90deg; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .dock, .panel, .dock button, .panel button, .create svg { transition: none; animation: none; }
+}
+
 @keyframes appear {
   from { opacity: 0; translate: 0 -6px; }
 }
+
+.notifications { display: grid; place-items: center; flex: none; }
+.viewSwitch { display: flex; align-items: center; padding: 3px; gap: 2px; border: 1px solid #24282124; border-radius: 13px; background: #e2e1d9; }
+.dock .viewSwitch button { min-width: 36px; min-height: 34px; padding: 0 9px; border: 0; border-radius: 9px; color: #55594f; }
+.dock .viewSwitch button[aria-pressed="true"] { background: #242821; color: #f7f6ef; box-shadow: 0 2px 5px #24282125; }
+.dock .viewSwitch button span { display: inline; font-size: 13px; }
+.filterFields { display: grid; gap: 14px; padding: 16px 0; }
+.panel .filterFields label { margin: 0; gap: 7px; }
+.panel .filterFields .filterGroup { padding: 0; border: 0; background: transparent; }
+.panel select, .panel input[type="date"] { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #24282130; border-radius: 11px; background-color: #f8f7f2; color: #242821; font: inherit; font-weight: 500; }
+.panel .recommendation { display: flex; align-items: center; gap: 11px; padding: 12px; border: 1px solid #24282120; border-radius: 12px; background: #f7f6f0; cursor: pointer; }
+.recommendation input { width: 18px; height: 18px; accent-color: #627d26; }
+.recommendation span { display: grid; gap: 3px; }
+.recommendation small { color: #62665d; font-weight: 500; }
+.panel .actions button { min-height: 40px; }
+@media (max-width: 1040px) {
+  .dock .viewSwitch button span { display: none; }
+  .dock .viewSwitch button { padding: 0 7px; min-width: 32px; }
+}
+@media (max-width: 640px) {
+  .dock .viewSwitch { gap: 0; padding: 2px; }
+  .dock .viewSwitch button { min-width: 29px; min-height: 32px; padding: 0 5px; }
+  .notifications :global(button) { width: 32px; }
+}
+
+.panel .title { align-items:flex-start; gap:12px; }
+.title > div { display:grid; gap:4px; }
+.title strong { font-size:20px; letter-spacing:-.035em; }
+.title small { color:#62665d; font-size:12px; font-weight:500; }
+.panel .title button { min-width:36px; min-height:36px; padding:0; border:1px solid #24282124; background:#f7f6f0; }
+.panel .categoryFieldset { display:block; margin:0; padding:0; border:0; }
+.categoryFieldset legend { padding:0; margin-bottom:8px; color:#242821; }
+.panel .categoryGrid button { min-height:38px; border:1px solid #24282124; background:#f7f6f0; text-align:left; white-space:normal; }
+.panel .categoryGrid button[aria-pressed="true"] { border-color:#758b3e; background:#C9F36B; }
+.panel .actions { gap:10px; }
+.panel .actions button { border:1px solid #24282124; }
+.panel .actions .create { border-color:transparent; }
+.search:focus-within { border-right-color:#758b3e; }
+.search input:focus-visible { outline:none; }
+@media(max-width:640px) {
+  .panel { max-height:45dvh; }
+  .panel .categoryGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.panel .filterFields { gap:18px; }
+.panel .filterGroup > span, .categoryFieldset legend { font-size:13px; font-weight:700; color:#44483f; }
+.panel .filterGroup input, .panel .filterGroup select { min-height:44px; border:1px solid #24282130; background-color:#f7f6f0; }
+.panel .filterGroup :is(input,select):focus-visible { outline:2px solid #758b3e; outline-offset:2px; }
+.panel .filterGroup select { cursor:pointer; }
+.panel .recommendation:has(input:checked) { border-color:#758b3e; background:#e3edc6; }
+
+.panel select { padding-right:42px; }

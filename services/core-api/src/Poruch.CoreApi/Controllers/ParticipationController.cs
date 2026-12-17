@@ -1,5 +1,6 @@
 using System.Data;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
         Guid eventId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] bool pendingOnly = false,
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 50)
@@ -33,6 +35,7 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
 
         var requests = db.ParticipationRequests.AsNoTracking()
             .Where(item => item.EventId == eventId);
+        if (pendingOnly) requests = requests.Where(item => item.Status == ParticipationStatus.Pending);
         var total = await requests.CountAsync(cancellationToken);
         var items = await requests
             .Join(db.Users.AsNoTracking(), request => request.UserId, user => user.Id,
@@ -205,6 +208,7 @@ public sealed class ParticipationController(AppDbContext db) : ControllerBase
                 : "membership.rejected",
             AggregateId = participation.Id,
             RecipientUserId = participation.UserId,
+            Payload = JsonSerializer.Serialize(new { eventId = participation.EventId }),
             CreatedAt = now,
             NextAttemptAt = now
         });

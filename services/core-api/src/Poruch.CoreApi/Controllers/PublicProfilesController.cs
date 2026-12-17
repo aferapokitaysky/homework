@@ -111,7 +111,9 @@ public sealed class PublicProfilesController(
                     eventRecord.OrganizerId,
                     eventRecord.Title,
                     eventRecord.Category,
-                    eventRecord.StartsAt
+                    eventRecord.StartsAt,
+                    eventRecord.CoverObjectKey,
+                    eventRecord.GalleryPhotoIds
                 })
                 .ToListAsync(cancellationToken);
 
@@ -121,7 +123,9 @@ public sealed class PublicProfilesController(
                 eventRecord.Title,
                 eventRecord.Category,
                 eventRecord.StartsAt,
-                eventRecord.OrganizerId == userId ? "Organizer" : "Participant"))
+                eventRecord.OrganizerId == userId ? "Organizer" : "Participant",
+                eventRecord.CoverObjectKey is null ? null : $"/api/v1/events/{eventRecord.Id:D}/cover",
+                eventRecord.GalleryPhotoIds.Select(id => $"/api/v1/events/{eventRecord.Id:D}/photos/{id:D}").ToArray()))
                 .ToArray();
         }
 

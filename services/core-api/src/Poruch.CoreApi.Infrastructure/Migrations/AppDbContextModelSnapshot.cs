@@ -285,6 +285,10 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("CompletionRecordedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CoverObjectKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -295,6 +299,10 @@ namespace Poruch.CoreApi.Infrastructure.Migrations
 
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<Guid[]>("GalleryPhotoIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
 
                     b.Property<Guid>("OrganizerId")
                         .HasColumnType("uuid");

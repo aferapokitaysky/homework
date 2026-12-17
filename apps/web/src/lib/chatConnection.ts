@@ -1,11 +1,12 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import {
-  apiBase, chatError, ChatError, getHubUrl, loadHistory, maxMessageBytes,
+  apiBase, chatError, ChatAccessError, ChatError, getHubUrl, loadHistory, maxMessageBytes,
   parseChatMessage, realtimeToken, utf8Length, type ChatMessage,
 } from "./chat";
 
 export type ChatState =
   | { status: "connecting" | "reconnecting" | "connected" }
+  | { status: "restricted"; message: string }
   | { status: "error"; message: string };
 
 type ChatListener = {
@@ -52,7 +53,9 @@ export function connectChat(eventId: string, listener: ChatListener) {
   function fail(reason: unknown) {
     if (lifetime.signal.aborted) return;
     stop();
-    listener.state({ status: "error", message: chatError(reason, "Соединение с чатом прервано. Попробуйте подключиться снова.") });
+    const message = chatError(reason, "Соединение с чатом прервано. Попробуйте подключиться снова.");
+    const restricted = reason instanceof ChatAccessError || (reason instanceof Error && /do not have access to this event chat/.test(reason.message));
+    listener.state({ status: restricted ? "restricted" : "error", message });
   }
 
   async function join() {

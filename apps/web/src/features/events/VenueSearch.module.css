@@ -170,7 +170,7 @@
     padding: 13px;
   }
 
-  .searchControls {
+  .root .searchControls {
     grid-template-columns: minmax(0, 1fr);
   }
 

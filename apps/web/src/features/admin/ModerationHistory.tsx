@@ -9,6 +9,7 @@ import styles from "./ModerationHistory.module.css";
 export function ModerationHistory({ reportId }: { reportId: string }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const [requestedPage, setRequestedPage] = useState(1);
   const [result, setResult] = useState<ModerationHistoryPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -18,8 +19,11 @@ export function ModerationHistory({ reportId }: { reportId: string }) {
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   async function loadHistory(requestedPage: number, force = false) {
+    setRequestedPage(requestedPage);
     if (!force && cacheRef.current.has(requestedPage)) {
       controllerRef.current?.abort();
+      setLoading(false);
+      setError("");
       setResult(cacheRef.current.get(requestedPage)!);
       setPage(requestedPage);
       return;
@@ -31,6 +35,7 @@ export function ModerationHistory({ reportId }: { reportId: string }) {
     setError("");
     try {
       const data = await listModerationHistory(reportId, requestedPage, controller.signal);
+      if (controller.signal.aborted) return;
       cacheRef.current.set(requestedPage, data);
       setResult(data);
       setPage(requestedPage);
@@ -65,7 +70,7 @@ export function ModerationHistory({ reportId }: { reportId: string }) {
           ) : error ? (
             <div className={styles.state}>
               <p role="alert"><AlertCircle aria-hidden="true" size={15} /> {error}</p>
-              <button type="button" onClick={() => void loadHistory(page, true)}>
+              <button type="button" onClick={() => void loadHistory(requestedPage, true)}>
                 <RefreshCw aria-hidden="true" size={14} /> Повторить
               </button>
             </div>

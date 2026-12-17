@@ -7,6 +7,18 @@ export type EventStatusBadge = {
   label: string;
 };
 
+export function nextEventStatusTransition(events: LocalEvent[], now: number): number | null {
+  let next = Number.POSITIVE_INFINITY;
+  for (const event of events) {
+    const start = Date.parse(event.startsAt);
+    const end = event.endsAt ? Date.parse(event.endsAt) : Number.NaN;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    if (start > now) next = Math.min(next, start);
+    if (end > now) next = Math.min(next, end);
+  }
+  return Number.isFinite(next) ? next : null;
+}
+
 export function getEventStatus(event: LocalEvent, now: number): EventStatusBadge | null {
   const startsAt = Date.parse(event.startsAt);
   const endsAt = event.endsAt ? Date.parse(event.endsAt) : Number.NaN;

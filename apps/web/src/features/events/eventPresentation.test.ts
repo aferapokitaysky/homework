@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LocalEvent } from "@/lib/events";
-import { getDirectionsUrl, getEventStatus } from "./eventPresentation";
+import { getDirectionsUrl, getEventStatus, nextEventStatusTransition } from "./eventPresentation";
 
 const event: LocalEvent = {
   id: "event-1",
@@ -19,6 +19,14 @@ const event: LocalEvent = {
 };
 
 describe("getEventStatus", () => {
+  it("планирует ближайшую смену статуса только для корректных событий", () => {
+    const start = Date.parse(event.startsAt);
+    const end = Date.parse(event.endsAt!);
+    const invalid = { ...event, startsAt: "2026-12-14T17:00:00Z", endsAt: undefined };
+    expect(nextEventStatusTransition([invalid, event], start - 1)).toBe(start);
+    expect(nextEventStatusTransition([event], start)).toBe(end);
+    expect(nextEventStatusTransition([event, invalid], end)).toBeNull();
+  });
   it("reports registration before the event while places remain", () => {
     expect(getEventStatus(event, Date.parse("2026-12-14T17:59:59Z")))
       .toEqual({ status: "registration-open", label: "Регистрация открыта" });

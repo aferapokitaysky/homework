@@ -9,6 +9,52 @@
   display: grid;
   gap: 14px;
   min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line, #d8d8cf);
+  border-radius: 18px;
+  background: color-mix(in srgb,var(--paper, #edecE5) 68%,var(--surface, #f8f7f2));
+}
+
+.disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.disclosure span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.disclosure span:last-child {
+  color: var(--muted, #62665d);
+  font-size: 13px;
+}
+
+.disclosure:focus-visible {
+  outline: 2px solid var(--accent, #ff7548);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.roomContent {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #d8d8cf);
 }
 
 .gate {
@@ -37,7 +83,7 @@
 
 .heading h3 {
   color: var(--ink, #242821);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -.25px;
 }
@@ -48,7 +94,7 @@
   align-items: center;
   padding: 4px 10px;
   border: 1px solid var(--line, #d8d8cf);
-  border-radius: 7px;
+  border-radius: 999px;
   background: var(--paper, #edecE5);
   color: var(--muted, #62665d);
   font-size: 12px;
@@ -95,17 +141,17 @@
   padding: 10px 13px;
   overflow-wrap: anywhere;
   border: 1px solid var(--line, #d8d8cf);
-  border-radius: 12px 12px 12px 3px;
+  border-radius: 12px;
   background: var(--surface, #f8f7f2);
   color: var(--ink, #242821);
 }
 
 .bubble[data-own="true"] {
   align-self: flex-end;
-  border-color: var(--accent, #ff7548);
-  border-radius: 12px 12px 3px;
-  background: var(--accent, #ff7548);
-  color: #f8f7f2;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 17%, var(--surface));
+  color: var(--ink);
 }
 
 .bubble header {
@@ -127,7 +173,7 @@
 
 .bubble[data-own="true"] header,
 .bubble[data-own="true"] time {
-  color: #f8f7f2fffc9;
+  color: #242821;
 }
 
 .bubble p {
@@ -147,10 +193,11 @@
 
 .problem {
   justify-items: start;
-  padding: 14px;
+  width: 100%;
+  padding: 16px;
   border: 1px solid var(--danger-soft, #fbefef);
-  border-radius: var(--radius-sm, 8px);
-  background: #f8f7f2afa;
+  border-radius: 14px;
+  background: var(--surface, #f8f7f2);
 }
 
 .composer label {
@@ -274,4 +321,20 @@
 .heading h3 svg,
 .empty svg {
   color: var(--accent, #ff7548);
+}
+
+.room { background:var(--surface); padding:clamp(14px,3vw,22px); border-radius:20px; }
+.disclosure { min-height:44px; }
+.disclosure span:first-child svg { color:var(--accent); flex:none; }
+.disclosure span:last-child { padding:7px 12px; border:1px solid var(--line); border-radius:10px; background:var(--paper); font-weight:650; }
+.disclosure[aria-expanded="true"] span:last-child { background:color-mix(in srgb,var(--lime) 25%,var(--surface)); }
+.roomContent { gap:12px; }
+.problem { background:var(--paper); border-color:var(--line); }
+.problem button { min-height:40px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; cursor:pointer; }
+.actions button { color:var(--ink); border-radius:10px; }
+.log { background:var(--paper); }
+@media(max-width:480px) {
+  .disclosure span:first-child { font-size:16px; }
+  .composer textarea { min-height:80px; }
+  .actions button { width:100%; }
 }

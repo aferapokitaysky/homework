@@ -1,0 +1,22 @@
+<Rive version="1" kind="fragment">
+    <ImageAsset file="art.png" name="sign-in" id="0:60"/>
+    <Artboard name="Sign in" width="300" height="240" styleId="0:5" defaultStateMachineId="0:7" id="0:2">
+        <LayoutComponentStyle id="0:5"/>
+        <Image assetId="0:60" x="150" y="120" scaleX="0.7" scaleY="0.7" id="0:14"/>
+        <LinearAnimation fps="60" duration="36" name="Appear" id="0:6">
+            <KeyedObject objectId="0:14">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" frame="24" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <StateMachine name="Sign in" id="0:7">
+            <StateMachineLayer id="0:8">
+                <AnyState x="0" y="-120"/><ExitState x="400" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:12"/></EntryState>
+                <AnimationState x="200" y="0" animationId="0:6" id="0:12"/>
+            </StateMachineLayer>
+        </StateMachine>
+    </Artboard>
+</Rive>

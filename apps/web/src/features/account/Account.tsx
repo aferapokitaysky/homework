@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { disablePush, hasPushSubscription } from "@/features/notifications/pushSettings";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { UserRound, UsersRound, Star } from "lucide-react";
 import { base, errorText, RequestError, request, type User } from "@/lib/http";
 import { categories } from "@/lib/events";
 import { Dialog } from "../Dialog";
+import { AnimatedIllustration } from "../AnimatedIllustration";
 import { MyReviewHistory, PendingEventReviews } from "../reviews";
 import { SocialRelationships } from "./SocialRelationships";
 import { profileUpdatePayload } from "@/features/public-profile/publicProfile";
@@ -19,12 +23,9 @@ export function isRegistrationPasswordValid(password: string): boolean {
 }
 
 export function profileHistoryVisibilityPayload(
-  displayName: string,
-  interests: string[],
-  showInterestsOnProfile: boolean,
   showEventHistoryOnProfile: boolean,
 ) {
-  return { displayName, interests, showInterestsOnProfile, showEventHistoryOnProfile };
+  return { showEventHistoryOnProfile };
 }
 
 export function Auth({ close, onUser, initialError = "" }: AuthProps & { initialError?: string }) {
@@ -33,6 +34,9 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
   const [providersLoading, setProvidersLoading] = useState(true);
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const [passwordError, setPasswordError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +51,7 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (submitting.current) return;
 
     const values = new FormData(event.currentTarget);
     const credentials = {
@@ -60,9 +64,13 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
 
     if (register && !isRegistrationPasswordValid(payload.password)) {
       setError("Пароль должен содержать цифру, строчную и заглавную латинские буквы.");
+      setPasswordError(true);
+      passwordField.current?.focus();
       return;
     }
 
+    setPasswordError(false);
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -73,6 +81,7 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
         ? "Неверный email или пароль."
         : errorText(cause));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -80,52 +89,67 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
   function switchMode() {
     setRegister((current) => !current);
     setError("");
+    setPasswordError(false);
   }
 
   return (
-    <Dialog close={close} title={register ? "Создать аккаунт" : "Войти"}>
+    <Dialog close={close} closeDisabled={busy} title={register ? "Создать аккаунт" : "Войти"}>
       <div className={styles.auth} aria-busy={busy}>
-        <div className={styles.intro}>
-          <p>{register
-            ? "Создайте аккаунт, чтобы присоединяться к встречам и создавать свои."
-            : "Войдите, чтобы сохранять события и договариваться о встречах."}</p>
-        </div>
+        <aside className={styles.authVisual}>
+          <div className={styles.authArtwork} aria-hidden="true">
+            <AnimatedIllustration
+              src={`/brand/mascots/cutouts/atlas-04/${register ? "friends-greeting.png" : "friends-party.png"}`}
+              alt="" width={register ? 323 : 314} height={register ? 250 : 233} priority
+            />
+          </div>
+          <p className={styles.authKicker}>События рядом</p>
+          <p className={styles.authMessage}>{register
+            ? "Создавайте встречи и находите компанию в своём городе."
+            : "Сохраняйте события и договаривайтесь о встречах."}</p>
+        </aside>
 
-        {googleAvailable && (
-          <a className={styles.google} href={`${base}/auth/google`}>
-            <span className={styles.googleMark} aria-hidden="true">G</span>
-            Продолжить с Google
-          </a>
-        )}
-        {providersLoading && <p className={styles.providerStatus} role="status">Проверяем способы входа…</p>}
-        {googleAvailable && <div className={styles.divider}><span>или по email</span></div>}
-
-        <form className={styles.authForm} onSubmit={submit}>
-          {register && (
-            <label className={styles.field} htmlFor="auth-display-name">
-              Имя в профиле
-              <input id="auth-display-name" name="displayName" autoComplete="name" required minLength={2} maxLength={80} pattern=".*\S.*" />
-            </label>
+        <div className={styles.authBody}>
+          {googleAvailable && (
+            <a className={styles.google} href={`${base}/auth/google`}>
+              <svg className={styles.googleMark} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+                <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.9 6.1-15Z" />
+                <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z" />
+                <path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4V15H5.8a20 20 0 0 0 0 18l6.8-5.3Z" />
+                <path fill="#EA4335" d="M24 11.9c3 0 5.7 1 7.8 3.1l5.9-5.9C34.1 5.8 29.5 4 24 4A20 20 0 0 0 5.8 15l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4Z" />
+              </svg>
+              Продолжить с Google
+            </a>
           )}
-          <label className={styles.field} htmlFor="auth-email">
-            Email
-            <input id="auth-email" name="email" type="email" autoComplete="email" maxLength={256} required />
-          </label>
-          <label className={styles.field} htmlFor="auth-password">
-            Пароль
-            <input id="auth-password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} minLength={register ? 12 : 1} maxLength={128} required aria-describedby={register ? "auth-password-hint" : undefined} />
-            {register && <small id="auth-password-hint">Не короче 12 символов; нужны цифра и латинские буквы обоих регистров.</small>}
-          </label>
-          {error && <p className={styles.error} role="alert">{error}</p>}
-          <button className={styles.primary} type="submit" disabled={busy}>
-            {busy ? "Проверяем данные…" : register ? "Создать аккаунт" : "Войти"}
-          </button>
-        </form>
+          {providersLoading && <p className={styles.providerStatus} role="status">Проверяем способы входа…</p>}
+          {googleAvailable && <div className={styles.divider}><span>или по email</span></div>}
 
-        <p className={styles.switchMode}>
-          {register ? "Уже есть аккаунт?" : "Впервые здесь?"}
-          <button type="button" disabled={busy} onClick={switchMode}>{register ? "Войти" : "Создать аккаунт"}</button>
-        </p>
+          <form className={styles.authForm} onSubmit={submit}>
+            {register && (
+              <label className={styles.field} htmlFor="auth-display-name">
+                Имя в профиле
+                <input id="auth-display-name" name="displayName" autoComplete="name" required minLength={2} maxLength={80} pattern=".*\S.*" />
+              </label>
+            )}
+            <label className={styles.field} htmlFor="auth-email">
+              Email
+              <input id="auth-email" name="email" type="email" autoComplete="email" maxLength={256} required />
+            </label>
+            <label className={styles.field} htmlFor="auth-password">
+              Пароль
+              <input ref={passwordField} id="auth-password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} minLength={register ? 12 : 1} maxLength={128} required aria-invalid={passwordError || undefined} aria-describedby={register ? `auth-password-hint${passwordError ? " auth-password-error" : ""}` : undefined} onChange={() => { if (passwordError) { setPasswordError(false); setError(""); } }} />
+              {register && <small id="auth-password-hint">Не короче 12 символов; нужны цифра и латинские буквы обоих регистров.</small>}
+            </label>
+            {error && <p id={passwordError ? "auth-password-error" : undefined} className={styles.error} role="alert">{error}</p>}
+            <button className={styles.primary} type="submit" disabled={busy}>
+              {busy ? "Проверяем данные…" : register ? "Создать аккаунт" : "Войти"}
+            </button>
+          </form>
+
+          <p className={styles.switchMode}>
+            {register ? "Уже есть аккаунт?" : "Впервые здесь?"}
+            <button type="button" disabled={busy} onClick={switchMode}>{register ? "Войти" : "Создать аккаунт"}</button>
+          </p>
+        </div>
       </div>
     </Dialog>
   );
@@ -160,9 +184,11 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
   });
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [pushSignOutWarning, setPushSignOutWarning] = useState(false);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const profileOperation = useRef(false);
 
   const loadProfile = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
@@ -208,7 +234,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || savingBasics || !interests) return;
+    if (busy || savingBasics || !interests || profileOperation.current) return;
 
     const nextDisplayName = displayName.trim();
     if (nextDisplayName.length < 2) {
@@ -217,6 +243,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
       return;
     }
 
+    profileOperation.current = true;
     setBusy(true);
     setSaveError("");
     setSaved(false);
@@ -229,66 +256,71 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
       if (cause instanceof RequestError && cause.status === 401) onUser(null);
       else setSaveError(errorText(cause));
     } finally {
+      profileOperation.current = false;
       setBusy(false);
     }
   }
 
   async function saveContacts(contacts: ProfileContactsValue) {
-    if (busy || savingBasics || !interests) return;
+    if (busy || savingBasics || profileOperation.current) throw new Error("Дождитесь завершения сохранения.");
+    profileOperation.current = true;
     setBusy(true);
     try {
-      await request("/me/profile", "PATCH", profileContactsUpdatePayload({
-        displayName: displayName.trim(),
-        interests,
-        showInterestsOnProfile,
-      }, contacts));
+      await request("/me/profile", "PATCH", profileContactsUpdatePayload(contacts));
       setProfileContacts(contacts);
     } catch (cause) {
       if (cause instanceof RequestError && cause.status === 401) onUser(null);
       throw cause;
     } finally {
+      profileOperation.current = false;
       setBusy(false);
     }
   }
 
   async function updateEventHistoryVisibility(showEventHistory: boolean) {
-    const nextDisplayName = displayName.trim();
-    if (busy || savingBasics || loading || loadError || !interests || nextDisplayName.length < 2) {
-      setSaveError("Сначала укажите имя и загрузите интересы профиля.");
-      return;
-    }
+    if (busy || savingBasics || loading || loadError || profileOperation.current) return;
+    profileOperation.current = true;
     setBusy(true);
     setSaveError("");
     setSaved(false);
     try {
       await request("/me/profile", "PATCH", profileHistoryVisibilityPayload(
-        nextDisplayName,
-        interests,
-        showInterestsOnProfile,
         showEventHistory,
       ));
       setShowEventHistoryOnProfile(showEventHistory);
-      setDisplayName(nextDisplayName);
-      onUser({ ...user, displayName: nextDisplayName });
       setSaved(true);
     } catch (cause) {
       if (cause instanceof RequestError && cause.status === 401) onUser(null);
       else setSaveError(errorText(cause));
     } finally {
+      profileOperation.current = false;
       setBusy(false);
     }
   }
 
-  async function signOut() {
-    if (busy) return;
+  async function signOut(skipPush = false) {
+    if (busy || savingBasics || profileOperation.current) return;
+    profileOperation.current = true;
     setBusy(true);
+    setPushSignOutWarning(false);
     setSaveError("");
     setSaved(false);
     try {
+      if (!skipPush) {
+        try {
+          const signal = new AbortController().signal;
+          if (await hasPushSubscription(signal)) await disablePush(signal);
+        } catch {
+          setPushSignOutWarning(true);
+          return;
+        }
+      }
       await request("/auth/logout", "POST");
       onUser(null);
     } catch (cause) {
       setSaveError(errorText(cause));
+    } finally {
+      profileOperation.current = false;
       setBusy(false);
     }
   }
@@ -298,22 +330,28 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
       <div className={styles.profile} aria-busy={loading || busy || savingBasics}>
         <section className={styles.identity} aria-label="Данные аккаунта">
           <ProfileAvatar className={styles.avatar} name={user.displayName} url={avatarUrl} />
-          <div><strong>{displayName}</strong><span>{user.email}</span></div>
+          <div><span className={styles.identityLabel}>Ваш аккаунт</span><strong>{displayName}</strong><span>{user.email}</span></div>
+          <span className={styles.identityMascot} aria-hidden="true">
+            <Image src="/brand/mascots/cutouts/atlas-04/friends-hug.png" alt="" width={247} height={196} />
+          </span>
         </section>
 
-        <nav className={styles.profileNav} aria-label="Разделы профиля">
-          {([
-            ["profile", "Профиль"],
-            ["connections", "Связи"],
-            ["reviews", "Оценить события"],
-          ] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
-              {label}
-            </button>
-          ))}
-        </nav>
+        <div className={styles.profileWorkspace}>
+          <nav className={styles.profileNav} aria-label="Разделы профиля">
+            {([
+              ["profile", "Профиль", UserRound],
+              ["connections", "Связи", UsersRound],
+              ["reviews", "Оценить события", Star],
+            ] as const).map(([id, label, SectionIcon]) => (
+              <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+                <SectionIcon size={18} aria-hidden="true" />{label}
+              </button>
+            ))}
+          </nav>
 
-        {interests && !loadError && (
+          <div className={styles.profileMain}>
+
+          {interests && !loadError && (
           <div className={styles.profileBasics} hidden={section !== "profile"}>
             <ProfileBasicsEditor
               key={user.id}
@@ -335,9 +373,11 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
             <p>Имя видно другим участникам. Email используется для входа и остаётся приватным.</p>
           </div>
 
-          <label className={styles.field} htmlFor="profile-display-name">
-            Имя в профиле
-            <input
+          <fieldset className={`${styles.interestFieldset} ${styles.profileNameFieldset}`}>
+            <legend>Имя в профиле</legend>
+            <label className={styles.field} htmlFor="profile-display-name">
+              Имя, которое увидят участники
+              <input
               id="profile-display-name"
               name="displayName"
               required
@@ -349,8 +389,9 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
                 setSaved(false);
                 setSaveError("");
               }}
-            />
-          </label>
+              />
+            </label>
+          </fieldset>
 
           <fieldset className={styles.interestFieldset}>
             <legend>Интересы для рекомендаций</legend>
@@ -390,7 +431,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
             <span><strong>Показывать интересы в профиле</strong><small>По умолчанию их видите только вы.</small></span>
           </label>
 
-          {saveError && <p className={styles.error} role="alert">{saveError}</p>}
+          {saveError && section === "profile" && <p className={styles.error} role="alert">{saveError}</p>}
           {saved && <p className={styles.success} role="status">Изменения сохранены.</p>}
           <button className={styles.primary} type="submit" disabled={!interests || loading || busy || savingBasics}>
             {busy ? "Сохраняем…" : "Сохранить изменения"}
@@ -417,14 +458,19 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
         </section>
         </>}
 
-        {section === "connections" && <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />}
-        {section === "reviews" && <>
-          <PendingEventReviews refreshKey={reviewRefreshKey} />
-          <MyReviewHistory />
-        </>}
+          {section === "connections" && <SocialRelationships userId={user.id} onOpenProfile={onOpenPublicProfile} />}
+          {section === "reviews" && <>
+            <PendingEventReviews refreshKey={reviewRefreshKey} />
+            <MyReviewHistory />
+          </>}
+          </div>
+        </div>
         <footer className={styles.profileFooter}>
-          {section !== "profile" && <button className={styles.signOut} type="button" onClick={() => setSection("profile")}>Настройки профиля</button>}
-          <button className={styles.signOut} type="button" disabled={busy || savingBasics} onClick={() => void signOut()}>
+          {saveError && section !== "profile" && <p className={styles.error} role="alert">{saveError}</p>}
+          {pushSignOutWarning && <p className={styles.error} role="alert">Не удалось отключить push. Уведомления могут остаться на этом устройстве.</p>}
+          {pushSignOutWarning && <button className={`${styles.profileAction} ${styles.profileActionDanger}`} type="button" disabled={busy || savingBasics} onClick={() => void signOut(true)}>Выйти без отключения push</button>}
+          {section !== "profile" && <button className={`${styles.profileAction} ${styles.profileActionSecondary}`} type="button" onClick={() => setSection("profile")}>Настройки профиля</button>}
+          <button className={`${styles.profileAction} ${styles.profileActionDanger}`} type="button" disabled={busy || savingBasics} onClick={() => void signOut()}>
             {busy ? "Подождите…" : "Выйти из аккаунта"}
           </button>
         </footer>

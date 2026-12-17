@@ -1,0 +1,32 @@
+<Rive version="1" kind="fragment">
+    <ImageAsset file="lime-trophy.png" name="trophy" width="213" height="170" id="0:60"/>
+    <Artboard name="Reviews" width="280" height="230" styleId="0:5" defaultStateMachineId="0:7" id="0:2">
+        <LayoutComponentStyle id="0:5"/>
+        <Image assetId="0:60" name="Trophy" x="140" y="115" id="0:14"/>
+        <LinearAnimation fps="60" duration="96" name="Trophy celebration" id="0:6">
+            <KeyedObject objectId="0:14">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="-0.12" frame="12" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.1" frame="25" interpolationType="linear"/>
+                    <KeyFrameDouble value="-0.05" frame="38" interpolationType="linear"/>
+                    <KeyFrameDouble value="0" frame="52" interpolationType="linear"/>
+                </KeyedProperty>
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="115" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="104" frame="15" interpolationType="linear"/>
+                    <KeyFrameDouble value="115" frame="30" interpolationType="linear"/>
+                    <KeyFrameDouble value="111" frame="39" interpolationType="linear"/>
+                    <KeyFrameDouble value="115" frame="50" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <StateMachine name="Reviews" id="0:7">
+            <StateMachineLayer name="Greeting" id="0:8">
+                <AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:12"/></EntryState>
+                <AnimationState x="200" y="0" animationId="0:6" id="0:12"/>
+            </StateMachineLayer>
+        </StateMachine>
+    </Artboard>
+</Rive>

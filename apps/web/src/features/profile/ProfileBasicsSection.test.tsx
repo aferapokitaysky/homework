@@ -12,6 +12,13 @@ function createFile(type: string, size: number): File {
 }
 
 describe("данные профиля", () => {
+  it("предлагает отменить выбор нового файла без удаления сохранённого фото", () => {
+    const html = renderToStaticMarkup(<ProfileBasicsSection avatarUrl="/avatar.webp" selectedFile={createFile("image/png", 1024)}
+      description="" onAvatarChange={vi.fn()} onAvatarReset={vi.fn()} onDescriptionChange={vi.fn()} />);
+    expect(html).toContain("Отменить выбор");
+    expect(html).not.toContain(">Удалить</button>");
+  });
+
   it("принимает JPEG, PNG и WebP размером до 5 МБ включительно", () => {
     expect(validateProfileImage(createFile("image/jpeg", 1))).toBeNull();
     expect(validateProfileImage(createFile("image/png", MAX_PROFILE_IMAGE_BYTES))).toBeNull();

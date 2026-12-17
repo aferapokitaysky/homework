@@ -13,14 +13,37 @@ const statusLabels = {
   connected: "В сети",
   reconnecting: "Восстанавливаем связь…",
   error: "Нет связи",
+  restricted: "Доступ ограничен",
 };
 
 const time = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function EventChat({ eventId, userId }: EventChatProps) {
-  if (!userId) return <p className={styles.notice} role="status">Войдите, чтобы открыть чат события.</p>;
-  if (!isGuid(eventId)) return <p className={styles.notice} role="status">Чат для этого события недоступен.</p>;
-  return <ChatRoom key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
+  if (!userId || !isGuid(eventId)) return (
+    <section className={styles.room} aria-label="Чат события">
+      <header className={styles.heading}><h3><MessagesSquare size={19} aria-hidden="true" />Чат события</h3></header>
+      <p className={styles.notice} role="status">{!userId ? "Войдите, чтобы открыть чат события." : "Чат для этого события недоступен."}</p>
+    </section>
+  );
+  return <ChatDisclosure key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
+}
+
+function ChatDisclosure({ eventId, userId }: EventChatProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className={styles.room} aria-label="Чат события">
+      <button
+        type="button"
+        className={styles.disclosure}
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+      >
+        <span><MessagesSquare size={19} aria-hidden="true" />Чат события</span>
+        <span>{open ? "Свернуть" : "Открыть"}</span>
+      </button>
+      {open && <ChatRoom eventId={eventId} userId={userId} />}
+    </section>
+  );
 }
 
 function ChatRoom({ eventId, userId }: EventChatProps) {
@@ -39,7 +62,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
     const chat = connectChat(eventId, {
       state: next => {
         setState(next);
-        if (next.status === "error") {
+        if (next.status === "error" || next.status === "restricted") {
           setMessages([]);
           setSending(false);
           setSendError("");
@@ -82,12 +105,14 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
   }
 
   return (
-    <section className={styles.room} aria-label="Чат события">
+    <div className={styles.roomContent}>
       <header className={styles.heading}>
-        <h3><MessagesSquare size={19} aria-hidden="true" />Чат события</h3>
+        <strong>Сообщения участников</strong>
         <span role="status" data-status={state.status}>{statusLabels[state.status]}</span>
       </header>
-      {state.status === "error" ? (
+      {state.status === "restricted" ? (
+        <p className={styles.notice} role="status">{state.message}</p>
+      ) : state.status === "error" ? (
         <div className={styles.problem}>
           <p className="error" role="alert">{state.message}</p>
           <button type="button" className="quiet" onClick={() => {
@@ -157,6 +182,6 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
           </form>
         </>
       )}
-    </section>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-export const categories = { music:"Музыка", sport:"Спорт", it:"IT", food:"Еда", art:"Искусство", party:"Вечеринки",festival:"Фестивали", gathering:"Встречи" } as const;
+export const categories = { music:"Музыка", sport:"Спорт", it:"IT", food:"Еда", art:"Искусство", party:"Вечеринки",festival:"Фестивали", gathering:"Встречи", social:"Общение" } as const;
 export type EventCategory = typeof categories[keyof typeof categories] | "Другое";
 export function categoryCode(name:string) { return Object.entries(categories).find(([,label])=>label===name)?.[0] ?? name; }
 
@@ -18,6 +18,7 @@ export type LocalEvent = {
   attendees: number;
   visibility: "public" | "private";
   isSaved: boolean;
+  coverUrl?: string;
 };
 
 export type EventFilters = {
@@ -99,6 +100,7 @@ export function normalizeEvent(value: unknown): LocalEvent | null {
     attendees: Math.max(0, readNumber(readField(record, "attendeesCount", "AttendeesCount"), 0)),
     visibility: visibilityInput === "private" ? "private" : "public",
     isSaved: readField(record, "isSaved", "IsSaved") === true,
+    coverUrl: typeof record.coverUrl === "string" && record.coverUrl === `/api/v1/events/${id}/cover` ? record.coverUrl : undefined,
   };
 }
 

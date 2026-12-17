@@ -320,6 +320,15 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         var statusEventId = await CreateEvent(owner, "Зустріч зі змішаними заявками", "sport", "Public");
         var cancelledEventId = await CreateEvent(owner, "Скасована зустріч", "food", "Public");
 
+        using (var cover = new MultipartFormDataContent())
+        {
+            cover.Add(new ByteArrayContent(CreateImage(900, 450, MagickFormat.Png)), "file", "cover.png");
+            using var upload = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/events/{ownedEventId}/cover") { Content = cover };
+            upload.Headers.Add("X-CSRF-TOKEN", await Csrf(owner));
+            using var response = await owner.SendAsync(upload);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
         await RequestAndApprove(participant, owner, approvedEventId);
         var rejectedRequestId = await RequestParticipation(participant, statusEventId);
         await RequestAndApprove(participant, owner, privateEventId);
@@ -439,9 +448,13 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         var withdrawnProfile = await ReadProfile(owner, $"/api/v1/users/{withdrawnParticipantId}/profile");
         Assert.Empty(withdrawnProfile.GetProperty("eventHistory").EnumerateArray());
 
-        var allowedFields = new[] { "eventId", "slug", "title", "category", "startsAt", "role" };
+        var allowedFields = new[] { "eventId", "slug", "title", "category", "startsAt", "role", "coverUrl", "photoUrls" };
         foreach (var item in items)
         {
+            if (item.GetProperty("eventId").GetGuid() == ownedEventId)
+                Assert.Equal($"/api/v1/events/{ownedEventId:D}/cover", item.GetProperty("coverUrl").GetString());
+            else
+                Assert.Equal(JsonValueKind.Null, item.GetProperty("coverUrl").ValueKind);
             Assert.Equal(allowedFields.Order(), item.EnumerateObject().Select(property => property.Name).Order());
             Assert.DoesNotContain(item.EnumerateObject(), property =>
                 property.Name.Contains("address", StringComparison.OrdinalIgnoreCase) ||
@@ -615,6 +628,84 @@ public sealed class PublicProfilesApiTests : IClassFixture<PostgresFixture>, IDi
         using var oversized = await UploadAvatar(owner, new byte[5 * 1024 * 1024 + 1], "photo.png", "image/png", csrf);
         Assert.Equal(HttpStatusCode.BadRequest, oversized.StatusCode);
         Assert.Empty(AvatarStore.Objects);
+    }
+
+    [Fact]
+    public async Task EventCoverRespectsVisibilityAndOrganizerPermissions()
+    {
+        using var owner = CreateClient();
+        using var viewer = CreateClient();
+        await Register(owner, "cover-owner");
+        await Register(viewer, "cover-viewer");
+        var eventId = await CreateEvent(owner, "Private cover", "gathering", "Private");
+        var path = $"/api/v1/events/{eventId}/cover";
+        var source = CreateImage(900, 450, MagickFormat.Png);
+
+        async Task<HttpResponseMessage> Upload(HttpClient client)
+        {
+            using var content = new MultipartFormDataContent();
+            content.Add(new ByteArrayContent(source), "file", "cover.png");
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
+            request.Headers.Add("X-CSRF-TOKEN", await Csrf(client));
+            return await client.SendAsync(request);
+        }
+
+        using var forbidden = await Upload(viewer);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var upload = await Upload(owner);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        using var hidden = await viewer.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        using var visible = await owner.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, visible.StatusCode);
+        Assert.Equal("image/webp", visible.Content.Headers.ContentType?.MediaType);
+        Assert.True(visible.Headers.CacheControl?.NoStore);
+        using (var coverImage = new MagickImage(await visible.Content.ReadAsByteArrayAsync()))
+        {
+            Assert.Equal(900u, coverImage.Width);
+            Assert.Equal(450u, coverImage.Height);
+        }
+        using var removal = await Send(owner, HttpMethod.Delete, path, await Csrf(owner));
+        Assert.Equal(HttpStatusCode.OK, removal.StatusCode);
+        using var missing = await owner.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task EventGalleryRestrictsPrivatePhotosAndManagement()
+    {
+        using var owner = CreateClient();
+        using var viewer = CreateClient();
+        await Register(owner, "gallery-owner");
+        await Register(viewer, "gallery-viewer");
+        var eventId = await CreateEvent(owner, "Private gallery", "gathering", "Private");
+        var path = $"/api/v1/events/{eventId}/photos";
+        async Task<HttpResponseMessage> Upload(HttpClient client)
+        {
+            using var content = new MultipartFormDataContent();
+            content.Add(new ByteArrayContent(CreateImage(900, 450, MagickFormat.Png)), "file", "photo.png");
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
+            request.Headers.Add("X-CSRF-TOKEN", await Csrf(client));
+            return await client.SendAsync(request);
+        }
+        using var forbidden = await Upload(viewer);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var uploaded = await Upload(owner);
+        uploaded.EnsureSuccessStatusCode();
+        var photo = Assert.Single((await uploaded.Content.ReadFromJsonAsync<string[]>())!);
+        using var hiddenList = await viewer.GetAsync(path);
+        using var hiddenPhoto = await viewer.GetAsync(photo);
+        Assert.Equal(HttpStatusCode.NotFound, hiddenList.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, hiddenPhoto.StatusCode);
+        using var visible = await owner.GetAsync(photo);
+        Assert.Equal(HttpStatusCode.OK, visible.StatusCode);
+        Assert.Equal("image/webp", visible.Content.Headers.ContentType?.MediaType);
+        using var forbiddenDelete = await Send(viewer, HttpMethod.Delete, photo, await Csrf(viewer));
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenDelete.StatusCode);
+        using var deleted = await Send(owner, HttpMethod.Delete, photo, await Csrf(owner));
+        deleted.EnsureSuccessStatusCode();
+        using var missing = await owner.GetAsync(photo);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
     private HttpClient CreateClient() => factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });

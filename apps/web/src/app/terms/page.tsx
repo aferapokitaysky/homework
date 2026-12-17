@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
-  return <LegalPage document={termsDocument}><SupportContact /></LegalPage>;
+  return <LegalPage path="/terms" document={termsDocument}><SupportContact /></LegalPage>;
 }

@@ -14,6 +14,31 @@ const values: EventFormValues = {
 const now = Date.parse("2026-05-01T00:00:00Z");
 
 describe("event form payload", () => {
+  it("сохраняет исходное время начавшегося события при редактировании", () => {
+    const originalStart = "2026-05-01T00:00:00Z";
+    const later = Date.parse("2026-05-02T00:00:00Z");
+    const result = prepareEventPayload({ ...values, endsAt: "2026-06-01T20:00" }, [30, 50],
+      { latitude: "", longitude: "" }, false, later, originalStart);
+    expect(result.payload?.startsAt).toBe("2026-05-01T00:00:00.000Z");
+    expect(prepareEventPayload({ ...values, startsAt: "2026-05-01T00:00" }, [30, 50],
+      { latitude: "", longitude: "" }, false, later).payload).toBeNull();
+  });
+
+  it.each([
+    [{ description: "а".repeat(5001) }, "Описание"],
+    [{ venue: "а".repeat(121) }, "Название места"],
+    [{ category: "unknown" }, "категорию"],
+    [{ visibility: "unknown" }, "видимость"],
+  ])("rejects values outside the API contract: %o", (change, message) => {
+    const result = prepareEventPayload({ ...values, ...change }, [30, 50], { latitude: "", longitude: "" }, false, now);
+    expect(result.error).toContain(message);
+  });
+
+  it("accepts the social category supported by the API", () => {
+    expect(prepareEventPayload({ ...values, category: "social" }, [30, 50], { latitude: "", longitude: "" }, false, now).payload?.category)
+      .toBe("social");
+  });
+
   it("normalizes form values and converts the event time to UTC", () => {
     const result = prepareEventPayload(values, [30.52, 50.45], { latitude: "", longitude: "" }, false, now);
 

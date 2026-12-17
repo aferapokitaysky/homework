@@ -130,9 +130,15 @@ async function mutate(path: string, method: "POST" | "PATCH", payload: object) {
   return report;
 }
 
+export function reportReasonError(reason: string): string {
+  const length = reason.trim().length;
+  return length < 5 || length > 1000 ? "Опишите причину в 5–1000 символах." : "";
+}
+
 export async function reportEvent(eventId: string, reason: string) {
   const text = reason.trim();
-  if (text.length < 5 || text.length > 1000) throw new ReportError("Опишите причину в 5–1000 символах.");
+  const error = reportReasonError(text);
+  if (error) throw new ReportError(error);
   return mutate("reports", "POST", { targetType: "Event", targetId: eventId, reason: text });
 }
 

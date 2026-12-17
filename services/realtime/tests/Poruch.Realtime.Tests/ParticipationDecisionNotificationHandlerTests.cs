@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,29 @@ namespace Poruch.Realtime.Tests;
 
 public sealed class ParticipationDecisionNotificationHandlerTests
 {
+    [Theory]
+    [InlineData("valid")]
+    [InlineData("invalid")]
+    [InlineData("missing")]
+    public async Task StoresEventIdOnlyWhenPayloadContainsValidId(string scenario)
+    {
+        await using var database = await CreateDatabaseAsync(":memory:");
+        var eventId = Guid.NewGuid();
+        JsonElement? payload = scenario switch
+        {
+            "valid" => JsonSerializer.SerializeToElement(new { eventId }),
+            "invalid" => JsonSerializer.SerializeToElement(new { eventId = "invalid" }),
+            _ => null
+        };
+        var message = CreateMessage(Guid.NewGuid(), Guid.NewGuid()) with { Payload = payload };
+        var handler = new ParticipationDecisionNotificationHandler(database.Context, new RecordingNotificationSender(), TimeProvider.System);
+
+        Assert.True(await handler.HandleAsync(message, CancellationToken.None));
+        var stored = Assert.Single(await database.Context.Notifications.ToListAsync());
+        Assert.Equal(scenario == "valid" ? eventId : null, stored.EventId);
+        Assert.Equal(message.AggregateId, stored.TargetId);
+    }
+
     [Fact]
     public async Task RepeatedDeliveryAfterHandlerRestartDoesNotSendAgain()
     {
@@ -35,6 +59,11 @@ public sealed class ParticipationDecisionNotificationHandlerTests
                     CreateMessage(notificationId, recipientId),
                     CancellationToken.None));
                 Assert.Single(await restartedDatabase.Context.ProcessedDomainEvents.ToListAsync());
+                var stored = Assert.Single(await restartedDatabase.Context.Notifications.ToListAsync());
+                Assert.Equal(notificationId, stored.Id);
+                Assert.Equal(recipientId, stored.UserId);
+                Assert.Equal("approved", stored.Kind);
+                Assert.Null(stored.ReadAt);
             }
 
             var delivered = Assert.Single(sender.Deliveries);

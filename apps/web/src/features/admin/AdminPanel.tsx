@@ -21,6 +21,8 @@ export function AdminPanel({ close }: { close: () => void }) {
   const [actionError, setActionError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const decisionPending = useRef(false);
   const [decision, setDecision] = useState<{ id: string; status: Decision } | null>(null);
   const [resolution, setResolution] = useState("");
   const resolutionRef = useRef<HTMLTextAreaElement>(null);
@@ -37,6 +39,12 @@ export function AdminPanel({ close }: { close: () => void }) {
     setActionMessage("");
     try {
       const result = await listReports(page, controller.signal);
+      if (controller.signal.aborted) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setItems(result.items);
       setTotal(result.total);
     } catch (error) {
@@ -47,9 +55,9 @@ export function AdminPanel({ close }: { close: () => void }) {
   }, [page]);
 
   useEffect(() => {
-    void refresh();
+    if (activeTab === "reports") void refresh();
     return () => requestRef.current?.abort();
-  }, [refresh]);
+  }, [activeTab, refresh]);
 
   useEffect(() => {
     if (decision) resolutionRef.current?.focus();
@@ -61,7 +69,8 @@ export function AdminPanel({ close }: { close: () => void }) {
 
   async function decide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!decision || busyId) return;
+    if (!decision || decisionPending.current) return;
+    decisionPending.current = true;
     setBusyId(decision.id);
     setActionError("");
     setActionMessage("");
@@ -74,6 +83,7 @@ export function AdminPanel({ close }: { close: () => void }) {
     } catch (error) {
       setActionError(reportError(error, "Не удалось сохранить решение."));
     } finally {
+      decisionPending.current = false;
       setBusyId("");
     }
   }
@@ -91,7 +101,7 @@ export function AdminPanel({ close }: { close: () => void }) {
   const lastItem = Math.min(page * pageSize, total);
 
   return (
-    <Dialog close={close} title="Модерация">
+    <Dialog close={close} closeDisabled={Boolean(busyId) || reviewBusy} title="Модерация">
       <section className={styles.panel} aria-label="Модерация жалоб">
         <header className={styles.heading}>
           <div>
@@ -107,7 +117,7 @@ export function AdminPanel({ close }: { close: () => void }) {
               className={styles.refresh}
               type="button"
               onClick={() => void refresh()}
-              disabled={loading}
+              disabled={loading || Boolean(busyId)}
               aria-label={loading ? "Обновление списка жалоб" : "Обновить список жалоб"}
             >
               <RefreshCw aria-hidden="true" size={16} className={loading ? styles.spinning : undefined} />
@@ -120,6 +130,7 @@ export function AdminPanel({ close }: { close: () => void }) {
           <button
             type="button"
             aria-pressed={activeTab === "reports"}
+            disabled={Boolean(busyId) || reviewBusy}
             onClick={() => setActiveTab("reports")}
           >
             Жалобы
@@ -127,6 +138,7 @@ export function AdminPanel({ close }: { close: () => void }) {
           <button
             type="button"
             aria-pressed={activeTab === "reviews"}
+            disabled={Boolean(busyId) || reviewBusy}
             onClick={() => setActiveTab("reviews")}
           >
             Отзывы
@@ -135,7 +147,7 @@ export function AdminPanel({ close }: { close: () => void }) {
 
         {activeTab === "reviews" ? (
           <div>
-            <EventReviewModeration />
+            <EventReviewModeration onBusyChange={setReviewBusy} />
           </div>
         ) : (
         <div>
@@ -271,11 +283,11 @@ export function AdminPanel({ close }: { close: () => void }) {
               <nav className={styles.pagination} aria-label="Страницы очереди жалоб">
                 <p aria-live="polite">Показаны {firstItem}–{lastItem} из {total}</p>
                 <div>
-                  <button type="button" aria-label="Предыдущая страница" disabled={page <= 1 || loading} onClick={() => setPage(current => current - 1)}>
+                  <button type="button" aria-label="Предыдущая страница" disabled={page <= 1 || loading || Boolean(busyId)} onClick={() => setPage(current => current - 1)}>
                     <ChevronLeft aria-hidden="true" size={18} />
                   </button>
                   <span>Страница {page} из {pageCount}</span>
-                  <button type="button" aria-label="Следующая страница" disabled={page >= pageCount || loading} onClick={() => setPage(current => current + 1)}>
+                  <button type="button" aria-label="Следующая страница" disabled={page >= pageCount || loading || Boolean(busyId)} onClick={() => setPage(current => current + 1)}>
                     <ChevronRight aria-hidden="true" size={18} />
                   </button>
                 </div>

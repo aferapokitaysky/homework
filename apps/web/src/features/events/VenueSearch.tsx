@@ -21,6 +21,16 @@ export function VenueSearch({ value, onChange, onSelect }: VenueSearchProps) {
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  function changeQuery(value: string) {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setBusy(false);
+    setQuery(value);
+    setResults([]);
+    setStatus("");
+    setError("");
+  }
+
   async function submit() {
     if (busy) return;
 
@@ -47,6 +57,7 @@ export function VenueSearch({ value, onChange, onSelect }: VenueSearchProps) {
       setResults(suggestions);
       setStatus(suggestions.length ? `Найдено вариантов: ${suggestions.length}. Выберите адрес.` : "Адреса не найдены. Уточните запрос или отметьте место на карте.");
     } catch (cause) {
+      if (requestRef.current !== controller) return;
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Не удалось найти адрес.");
       else if (controller.signal.reason instanceof DOMException && controller.signal.reason.name === "TimeoutError") setError("Поиск занял слишком много времени. Попробуйте ещё раз.");
     } finally {
@@ -96,10 +107,7 @@ export function VenueSearch({ value, onChange, onSelect }: VenueSearchProps) {
               id="event-venue-search"
               value={query}
               onChange={(event) => {
-                setQuery(event.target.value);
-                setResults([]);
-                setStatus("");
-                setError("");
+                changeQuery(event.target.value);
               }}
               placeholder="Улица, номер дома, город"
               autoComplete="street-address"

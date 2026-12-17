@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MyReviewHistory } from "./MyReviewHistory";
 
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let root: Root | undefined;
@@ -65,7 +66,8 @@ describe("история личных отзывов", () => {
     expect(container?.textContent).toContain("Видно только вам");
     expect(container?.textContent).toContain("Событие: 4/5");
     expect(container?.textContent).toContain("Организатор: 5/5");
-    expect(container?.textContent).toContain("На модерации");
+    expect(container?.textContent).not.toContain("На модерации");
+    expect(container?.querySelector("h3 a")?.getAttribute("href")).toContain("/events/");
     expect(container?.textContent).toContain("Страница 1 из 2");
     await click('[aria-label="Следующая страница"]');
     await flush();
@@ -74,6 +76,24 @@ describe("история личных отзывов", () => {
     expect(container?.textContent).toContain("Личная запись");
     expect(container?.textContent).toContain("Страница 2 из 2");
     expect(container?.querySelector('[aria-label="Следующая страница"]')?.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("повторяет запрошенную страницу после ошибки перехода", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(pageResponse([makeReview("first", "Первая запись")], 1, 11))
+      .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+      .mockResolvedValueOnce(pageResponse([makeReview("last", "Последняя запись")], 2, 11));
+    vi.stubGlobal("fetch", fetchMock);
+    await mount();
+    await flush();
+    await click('[aria-label="Следующая страница"]');
+    await flush();
+    expect(container?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(container?.textContent).toContain("Первая запись");
+    await click('button:not([aria-label])');
+    await flush();
+    expect(fetchMock.mock.calls[2]?.[0]).toBe("/api/v1/me/reviews?page=2&pageSize=10");
+    expect(container?.textContent).toContain("Последняя запись");
   });
 });
 

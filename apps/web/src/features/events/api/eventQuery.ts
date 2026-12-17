@@ -7,6 +7,7 @@ export type EventQuery = {
   viewport: string;
   savedOnly: boolean;
   semantic?: boolean;
+  sort?: "earliest" | "latest";
   page: number;
   pageSize?: number;
 };
@@ -66,13 +67,14 @@ export function buildEventQuery(input: EventQuery): URLSearchParams {
   const params = new URLSearchParams();
   params.set("page", String(Math.max(1, Math.floor(input.page))));
   params.set("pageSize", String(Math.min(50, Math.max(1, Math.floor(input.pageSize ?? 20)))));
+  if (input.sort === "latest") params.set("sort", "latest");
   if (input.savedOnly) params.set("scope", "saved");
   if (input.category !== "Все события") params.set("category", categoryCode(input.category));
 
   const query = input.query.trim();
   if (query) {
     params.set("q", query);
-    if (input.semantic && query.length >= 3 && !input.savedOnly) params.set("semantic", "true");
+    if (input.semantic && input.sort !== "latest" && query.length >= 3 && !input.savedOnly) params.set("semantic", "true");
   }
 
   const bounds = localDayBounds(input.day);
@@ -100,8 +102,13 @@ export function parseEventPage<T>(payload: unknown, parseItems: (value: unknown)
     ? payload as Record<string, unknown>
     : {};
   const items = parseItems(payload);
-  const page = typeof record.page === "number" && record.page > 0 ? record.page : 1;
-  const pageSize = typeof record.pageSize === "number" && record.pageSize > 0 ? record.pageSize : items.length;
-  const total = typeof record.total === "number" && record.total >= 0 ? record.total : items.length;
+  const page = typeof record.page === "number" && Number.isSafeInteger(record.page) && record.page > 0 ? record.page : 1;
+  const pageSize = typeof record.pageSize === "number" && Number.isSafeInteger(record.pageSize) && record.pageSize > 0
+    ? record.pageSize : Math.max(1, items.length);
+  const total = typeof record.total === "number" && Number.isSafeInteger(record.total) && record.total >= 0 ? record.total : items.length;
   return { items, page, pageSize, total };
+}
+
+export function eventCatalogScope(savedOnly: boolean, userId?: string): string {
+  return savedOnly ? `saved:${userId ?? "guest"}` : "nearby";
 }

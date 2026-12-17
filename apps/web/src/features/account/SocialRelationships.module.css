@@ -1,7 +1,10 @@
 .section {
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line, #e1e6ec);
+  min-width: 0;
+  margin: 0;
+  padding: clamp(18px,2.8vw,26px);
+  border: 1px solid var(--line, #e1e6ec);
+  border-radius: 22px;
+  background: var(--paper, #EDECE5);
   color: var(--ink, #242821);
 }
 
@@ -10,7 +13,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .heading h3 {
@@ -30,10 +33,10 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  margin: 0 -2px 8px;
-  padding: 2px 2px 10px;
+  margin: 0 0 8px;
+  padding: 2px 0 10px;
   scrollbar-color: var(--line, #e1e6ec) transparent;
   scrollbar-width: thin;
 }
@@ -254,6 +257,27 @@
   text-align: center;
 }
 
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.emptyState img { width: min(30%, 100px); height: auto; flex: none; object-fit: contain; }
+.emptyState p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+@media (max-width: 620px) {
+  .section { padding: 16px; border-radius: 18px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; padding-right: 16px; }
+  .people li { gap: 10px; }
+}
+
 .error {
   display: flex;
   align-items: center;
@@ -341,3 +365,18 @@
 .people li { transition:background-color 160ms ease; }
 .people li:hover { background:color-mix(in srgb,var(--lavender, #b9b4e7) 12%,transparent); }
 @media (prefers-reduced-motion: reduce) { .people li { transition:none; } }
+
+.section { background:var(--surface); }
+.heading h3 { font-size:24px; }
+.tabs { gap:7px; padding:4px 0 14px; }
+.tabs button { border-radius:12px; }
+.people { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:10px; max-height:none; overflow:visible; padding:0; }
+.people li { display:grid; align-content:start; justify-content:stretch; gap:12px; min-width:0; padding:14px; border:1px solid var(--line); border-radius:16px; background:var(--paper); }
+.profileLink { white-space:normal; overflow-wrap:anywhere; }
+.actions { justify-content:flex-start; }
+.emptyState { min-height:110px; justify-content:flex-start; padding:18px; }
+@media(max-width:620px) {
+  .tabs { flex-wrap:wrap; overflow:visible; margin-inline:0; padding-inline:0; }
+  .tabs button { min-height:38px; padding-inline:9px; font-size:12px; }
+  .actions { padding-left:0; }
+}

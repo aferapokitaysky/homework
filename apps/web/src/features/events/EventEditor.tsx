@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 import { CalendarDays, MapPin, NotebookPen, Save } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useLayoutEffect, useId, useRef, useState, type FormEvent } from "react";
 import { categories, categoryCode, normalizeEvent, type LocalEvent } from "@/lib/events";
 import { errorText, request } from "@/lib/http";
 import { Dialog } from "../Dialog";
@@ -8,6 +8,8 @@ import { prepareEventPayload } from "./eventForm";
 import { VenueSearch } from "./VenueSearch";
 import { toEventLocation } from "./photonSearch";
 import styles from "./EventEditor.module.css";
+import { EventCoverEditor } from "./EventCoverEditor";
+import { EventGallery } from "./EventGallery";
 
 const Picker = dynamic(() => import("./EventMap").then((module) => module.EventMap), { ssr: false });
 
@@ -22,12 +24,21 @@ type EventEditorProps = {
   event?: LocalEvent;
   save: (event: LocalEvent) => void;
   close: () => void;
+  onCoverChange?: (eventId: string, url: string | undefined) => void;
 };
 
-export function EventEditor({ event, save, close }: EventEditorProps) {
+export function EventEditor({ event, save, close, onCoverChange }: EventEditorProps) {
   const formId = useId();
   const [busy, setBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState("");
+  const alreadyStarted = Boolean(event?.startsAt && Date.parse(event.startsAt) <= Date.now());
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
   const [point, setPoint] = useState<[number, number] | null>(event ? [event.longitude, event.latitude] : null);
   const [mapCenterVersion, setMapCenterVersion] = useState(0);
   const [venue, setVenue] = useState(event?.venue === "Место уточняется" ? "" : event?.venue ?? "");
@@ -39,7 +50,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
 
   async function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    if (busy) return;
+    if (submitting.current) return;
 
     const values = new FormData(formEvent.currentTarget);
     const value = (name: string) => String(values.get(name) ?? "");
@@ -52,12 +63,14 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
       endsAt: value("endsAt"),
       capacity: value("capacity"),
       venue,
-    }, point, coordinates, manual);
+    }, point, coordinates, manual, Date.now(),
+    event?.startsAt && value("startsAt") === localTime(event.startsAt) ? event.startsAt : undefined);
     if (!prepared.payload) {
       setError(prepared.error);
       return;
     }
 
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -68,6 +81,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
     } catch (cause) {
       setError(errorText(cause));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -85,9 +99,9 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
   }
 
   return (
-    <Dialog title={event ? "Изменить событие" : "Создать событие"} close={close}>
+    <Dialog title={event ? "Изменить событие" : "Создать событие"} close={close} closeDisabled={busy || coverBusy || galleryBusy}>
       <div className={styles.editor}>
-        <form id={formId} className={styles.fields} onSubmit={submit} onChange={() => {
+        <form id={formId} className={styles.fields} inert={busy || coverBusy || galleryBusy} aria-busy={busy} onSubmit={submit} onChange={() => {
           if (error) setError("");
         }}>
           <section className={styles.group}>
@@ -119,7 +133,8 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
             <h3><CalendarDays size={18} aria-hidden="true" />Время и число участников</h3>
             <div className={styles.pair}>
               <label htmlFor="event-start">Начало
-                <input id="event-start" type="datetime-local" name="startsAt" defaultValue={localTime(event?.startsAt)} required />
+                <input id="event-start" type="datetime-local" name="startsAt" defaultValue={localTime(event?.startsAt)} readOnly={alreadyStarted} required />
+                {alreadyStarted && <small>Событие уже началось. Время начала изменить нельзя.</small>}
               </label>
               <label htmlFor="event-end">Окончание
                 <input id="event-end" type="datetime-local" name="endsAt" defaultValue={localTime(event?.endsAt)} required />
@@ -132,7 +147,7 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
           </section>
         </form>
 
-        <section className={styles.group} aria-label="Место на карте">
+        <section className={styles.group} aria-label="Место на карте" inert={busy}>
           <h3><MapPin size={18} aria-hidden="true" />Где встречаемся</h3>
           <VenueSearch
             value={venue}
@@ -178,9 +193,9 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
                     events={[]}
                     selectedId={null}
                     onSelect={() => undefined}
-                    onBoundsChange={() => undefined}
                     onUnavailable={() => setManual(true)}
                     onPick={(nextPoint) => {
+                      setError("");
                       setPoint(nextPoint);
                       setCoordinates({ latitude: String(nextPoint[1]), longitude: String(nextPoint[0]) });
                     }}
@@ -194,8 +209,11 @@ export function EventEditor({ event, save, close }: EventEditorProps) {
           <small>Точность позиции на карте зависит от настроек приватности события.</small>
         </section>
 
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" form={formId} type="submit" disabled={busy}>
+        {event && <EventCoverEditor eventId={event.id} coverUrl={event.coverUrl} onBusyChange={setCoverBusy}
+          onChange={url => onCoverChange?.(event.id, url)} disabled={busy || galleryBusy} />}
+        {event && <EventGallery eventId={event.id} editable disabled={busy || coverBusy} onBusyChange={setGalleryBusy} />}
+        {error && <p ref={errorRef} className="error" role="alert" tabIndex={-1}>{error}</p>}
+        <button className="primary" form={formId} type="submit" disabled={busy || coverBusy || galleryBusy}>
           <Save size={17} aria-hidden="true" />
           {busy ? "Сохраняем…" : event ? "Сохранить изменения" : "Опубликовать событие"}
         </button>

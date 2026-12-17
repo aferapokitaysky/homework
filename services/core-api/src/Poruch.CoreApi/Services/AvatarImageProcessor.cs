@@ -22,7 +22,13 @@ public sealed class AvatarImageProcessor
         ResourceLimits.Time = 10;
     }
 
-    public async Task<byte[]> ProcessAsync(Stream input, CancellationToken cancellationToken)
+    public Task<byte[]> ProcessAsync(Stream input, CancellationToken cancellationToken) =>
+        ProcessAsync(input, 512, cancellationToken);
+
+    public Task<byte[]> ProcessCoverAsync(Stream input, CancellationToken cancellationToken) =>
+        ProcessAsync(input, 1600, cancellationToken);
+
+    private async Task<byte[]> ProcessAsync(Stream input, uint maxSize, CancellationToken cancellationToken)
     {
         await DecodeSlots.WaitAsync(cancellationToken);
         try
@@ -37,7 +43,7 @@ public sealed class AvatarImageProcessor
                 await source.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             }
 
-            return await Task.Run(() => Process(source.ToArray()), cancellationToken);
+            return await Task.Run(() => Process(source.ToArray(), maxSize), cancellationToken);
         }
         finally
         {
@@ -45,7 +51,7 @@ public sealed class AvatarImageProcessor
         }
     }
 
-    private static byte[] Process(byte[] source)
+    private static byte[] Process(byte[] source, uint maxSize)
     {
         try
         {
@@ -63,7 +69,7 @@ public sealed class AvatarImageProcessor
                 FrameCount = 1
             });
             image.AutoOrient();
-            image.Resize(new MagickGeometry(512, 512) { IgnoreAspectRatio = false });
+            image.Resize(new MagickGeometry(maxSize, maxSize) { IgnoreAspectRatio = false, Greater = maxSize > 512 });
             image.Strip();
             image.Format = MagickFormat.WebP;
             image.Quality = 82;

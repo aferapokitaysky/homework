@@ -5,8 +5,10 @@ import type { CSSProperties } from "react";
 import { PublicEventMap } from "@/features/events/PublicEventMap";
 import { PublicEventParticipation } from "@/features/events/PublicEventParticipation";
 import { PublicEventShare } from "@/features/events/PublicEventShare";
+import { EventGallery } from "@/features/events/EventGallery";
+import { MapDirections } from "@/features/events/MapDirections";
 import { eventIdFromSlug, eventPath, isCanonicalEventSlug, parsePublicEvent, parsePublicEventReviews, type PublicEventReview, type PublicEventReviewsPage } from "@/features/events/publicEvent";
-import { getDirectionsUrl, getEventStatus } from "@/features/events/eventPresentation";
+import { getEventStatus } from "@/features/events/eventPresentation";
 import { formatEventDate } from "@/lib/events";
 import { serverSiteUrl } from "@/lib/siteUrl";
 import styles from "@/features/events/PublicEventPage.module.css";
@@ -136,8 +138,6 @@ export default async function PublicEventPage({ params }: PageProps) {
       completed: styles.statusDone,
     }[eventStatus.status]
     : styles.statusUnknown;
-  const googleMapsUrl = getDirectionsUrl(event, "google");
-  const appleMapsUrl = getDirectionsUrl(event, "apple");
 
   return (
     <main className={styles.page}>
@@ -168,6 +168,7 @@ export default async function PublicEventPage({ params }: PageProps) {
               {event.description && <p className={styles.description}>{event.description}</p>}
             </header>
 
+            <EventGallery eventId={event.id} />
             <dl className={styles.facts}>
               <div className={styles.fact}>
                 <dt>Дата и время</dt>
@@ -187,10 +188,7 @@ export default async function PublicEventPage({ params }: PageProps) {
               <strong>{event.venue}</strong>
             </div>
             <p>Откройте маршрут в приложении карт.</p>
-            <div className={styles.mapActions}>
-              {googleMapsUrl && <a className={`${styles.button} ${styles.buttonPrimary}`} href={googleMapsUrl} target="_blank" rel="noopener noreferrer">Маршрут в Google Maps</a>}
-              {appleMapsUrl && <a className={styles.button} href={appleMapsUrl} target="_blank" rel="noopener noreferrer">Apple Maps</a>}
-            </div>
+            <MapDirections event={event} />
           </section>
 
           <aside className={styles.side}>

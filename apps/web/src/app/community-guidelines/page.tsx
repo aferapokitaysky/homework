@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function CommunityGuidelinesPage() {
-  return <LegalPage document={communityDocument}><SupportContact /></LegalPage>;
+  return <LegalPage path="/community-guidelines" document={communityDocument}><SupportContact /></LegalPage>;
 }

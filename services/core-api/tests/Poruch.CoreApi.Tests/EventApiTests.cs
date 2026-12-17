@@ -76,6 +76,70 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task StartedEventsCanBeEditedWithoutMovingTheirStartIntoThePast()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "started-event-owner");
+        var eventId = await CreateEvent(organizer, "Started event", "music", "Public", null);
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var item = await db.Events.SingleAsync(x => x.Id == eventId);
+            item.StartsAt = now.AddHours(-1);
+            item.EndsAt = now.AddHours(1);
+            await db.SaveChangesAsync();
+        }
+        var csrf = await GetCsrfToken(organizer);
+        using var edit = await PatchJson(organizer, $"/api/v1/events/{eventId}", new { title = "Updated live event" }, csrf);
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+        using var moved = await PatchJson(organizer, $"/api/v1/events/{eventId}", new { startsAt = now.AddHours(-2) }, csrf);
+        Assert.Equal(HttpStatusCode.BadRequest, moved.StatusCode);
+        using var ended = await PatchJson(organizer, $"/api/v1/events/{eventId}", new { endsAt = now.AddMinutes(-1) }, csrf);
+        Assert.Equal(HttpStatusCode.BadRequest, ended.StatusCode);
+    }
+
+    [Fact]
+    public async Task SearchTreatsSqlWildcardsAsLiteralText()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "literal-search-owner");
+        var startsAt = DateTimeOffset.UtcNow.AddDays(3);
+        var matchingId = await CreateEvent(organizer, "100%_jazz", "music", "Public", null, startsAt);
+        await CreateEvent(organizer, "100xxjazz", "music", "Public", null, startsAt);
+        semanticSearchHandler.Score = 0.2;
+
+        foreach (var suffix in new[] { "", "&semantic=true" })
+        {
+            using var response = await organizer.GetAsync("/api/v1/events?q=100%25_jazz" + suffix);
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(matchingId, Assert.Single(json.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        }
+    }
+
+    [Fact]
+    public async Task SemanticSearchRejectsLowSimilarityAndKeepsExactMatches()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "semantic-threshold-owner");
+        var startsAt = DateTimeOffset.UtcNow.AddDays(3);
+        var matchingId = await CreateEvent(organizer, "Quiet jazz", "music", "Public", null, startsAt);
+        await CreateEvent(organizer, "Football practice", "sport", "Public", null, startsAt);
+        semanticSearchHandler.Score = 0.2;
+
+        using var unrelated = await organizer.GetAsync("/api/v1/events?q=zzzznosuchevent999&semantic=true");
+        unrelated.EnsureSuccessStatusCode();
+        using var unrelatedJson = JsonDocument.Parse(await unrelated.Content.ReadAsStringAsync());
+        Assert.Empty(unrelatedJson.RootElement.GetProperty("items").EnumerateArray());
+
+        using var exact = await organizer.GetAsync("/api/v1/events?q=Quiet%20jazz&semantic=true");
+        exact.EnsureSuccessStatusCode();
+        using var exactJson = JsonDocument.Parse(await exact.Content.ReadAsStringAsync());
+        Assert.Equal(matchingId, Assert.Single(exactJson.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task SemanticSearchSendsOnlyPublicEventsWithinTimeAndMapFilters()
     {
         using var organizer = CreateClient();
@@ -331,11 +395,15 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         var approved = Assert.Single(messages, item => item.AggregateId == approvedRequestId);
         Assert.Equal("membership.approved", approved.EventType);
         Assert.Equal(approvedUserId, approved.RecipientUserId);
+        using var approvedPayload = JsonDocument.Parse(approved.Payload!);
+        Assert.Equal(approvedEventId, approvedPayload.RootElement.GetProperty("eventId").GetGuid());
         Assert.Null(approved.PublishedAt);
 
         var rejected = Assert.Single(messages, item => item.AggregateId == rejectedRequestId);
         Assert.Equal("membership.rejected", rejected.EventType);
         Assert.Equal(rejectedUserId, rejected.RecipientUserId);
+        using var rejectedPayload = JsonDocument.Parse(rejected.Payload!);
+        Assert.Equal(rejectedEventId, rejectedPayload.RootElement.GetProperty("eventId").GetGuid());
         Assert.Null(rejected.PublishedAt);
     }
 
@@ -399,6 +467,15 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
         using var moderationResponse = await PatchJson(organizer,
             $"/api/v1/participation-requests/{requestId}", new { status = "Approved" }, csrf);
         Assert.Equal(HttpStatusCode.OK, moderationResponse.StatusCode);
+
+        using var pendingResponse = await organizer.GetAsync(
+            $"/api/v1/events/{eventId}/participation-requests?page=1&pageSize=1&pendingOnly=true");
+        Assert.Equal(HttpStatusCode.OK, pendingResponse.StatusCode);
+        using var pendingJson = JsonDocument.Parse(await pendingResponse.Content.ReadAsStringAsync());
+        Assert.Equal(1, pendingJson.RootElement.GetProperty("total").GetInt32());
+        var pending = Assert.Single(pendingJson.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(secondParticipantId, pending.GetProperty("userId").GetGuid());
+        Assert.Equal("Pending", pending.GetProperty("status").GetString());
 
         using var participantEventResponse = await participant.GetAsync($"/api/v1/events/{eventId}");
         Assert.Equal(HttpStatusCode.OK, participantEventResponse.StatusCode);
@@ -636,6 +713,25 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
 
         using var missingToken = await Delete(participant, $"/api/v1/participation-requests/{requestId}");
         Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+    }
+
+    [Fact]
+    public async Task EventSortingAppliesBeforePaginationAndRejectsInvalidOptions()
+    {
+        using var organizer = CreateClient();
+        await Register(organizer, "sort-owner");
+        var start = DateTimeOffset.UtcNow.AddDays(5);
+        var early = await CreateEvent(organizer, "Sort early", "music", "Public", null, start);
+        var late = await CreateEvent(organizer, "Sort late", "music", "Public", null, start.AddDays(1));
+        using var response = await organizer.GetAsync("/api/v1/events?q=Sort&pageSize=1&sort=latest");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(late, Assert.Single(json.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var second = await organizer.GetAsync("/api/v1/events?q=Sort&pageSize=1&sort=latest&page=2");
+        using var secondJson = JsonDocument.Parse(await second.Content.ReadAsStringAsync());
+        Assert.Equal(early, Assert.Single(secondJson.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var invalid = await organizer.GetAsync("/api/v1/events?sort=invalid");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
     [Fact]
@@ -1002,6 +1098,7 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
     private sealed class SemanticSearchHandler : HttpMessageHandler
     {
         public string? RequestBody { get; private set; }
+        public double Score { get; set; } = 0.9;
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -1012,7 +1109,7 @@ public sealed class EventApiTests : IClassFixture<PostgresFixture>, IDisposable
             using var body = JsonDocument.Parse(RequestBody);
             var matches = body.RootElement.GetProperty("candidateEventIds")
                 .EnumerateArray()
-                .Select(value => new { eventId = value.GetGuid(), score = 0.9 })
+                .Select(value => new { eventId = value.GetGuid(), score = Score })
                 .ToArray();
             return new HttpResponseMessage(HttpStatusCode.OK)
             {

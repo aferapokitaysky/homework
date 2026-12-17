@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText, request, RequestError } from "@/lib/http";
 import {
   parseParticipationRequestPage,
@@ -25,41 +25,50 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const moderationPending = useRef(false);
 
-  const loadRequests = useCallback(async (signal?: AbortSignal) => {
+  const loadRequests = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoading(true);
     setError(null);
     try {
       const response = await request<unknown>(
-        `/events/${encodeURIComponent(eventId)}/participation-requests?page=${page}&pageSize=${pageSize}`,
+        `/events/${encodeURIComponent(eventId)}/participation-requests?page=${page}&pageSize=${pageSize}&pendingOnly=true`,
         "GET",
         undefined,
-        signal,
+        controller.signal,
       );
+      if (controller.signal.aborted) return;
       const result = parseParticipationRequestPage(response);
-      setItems(result.items.filter((item) => item.status === "Pending"));
+      setItems(result.items);
       setTotal(result.total);
     } catch (cause) {
-      if (signal?.aborted) return;
+      if (controller.signal.aborted) return;
       setError(errorText(cause));
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [eventId, page]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void loadRequests(controller.signal);
-    return () => controller.abort();
+    void loadRequests();
+    return () => requestRef.current?.abort();
   }, [loadRequests]);
 
   const moderate = async (item: ParticipationRequest, status: "Approved" | "Rejected") => {
+    if (moderationPending.current) return;
+    moderationPending.current = true;
     setBusyId(item.id);
     setActionError(null);
     setActionMessage(null);
     try {
       await request(`/participation-requests/${encodeURIComponent(item.id)}`, "PATCH", { status });
       setItems((current) => current.filter((requestItem) => requestItem.id !== item.id));
+      setTotal(current => Math.max(0, current - 1));
+      if (items.length === 1 && page > 1) setPage(current => current - 1);
       setActionMessage(status === "Approved"
         ? `Заявка от ${item.displayName} одобрена.`
         : `Заявка от ${item.displayName} отклонена.`);
@@ -70,6 +79,7 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
         void loadRequests();
       }
     } finally {
+      moderationPending.current = false;
       setBusyId(null);
     }
   };
@@ -99,7 +109,7 @@ export function ParticipationManagement({ eventId, attendees, onApproved }: Prop
         </div>
       ) : items.length === 0 ? (
         <div className={styles.emptyState}>
-          <p className={styles.emptyTitle}>{total > pageSize ? "На этой странице нет ожидающих заявок" : "Новых заявок нет"}</p>
+          <p className={styles.emptyTitle}>Новых заявок нет</p>
           <p className={styles.state}>Новые заявки появятся здесь.</p>
         </div>
       ) : (

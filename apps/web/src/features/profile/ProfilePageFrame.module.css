@@ -6,7 +6,7 @@
 }
 
 .header {
-  width: min(100%, 1120px);
+  width: min(100%, 1200px);
   min-height: 60px;
   display: flex;
   align-items: center;
@@ -16,12 +16,13 @@
   border-bottom: 1px solid var(--line);
 }
 
-.brand { color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -1.4px; text-decoration: none; }
-.brand span { color: var(--accent); }
-.back { min-height: 42px; display: inline-flex; align-items: center; padding: 0 15px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: #35403d; font-size: 14px; font-weight: 650; text-decoration: none; transition: border-color var(--duration-quick) ease, background-color var(--duration-quick) ease, transform var(--duration-quick) var(--ease-ui); }
-.back:hover { border-color: #c6b9a8; background: #f7f4ec; transform: translateY(-1px); }
+.brand { width: 154px; display: inline-flex; flex: none; text-decoration: none; }
+.brand img { width: 100%; height: auto; }
+.back { min-height: 50px; display: inline-flex; align-items: center; gap: 10px; padding: 4px 15px 4px 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; transition: border-color var(--duration-quick) ease, background-color var(--duration-quick) ease, transform var(--duration-quick) var(--ease-ui); }
+.back img { width: 44px; height: 38px; object-fit: contain; }
+.back:hover { border-color: var(--lime); background: color-mix(in srgb,var(--lime) 22%,var(--surface)); transform: translateY(-1px); }
 .back:focus-visible, .brand:focus-visible, .state button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 42%, transparent); outline-offset: 3px; }
-.content { width: min(100%, 980px); display: grid; gap: 26px; margin: 46px auto 0; }
+.content { width: min(100%, 1160px); display: grid; gap: 28px; margin: 42px auto 0; }
 .intro { display: grid; gap: 8px; }
 .intro > p { margin: 0; color: var(--accent-hover); font-size: 11px; font-weight: 750; letter-spacing: .12em; }
 .intro h1 { margin: 0; color: var(--ink); font-size: clamp(30px, 5vw, 44px); letter-spacing: -1.7px; line-height: 1.08; }
@@ -37,6 +38,9 @@
 @media (max-width: 600px) {
   .page { padding: 14px 14px 40px; }
   .header { min-height: 54px; padding-bottom: 12px; }
+  .brand { width: 126px; }
+  .back { min-height: 44px; gap: 6px; padding-right: 11px; font-size: 13px; }
+  .back img { width: 36px; height: 32px; }
   .content { gap: 20px; margin-top: 30px; }
   .intro h1 { letter-spacing: -1px; }
   .state { min-height: 200px; border-radius: 17px; }

@@ -33,4 +33,13 @@ describe("состояния выдачи на карте", () => {
     expect(html).toContain('role="status"');
     expect(html).toContain("Сбросить фильтры");
   });
+
+  it("выделяет отдельную разметку для сообщения с иллюстрацией", () => {
+    const html = renderToStaticMarkup(<DiscoveryState title="Нет событий" message="Измените фильтры."
+      actionLabel="Сбросить" onAction={vi.fn()} onDismiss={vi.fn()}
+      illustration={{ src: "/brand/mascots/cutouts/atlas-04/friends-hug.png", width: 247, height: 196 }} />);
+    expect(html).toContain('class="discovery-state discovery-state--illustrated"');
+    expect(html).toContain('aria-label="Закрыть сообщение"');
+    expect(html).toContain('class="discovery-state-art"');
+  });
 });

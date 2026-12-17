@@ -1,0 +1,999 @@
+{
+  "preservedOriginals": true,
+  "atlases": [
+    {
+      "id": "01",
+      "source": "/brand/mascots/atlas/mascots-atlas-01.png",
+      "sourceSize": [
+        1536,
+        1024
+      ],
+      "sprites": [
+        {
+          "name": "scene-01-01",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-01.png",
+          "width": 207,
+          "height": 197
+        },
+        {
+          "name": "scene-01-02",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-02.png",
+          "width": 173,
+          "height": 197
+        },
+        {
+          "name": "scene-01-03",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-03.png",
+          "width": 166,
+          "height": 197
+        },
+        {
+          "name": "scene-01-04",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-04.png",
+          "width": 169,
+          "height": 197
+        },
+        {
+          "name": "scene-01-05",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-05.png",
+          "width": 165,
+          "height": 197
+        },
+        {
+          "name": "scene-01-06",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-06.png",
+          "width": 165,
+          "height": 197
+        },
+        {
+          "name": "scene-01-07",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-07.png",
+          "width": 175,
+          "height": 197
+        },
+        {
+          "name": "scene-01-08",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-08.png",
+          "width": 165,
+          "height": 197
+        },
+        {
+          "name": "scene-01-09",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-09.png",
+          "width": 170,
+          "height": 197
+        },
+        {
+          "name": "scene-01-10",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-01-10.png",
+          "width": 181,
+          "height": 197
+        },
+        {
+          "name": "scene-02-01",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-01.png",
+          "width": 200,
+          "height": 161
+        },
+        {
+          "name": "scene-02-02",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-02.png",
+          "width": 173,
+          "height": 161
+        },
+        {
+          "name": "scene-02-03",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-03.png",
+          "width": 165,
+          "height": 161
+        },
+        {
+          "name": "scene-02-04",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-04.png",
+          "width": 157,
+          "height": 161
+        },
+        {
+          "name": "scene-02-05",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-05.png",
+          "width": 185,
+          "height": 161
+        },
+        {
+          "name": "scene-02-06",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-06.png",
+          "width": 170,
+          "height": 161
+        },
+        {
+          "name": "scene-02-07",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-07.png",
+          "width": 165,
+          "height": 161
+        },
+        {
+          "name": "scene-02-08",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-08.png",
+          "width": 165,
+          "height": 161
+        },
+        {
+          "name": "scene-02-09",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-09.png",
+          "width": 165,
+          "height": 161
+        },
+        {
+          "name": "scene-02-10",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-02-10.png",
+          "width": 191,
+          "height": 161
+        },
+        {
+          "name": "scene-03-01",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-03-01.png",
+          "width": 290,
+          "height": 172
+        },
+        {
+          "name": "scene-03-02",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-03-02.png",
+          "width": 220,
+          "height": 172
+        },
+        {
+          "name": "scene-03-03",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-03-03.png",
+          "width": 220,
+          "height": 172
+        },
+        {
+          "name": "scene-03-04",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-03-04.png",
+          "width": 225,
+          "height": 172
+        },
+        {
+          "name": "scene-03-05",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-03-05.png",
+          "width": 230,
+          "height": 172
+        },
+        {
+          "name": "scene-03-06",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-03-06.png",
+          "width": 225,
+          "height": 172
+        },
+        {
+          "name": "scene-03-07",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-03-07.png",
+          "width": 266,
+          "height": 172
+        },
+        {
+          "name": "scene-04-01",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-01.png",
+          "width": 232,
+          "height": 160
+        },
+        {
+          "name": "scene-04-02",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-02.png",
+          "width": 203,
+          "height": 160
+        },
+        {
+          "name": "scene-04-03",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-03.png",
+          "width": 203,
+          "height": 160
+        },
+        {
+          "name": "scene-04-04",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-04.png",
+          "width": 212,
+          "height": 160
+        },
+        {
+          "name": "scene-04-05",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-05.png",
+          "width": 200,
+          "height": 160
+        },
+        {
+          "name": "scene-04-06",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-06.png",
+          "width": 220,
+          "height": 160
+        },
+        {
+          "name": "scene-04-07",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-07.png",
+          "width": 200,
+          "height": 160
+        },
+        {
+          "name": "scene-04-08",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-04-08.png",
+          "width": 226,
+          "height": 160
+        },
+        {
+          "name": "scene-05-01",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-01.png",
+          "width": 225,
+          "height": 152
+        },
+        {
+          "name": "scene-05-02",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-02.png",
+          "width": 200,
+          "height": 152
+        },
+        {
+          "name": "scene-05-03",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-03.png",
+          "width": 207,
+          "height": 152
+        },
+        {
+          "name": "scene-05-04",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-04.png",
+          "width": 198,
+          "height": 152
+        },
+        {
+          "name": "scene-05-05",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-05.png",
+          "width": 210,
+          "height": 152
+        },
+        {
+          "name": "scene-05-06",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-06.png",
+          "width": 220,
+          "height": 152
+        },
+        {
+          "name": "scene-05-07",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-07.png",
+          "width": 230,
+          "height": 152
+        },
+        {
+          "name": "scene-05-08",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-05-08.png",
+          "width": 206,
+          "height": 152
+        },
+        {
+          "name": "scene-06-01",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-01.png",
+          "width": 190,
+          "height": 154
+        },
+        {
+          "name": "scene-06-02",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-02.png",
+          "width": 165,
+          "height": 154
+        },
+        {
+          "name": "scene-06-03",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-03.png",
+          "width": 155,
+          "height": 154
+        },
+        {
+          "name": "scene-06-04",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-04.png",
+          "width": 160,
+          "height": 154
+        },
+        {
+          "name": "scene-06-05",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-05.png",
+          "width": 175,
+          "height": 154
+        },
+        {
+          "name": "scene-06-06",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-06.png",
+          "width": 165,
+          "height": 154
+        },
+        {
+          "name": "scene-06-07",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-07.png",
+          "width": 180,
+          "height": 154
+        },
+        {
+          "name": "scene-06-08",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-08.png",
+          "width": 170,
+          "height": 154
+        },
+        {
+          "name": "scene-06-09",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-09.png",
+          "width": 180,
+          "height": 154
+        },
+        {
+          "name": "scene-06-10",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-06-10.png",
+          "width": 196,
+          "height": 154
+        },
+        {
+          "name": "scene-07-01",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-01.png",
+          "width": 192,
+          "height": 168
+        },
+        {
+          "name": "scene-07-02",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-02.png",
+          "width": 168,
+          "height": 168
+        },
+        {
+          "name": "scene-07-03",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-03.png",
+          "width": 168,
+          "height": 168
+        },
+        {
+          "name": "scene-07-04",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-04.png",
+          "width": 162,
+          "height": 168
+        },
+        {
+          "name": "scene-07-05",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-05.png",
+          "width": 165,
+          "height": 168
+        },
+        {
+          "name": "scene-07-06",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-06.png",
+          "width": 170,
+          "height": 168
+        },
+        {
+          "name": "scene-07-07",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-07.png",
+          "width": 165,
+          "height": 168
+        },
+        {
+          "name": "scene-07-08",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-08.png",
+          "width": 160,
+          "height": 168
+        },
+        {
+          "name": "scene-07-09",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-09.png",
+          "width": 180,
+          "height": 168
+        },
+        {
+          "name": "scene-07-10",
+          "src": "/brand/mascots/cutouts/atlas-01/scene-07-10.png",
+          "width": 206,
+          "height": 168
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "source": "/brand/mascots/atlas/mascots-atlas-02.png",
+      "sourceSize": [
+        1536,
+        1024
+      ],
+      "sprites": [
+        {
+          "name": "scene-01-01",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-01-01.png",
+          "width": 415,
+          "height": 269
+        },
+        {
+          "name": "scene-01-02",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-01-02.png",
+          "width": 300,
+          "height": 269
+        },
+        {
+          "name": "scene-01-03",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-01-03.png",
+          "width": 260,
+          "height": 269
+        },
+        {
+          "name": "scene-01-04",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-01-04.png",
+          "width": 295,
+          "height": 269
+        },
+        {
+          "name": "scene-01-05",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-01-05.png",
+          "width": 366,
+          "height": 269
+        },
+        {
+          "name": "scene-02-01",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-02-01.png",
+          "width": 300,
+          "height": 233
+        },
+        {
+          "name": "scene-02-02",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-02-02.png",
+          "width": 215,
+          "height": 233
+        },
+        {
+          "name": "scene-02-03",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-02-03.png",
+          "width": 220,
+          "height": 233
+        },
+        {
+          "name": "scene-02-04",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-02-04.png",
+          "width": 205,
+          "height": 233
+        },
+        {
+          "name": "scene-02-05",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-02-05.png",
+          "width": 230,
+          "height": 233
+        },
+        {
+          "name": "scene-02-06",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-02-06.png",
+          "width": 230,
+          "height": 233
+        },
+        {
+          "name": "scene-02-07",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-02-07.png",
+          "width": 276,
+          "height": 233
+        },
+        {
+          "name": "scene-03-01",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-03-01.png",
+          "width": 340,
+          "height": 228
+        },
+        {
+          "name": "scene-03-02",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-03-02.png",
+          "width": 300,
+          "height": 228
+        },
+        {
+          "name": "scene-03-03",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-03-03.png",
+          "width": 295,
+          "height": 228
+        },
+        {
+          "name": "scene-03-04",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-03-04.png",
+          "width": 315,
+          "height": 228
+        },
+        {
+          "name": "scene-03-05",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-03-05.png",
+          "width": 182,
+          "height": 228
+        },
+        {
+          "name": "scene-03-06",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-03-06.png",
+          "width": 224,
+          "height": 228
+        },
+        {
+          "name": "scene-04-01",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-04-01.png",
+          "width": 350,
+          "height": 230
+        },
+        {
+          "name": "scene-04-02",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-04-02.png",
+          "width": 290,
+          "height": 230
+        },
+        {
+          "name": "scene-04-03",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-04-03.png",
+          "width": 330,
+          "height": 230
+        },
+        {
+          "name": "scene-04-04",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-04-04.png",
+          "width": 300,
+          "height": 230
+        },
+        {
+          "name": "scene-04-05",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-04-05.png",
+          "width": 164,
+          "height": 230
+        },
+        {
+          "name": "scene-04-06",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-04-06.png",
+          "width": 222,
+          "height": 230
+        },
+        {
+          "name": "scene-05-01",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-01.png",
+          "width": 175,
+          "height": 164
+        },
+        {
+          "name": "scene-05-02",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-02.png",
+          "width": 157,
+          "height": 164
+        },
+        {
+          "name": "scene-05-03",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-03.png",
+          "width": 128,
+          "height": 164
+        },
+        {
+          "name": "scene-05-04",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-04.png",
+          "width": 137,
+          "height": 164
+        },
+        {
+          "name": "scene-05-05",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-05.png",
+          "width": 128,
+          "height": 164
+        },
+        {
+          "name": "scene-05-06",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-06.png",
+          "width": 165,
+          "height": 164
+        },
+        {
+          "name": "scene-05-07",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-07.png",
+          "width": 150,
+          "height": 164
+        },
+        {
+          "name": "scene-05-08",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-08.png",
+          "width": 153,
+          "height": 164
+        },
+        {
+          "name": "scene-05-09",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-09.png",
+          "width": 117,
+          "height": 164
+        },
+        {
+          "name": "scene-05-10",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-10.png",
+          "width": 143,
+          "height": 164
+        },
+        {
+          "name": "scene-05-11",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-11.png",
+          "width": 134,
+          "height": 164
+        },
+        {
+          "name": "scene-05-12",
+          "src": "/brand/mascots/cutouts/atlas-02/scene-05-12.png",
+          "width": 189,
+          "height": 164
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "source": "/brand/mascots/atlas/mascots-atlas-03.png",
+      "sourceSize": [
+        1122,
+        1402
+      ],
+      "sprites": [
+        {
+          "name": "lime-curious",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-curious.png",
+          "width": 195,
+          "height": 188
+        },
+        {
+          "name": "orange-curious",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-curious.png",
+          "width": 177,
+          "height": 172
+        },
+        {
+          "name": "lime-smile",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-smile.png",
+          "width": 195,
+          "height": 188
+        },
+        {
+          "name": "orange-smile",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-smile.png",
+          "width": 179,
+          "height": 173
+        },
+        {
+          "name": "lime-wave",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-wave.png",
+          "width": 202,
+          "height": 213
+        },
+        {
+          "name": "orange-wave",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-wave.png",
+          "width": 198,
+          "height": 215
+        },
+        {
+          "name": "lime-laugh",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-laugh.png",
+          "width": 213,
+          "height": 219
+        },
+        {
+          "name": "orange-laugh",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-laugh.png",
+          "width": 210,
+          "height": 218
+        },
+        {
+          "name": "lime-sleep",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-sleep.png",
+          "width": 208,
+          "height": 185
+        },
+        {
+          "name": "orange-sleep",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-sleep.png",
+          "width": 219,
+          "height": 185
+        },
+        {
+          "name": "lime-cool",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-cool.png",
+          "width": 199,
+          "height": 181
+        },
+        {
+          "name": "orange-cool",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-cool.png",
+          "width": 197,
+          "height": 182
+        },
+        {
+          "name": "lime-question",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-question.png",
+          "width": 188,
+          "height": 204
+        },
+        {
+          "name": "orange-question",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-question.png",
+          "width": 189,
+          "height": 204
+        },
+        {
+          "name": "friends-chat",
+          "src": "/brand/mascots/cutouts/atlas-03/friends-chat.png",
+          "width": 290,
+          "height": 214
+        },
+        {
+          "name": "lime-heart",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-heart.png",
+          "width": 178,
+          "height": 164
+        },
+        {
+          "name": "orange-heart",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-heart.png",
+          "width": 175,
+          "height": 161
+        },
+        {
+          "name": "lime-binoculars",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-binoculars.png",
+          "width": 216,
+          "height": 191
+        },
+        {
+          "name": "orange-magnifier",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-magnifier.png",
+          "width": 218,
+          "height": 189
+        },
+        {
+          "name": "lime-location",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-location.png",
+          "width": 222,
+          "height": 190
+        },
+        {
+          "name": "orange-calendar",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-calendar.png",
+          "width": 221,
+          "height": 166
+        },
+        {
+          "name": "lime-ticket",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-ticket.png",
+          "width": 208,
+          "height": 162
+        },
+        {
+          "name": "orange-megaphone",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-megaphone.png",
+          "width": 240,
+          "height": 181
+        },
+        {
+          "name": "lime-bell",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-bell.png",
+          "width": 200,
+          "height": 168
+        },
+        {
+          "name": "orange-mail",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-mail.png",
+          "width": 223,
+          "height": 173
+        },
+        {
+          "name": "lime-headphones",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-headphones.png",
+          "width": 202,
+          "height": 179
+        },
+        {
+          "name": "orange-popcorn",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-popcorn.png",
+          "width": 162,
+          "height": 148
+        },
+        {
+          "name": "lime-gamepad",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-gamepad.png",
+          "width": 200,
+          "height": 158
+        },
+        {
+          "name": "orange-laptop",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-laptop.png",
+          "width": 212,
+          "height": 163
+        },
+        {
+          "name": "lime-palette",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-palette.png",
+          "width": 217,
+          "height": 166
+        },
+        {
+          "name": "orange-camera",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-camera.png",
+          "width": 205,
+          "height": 167
+        },
+        {
+          "name": "lime-clapperboard",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-clapperboard.png",
+          "width": 205,
+          "height": 160
+        },
+        {
+          "name": "orange-backpack",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-backpack.png",
+          "width": 188,
+          "height": 142
+        },
+        {
+          "name": "lime-trophy",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-trophy.png",
+          "width": 213,
+          "height": 170
+        },
+        {
+          "name": "orange-trophy",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-trophy.png",
+          "width": 210,
+          "height": 169
+        },
+        {
+          "name": "lime-flag",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-flag.png",
+          "width": 197,
+          "height": 163
+        },
+        {
+          "name": "orange-flag",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-flag.png",
+          "width": 159,
+          "height": 146
+        },
+        {
+          "name": "lime-pause",
+          "src": "/brand/mascots/cutouts/atlas-03/lime-pause.png",
+          "width": 197,
+          "height": 156
+        },
+        {
+          "name": "orange-pause",
+          "src": "/brand/mascots/cutouts/atlas-03/orange-pause.png",
+          "width": 212,
+          "height": 159
+        },
+        {
+          "name": "friends-cheer",
+          "src": "/brand/mascots/cutouts/atlas-03/friends-cheer.png",
+          "width": 274,
+          "height": 173
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "source": "/brand/mascots/atlas/mascots-atlas-04.png",
+      "sourceSize": [
+        1122,
+        1402
+      ],
+      "sprites": [
+        {
+          "name": "friends-greeting",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-greeting.png",
+          "width": 323,
+          "height": 250
+        },
+        {
+          "name": "friends-dance",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-dance.png",
+          "width": 270,
+          "height": 218
+        },
+        {
+          "name": "friends-hug",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-hug.png",
+          "width": 247,
+          "height": 196
+        },
+        {
+          "name": "friends-running",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-running.png",
+          "width": 297,
+          "height": 181
+        },
+        {
+          "name": "friends-celebrate",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-celebrate.png",
+          "width": 292,
+          "height": 226
+        },
+        {
+          "name": "friends-map",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-map.png",
+          "width": 260,
+          "height": 227
+        },
+        {
+          "name": "friends-find-place",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-find-place.png",
+          "width": 309,
+          "height": 243
+        },
+        {
+          "name": "friends-laptop",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-laptop.png",
+          "width": 290,
+          "height": 242
+        },
+        {
+          "name": "friends-music",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-music.png",
+          "width": 276,
+          "height": 219
+        },
+        {
+          "name": "friends-dream",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-dream.png",
+          "width": 282,
+          "height": 231
+        },
+        {
+          "name": "friends-work",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-work.png",
+          "width": 277,
+          "height": 219
+        },
+        {
+          "name": "friends-drinks",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-drinks.png",
+          "width": 296,
+          "height": 221
+        },
+        {
+          "name": "friends-movie",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-movie.png",
+          "width": 282,
+          "height": 214
+        },
+        {
+          "name": "friends-photo",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-photo.png",
+          "width": 284,
+          "height": 215
+        },
+        {
+          "name": "friends-city",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-city.png",
+          "width": 305,
+          "height": 233
+        },
+        {
+          "name": "friends-camp",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-camp.png",
+          "width": 312,
+          "height": 222
+        },
+        {
+          "name": "friends-travel",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-travel.png",
+          "width": 313,
+          "height": 235
+        },
+        {
+          "name": "friends-night",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-night.png",
+          "width": 265,
+          "height": 223
+        },
+        {
+          "name": "friends-party",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-party.png",
+          "width": 314,
+          "height": 233
+        },
+        {
+          "name": "friends-avatar",
+          "src": "/brand/mascots/cutouts/atlas-04/friends-avatar.png",
+          "width": 254,
+          "height": 251
+        }
+      ]
+    }
+  ]
+}

@@ -36,11 +36,9 @@ export function PublicEventMap({ event }: { event: LocalEvent }) {
         mapLabel={`Карта места встречи: ${event.venue}`}
         mapDescription="На карте отмечено место события. Перемещать карту можно клавишами со стрелками."
         onSelect={() => undefined}
-        onBoundsChange={() => undefined}
         onUnavailable={() => setUnavailable(true)}
         center={center}
       />
-      <span className={styles.attribution}>© OpenStreetMap · OpenFreeMap</span>
     </div>
   );
 }

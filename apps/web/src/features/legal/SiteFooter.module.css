@@ -28,7 +28,23 @@ dialog.cookieDialog::backdrop { background: #24282194; backdrop-filter: blur(3px
   .alwaysOn, .unavailable { align-self: flex-start; }
 }
 
+@media (max-width: 640px) {
+  :global(body):has([data-document-page="true"]) .footer {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 420px) {
   .dialogContent { padding: 20px; }
   .dialogHeader { gap: 10px; }
+}
+
+.brand { display: inline-flex; width: 112px; }
+.brand img { width: 100%; height: auto; }
+
+@media (min-width: 641px) {
+  :global(body):has([data-document-page="true"]) .footer {
+    position: relative;
+    z-index: 31;
+  }
 }

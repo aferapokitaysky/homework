@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatedIllustration } from "../AnimatedIllustration";
 import { errorText } from "../../lib/http";
 import { EventReviewForm } from "./EventReviewForm";
 import { getPendingEventReviews, type PendingEventReview } from "./reviews";
@@ -11,8 +12,14 @@ export function PendingEventReviews({ refreshKey = 0 }: { refreshKey?: number })
   const [submittedEventIds, setSubmittedEventIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requestRef = useRef<AbortController | null>(null);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const load = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const { signal } = controller;
+    setLoading(true);
     setError("");
     try {
       const result = await getPendingEventReviews(signal);
@@ -28,28 +35,32 @@ export function PendingEventReviews({ refreshKey = 0 }: { refreshKey?: number })
   }, []);
 
   const markSubmitted = useCallback((eventId: string) => {
+    requestRef.current?.abort();
+    setLoading(false);
     setSubmittedEventIds((current) => new Set(current).add(eventId));
   }, []);
   const pendingCount = events.length - submittedEventIds.size;
 
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    void load(controller.signal);
-    return () => controller.abort();
+    void load();
+    return () => requestRef.current?.abort();
   }, [load, refreshKey]);
 
   return (
     <section className={styles.section} aria-labelledby="pending-reviews-title" aria-busy={loading}>
       <header className={styles.heading}>
-        <div><h2 id="pending-reviews-title">Отзывы о событиях</h2><p>Оценки события и организатора сохраняются отдельно. Осталось оценить: {pendingCount}.</p></div>
+        <div><h2 id="pending-reviews-title">Отзывы о событиях</h2><p>Оцените событие и организатора. Осталось: {pendingCount}.</p></div>
         {!loading && <button className={styles.refresh} type="button" onClick={() => { setLoading(true); void load(); }}>Обновить</button>}
       </header>
 
-      {loading ? <p className={styles.state} role="status">Загружаем события…</p>
-        : error ? <div className={styles.errorState}><p role="alert">{error}</p><button type="button" onClick={() => { setLoading(true); void load(); }}>Повторить</button></div>
-        : events.length === 0 ? <p className={styles.state}>Пока нет событий, которые можно оценить.</p>
-          : <ul className={styles.events}>{events.map((event) => (
+      {loading && <p className={styles.state} role="status">Загружаем события…</p>}
+      {error && <div className={styles.errorState}><p role="alert">{error}</p><button type="button" onClick={() => { setLoading(true); void load(); }}>Повторить</button></div>}
+      {events.length === 0 ? !loading && !error && (
+          <div className={styles.emptyState}>
+            <AnimatedIllustration src="/brand/mascots/cutouts/atlas-03/lime-trophy.png" alt="" width={213} height={170} gesture />
+            <p>Пока нет событий, которые можно оценить.</p>
+          </div>
+        ) : <ul className={styles.events}>{events.map((event) => (
             <li className={styles.event} key={event.eventId}>
               <div className={styles.eventHeading}>
                 <div><h3>{event.title}</h3><p>{event.category}{event.venue ? ` · ${event.venue}` : ""}</p></div>

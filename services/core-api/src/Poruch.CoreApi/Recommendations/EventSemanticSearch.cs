@@ -8,6 +8,8 @@ public sealed record SemanticEventSearchResult(IReadOnlyList<EventRecord> Events
 public sealed class EventSemanticSearch(AiSemanticSearchClient aiSearchClient)
 {
     private const int CandidateLimit = 500;
+    // Косинусная близость сама по себе не гарантирует релевантность результата.
+    private const double MinimumSimilarity = 0.65;
 
     public async Task<SemanticEventSearchResult> SearchAsync(
         IQueryable<EventRecord> accessibleEvents,
@@ -28,7 +30,8 @@ public sealed class EventSemanticSearch(AiSemanticSearchClient aiSearchClient)
             : await aiSearchClient.SearchAsync(searchText.Trim(), candidateIds, cancellationToken);
         var allowedIds = candidateIds.ToHashSet();
         var rankedIds = ranked?
-            .Where(item => allowedIds.Contains(item.EventId) && double.IsFinite(item.Score) && item.Score is >= 0 and <= 1)
+            .Where(item => allowedIds.Contains(item.EventId) && double.IsFinite(item.Score) &&
+                item.Score is >= MinimumSimilarity and <= 1)
             .DistinctBy(item => item.EventId)
             .OrderByDescending(item => item.Score)
             .ThenBy(item => item.EventId)
@@ -62,8 +65,8 @@ public sealed class EventSemanticSearch(AiSemanticSearchClient aiSearchClient)
 
     private static IQueryable<EventRecord> ApplyTextFilter(IQueryable<EventRecord> events, string searchText)
     {
-        var pattern = $"%{searchText.Trim()}%";
-        return events.Where(item => EF.Functions.ILike(item.Title, pattern) ||
-            EF.Functions.ILike(item.Description, pattern) || EF.Functions.ILike(item.Category, pattern));
+        var pattern = EventSearchPattern.Contains(searchText);
+        return events.Where(item => EF.Functions.ILike(item.Title, pattern, "\\") ||
+            EF.Functions.ILike(item.Description, pattern, "\\") || EF.Functions.ILike(item.Category, pattern, "\\"));
     }
 }

@@ -214,6 +214,17 @@ describe("public profile card", () => {
     expect(html).toContain("Сохраняем…");
   });
 
+  it("показывает действия профиля перед историей и описанием", () => {
+    const html = renderToStaticMarkup(
+      <PublicProfileCard profile={{ ...profileBase, bio: "Организатор встреч" }}
+        busy={false} error="" onAction={vi.fn()} />,
+    );
+    const actions = html.indexOf('aria-label="Действия с профилем"');
+    const about = html.indexOf('id="public-profile-about"');
+    expect(actions).toBeGreaterThan(0);
+    expect(about).toBeGreaterThan(actions);
+  });
+
   it("states the accepted friendship clearly", () => {
     const html = renderToStaticMarkup(
       <PublicProfileCard
@@ -237,6 +248,7 @@ it("показывает био как текст и принимает толь
     />,
   );
   const html = render("/api/v1/users/user-1/avatar");
+  expect(html).toContain('aria-labelledby="public-profile-about"');
   expect(html).toContain("&lt;b&gt;Привет&lt;/b&gt;");
   expect(html).toContain('src="/api/v1/users/user-1/avatar"');
   expect(render("https://example.org/photo")).not.toContain("<img");

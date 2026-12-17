@@ -7,6 +7,10 @@ public sealed class RealtimeDbContext(DbContextOptions<RealtimeDbContext> option
     public DbSet<ChatMessage> Messages => Set<ChatMessage>();
     public DbSet<ProcessedDomainEvent> ProcessedDomainEvents => Set<ProcessedDomainEvent>();
 
+    public DbSet<PushSubscriptionRecord> PushSubscriptions => Set<PushSubscriptionRecord>();
+    public DbSet<PushDelivery> PushDeliveries => Set<PushDelivery>();
+    public DbSet<UserNotification> Notifications => Set<UserNotification>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("realtime");
@@ -24,6 +28,35 @@ public sealed class RealtimeDbContext(DbContextOptions<RealtimeDbContext> option
             .HasDatabaseName("ux_chat_messages_event_sender_client");
         message.HasIndex(item => new { item.EventId, item.CreatedAt, item.Id })
             .HasDatabaseName("ix_chat_messages_event_created_id");
+
+        var subscription = modelBuilder.Entity<PushSubscriptionRecord>();
+        subscription.ToTable("push_subscriptions");
+        subscription.HasKey(item => item.Id);
+        subscription.Property(item => item.Endpoint).HasMaxLength(2048).IsRequired();
+        subscription.Property(item => item.P256dh).HasMaxLength(100).IsRequired();
+        subscription.Property(item => item.Auth).HasMaxLength(100).IsRequired();
+        subscription.HasIndex(item => item.Endpoint).IsUnique();
+        subscription.HasIndex(item => item.UserId);
+
+        var delivery = modelBuilder.Entity<PushDelivery>();
+        delivery.ToTable("push_deliveries");
+        delivery.HasKey(item => new { item.NotificationId, item.SubscriptionId });
+        delivery.HasIndex(item => item.NextAttempt);
+        delivery.HasOne<UserNotification>().WithMany().HasForeignKey(item => item.NotificationId).OnDelete(DeleteBehavior.Cascade);
+        delivery.HasOne<PushSubscriptionRecord>().WithMany().HasForeignKey(item => item.SubscriptionId).OnDelete(DeleteBehavior.Cascade);
+
+        var notification = modelBuilder.Entity<UserNotification>();
+        notification.ToTable("user_notifications");
+        notification.HasKey(item => item.Id);
+        notification.Property(item => item.Id).HasColumnName("id");
+        notification.Property(item => item.UserId).HasColumnName("user_id");
+        notification.Property(item => item.Kind).HasColumnName("kind").HasMaxLength(40).IsRequired();
+        notification.Property(item => item.TargetId).HasColumnName("target_id");
+        notification.Property(item => item.EventId).HasColumnName("event_id");
+        notification.Property(item => item.Title).HasColumnName("title").HasMaxLength(200);
+        notification.Property(item => item.CreatedAt).HasColumnName("created_at");
+        notification.Property(item => item.ReadAt).HasColumnName("read_at");
+        notification.HasIndex(item => new { item.UserId, item.CreatedAt, item.Id });
 
         var processedEvent = modelBuilder.Entity<ProcessedDomainEvent>();
         processedEvent.ToTable("processed_domain_events");

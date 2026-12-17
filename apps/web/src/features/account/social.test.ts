@@ -4,6 +4,7 @@ import {
   friendPath,
   mergeSocialPageResults,
   relationshipActions,
+  relationshipListsComplete,
   relationshipState,
   relationshipStatus,
   friendRequestDecisionPath,
@@ -16,6 +17,14 @@ import {
   type SocialPages,
   type SocialSection,
 } from "./social";
+
+it("не считает связи полными при ошибке или незагруженных страницах", () => {
+  const empty = { items: [], page: 1, pageSize: 50, total: 0 };
+  const pages: SocialPages = { followers: empty, following: empty, friends: empty, incoming: empty, outgoing: empty };
+  expect(relationshipListsComplete(pages, [])).toBe(true);
+  expect(relationshipListsComplete(pages, ["friends"])).toBe(false);
+  expect(relationshipListsComplete({ ...pages, friends: { ...empty, total: 51 } }, [])).toBe(false);
+});
 
 describe("social relationship API paths", () => {
   it("uses the existing paged endpoints for each profile list and request direction", () => {

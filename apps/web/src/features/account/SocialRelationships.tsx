@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText, request } from "@/lib/http";
+import { AnimatedIllustration } from "../AnimatedIllustration";
 import {
   appendSocialPage,
   friendRequestsPath,
   mergeSocialPageResults,
   parseSocialPage,
   relationshipActions,
+  relationshipListsComplete,
   relationshipState,
   relationshipStatus,
   socialEmptyState,
@@ -34,6 +36,13 @@ const sections: { id: Section; label: string }[] = [
   { id: "incoming", label: "Входящие заявки" },
   { id: "outgoing", label: "Исходящие заявки" },
 ];
+const emptyIllustrations: Record<Section, string> = {
+  followers: "friends-greeting",
+  following: "friends-map",
+  friends: "friends-hug",
+  incoming: "friends-chat",
+  outgoing: "friends-travel",
+};
 
 async function loadSection(userId: string, section: Section, page: number, signal?: AbortSignal) {
   const path = section === "incoming" || section === "outgoing"
@@ -60,6 +69,7 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
   const [error, setError] = useState("");
   const [failedSections, setFailedSections] = useState<Section[]>([]);
   const requestVersion = useRef(0);
+  const operation = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const version = ++requestVersion.current;
@@ -77,41 +87,52 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
     const controller = new AbortController();
     requestVersion.current++;
     setPages(emptyPages);
+    setBusy(false);
     setFailedSections([]);
     setLoading(true);
     setError("");
     void refresh(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(errorText(cause)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      operation.current?.abort();
+      operation.current = null;
+      requestVersion.current++;
+    };
   }, [refresh]);
 
-  async function perform(action: () => Promise<unknown>) {
-    if (busy) return;
+  async function perform(action?: (signal: AbortSignal) => Promise<unknown>) {
+    if (operation.current) return;
+    const controller = new AbortController();
+    operation.current = controller;
     setBusy(true);
     setError("");
     try {
-      await action();
-      setPages(emptyPages);
-      setFailedSections([]);
-      await refresh();
+      await action?.(controller.signal);
+      if (!controller.signal.aborted) await refresh(controller.signal);
     } catch (cause) {
-      setError(errorText(cause));
+      if (!controller.signal.aborted) setError(errorText(cause));
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) {
+        operation.current = null;
+        setBusy(false);
+      }
     }
   }
 
   async function loadMore() {
     const section = active;
     const sectionPage = pages[section];
-    if (busy || loading || sectionPage.items.length >= sectionPage.total) return;
+    if (operation.current || loading || sectionPage.items.length >= sectionPage.total) return;
+    const controller = new AbortController();
+    operation.current = controller;
     setBusy(true);
     setError("");
     const version = requestVersion.current;
     try {
-      const next = await loadSection(userId, section, sectionPage.page + 1);
-      if (version !== requestVersion.current) return;
+      const next = await loadSection(userId, section, sectionPage.page + 1, controller.signal);
+      if (controller.signal.aborted || version !== requestVersion.current) return;
       const combined = appendSocialPage(sectionPage, next);
       if (!combined) {
         setError("Не удалось загрузить следующую страницу. Обновите список.");
@@ -119,9 +140,12 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
       }
       setPages(current => ({ ...current, [section]: combined }));
     } catch (cause) {
-      setError(errorText(cause));
+      if (!controller.signal.aborted) setError(errorText(cause));
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) {
+        operation.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -129,24 +153,30 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
 
   function actions(person: SocialUser) {
     const state = relationshipState(person.id, pages);
-    const availableActions = relationshipActions(active, person.id, person.displayName, state);
+    const complete = relationshipListsComplete(pages, failedSections);
+    // За пределами загруженных страниц состояние связи неизвестно.
+    const availableActions = relationshipActions(active, person.id, person.displayName, state)
+      .filter(action => complete || ["unfollow", "remove-friend", "accept-request", "reject-request", "cancel-request"].includes(action.id));
     const status = relationshipStatus(state);
     return <>
       {status && <span className={styles.pending}>{status}</span>}
+      {!complete && (active === "followers" || active === "following") && (
+        <span className={styles.date}>Откройте профиль для других действий.</span>
+      )}
       {availableActions.map(action => <button
         key={action.id}
         type="button"
         className={action.style === "secondary" ? styles.secondary : styles.primary}
         aria-label={action.accessibleLabel}
         disabled={busy}
-        onClick={() => void perform(() => request(action.path, action.method, action.body))}
+        onClick={() => void perform(signal => request(action.path, action.method, action.body, signal))}
       >{action.label}</button>)}
     </>;
   }
 
   return <section className={styles.section} aria-label="Подписки и дружба">
     <header className={styles.heading}>
-      <div><h3>Связи</h3><p>Подписки и заявки в друзья</p></div>
+      <div><h3>Связи</h3><p>Подписчики, друзья и заявки в друзья</p></div>
     </header>
     <nav className={styles.tabs} aria-label="Списки связей">
       {sections.map(section => <button
@@ -158,12 +188,15 @@ export function SocialRelationships({ userId, onOpenProfile }: { userId: string;
         onClick={() => setActive(section.id)}
       >{section.label}<span>{pages[section.id].total}</span></button>)}
     </nav>
-    {error && <div className={styles.error} role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => void perform(() => refresh())}>Повторить</button></div>}
+    {error && <div className={styles.error} role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => void perform()}>Повторить</button></div>}
     <div className={styles.content} aria-busy={loading || busy} aria-live="polite">
       {loading ? <p className={styles.message}>Загружаем связи…</p> : failedSections.includes(active)
         ? <p className={styles.message}>Список не загружен. Повторите попытку.</p>
         : people.length === 0
-        ? <p className={styles.message}>{socialEmptyState(active)}</p>
+        ? <div className={styles.emptyState}>
+            <AnimatedIllustration key={active} src={`/brand/mascots/cutouts/atlas-04/${emptyIllustrations[active]}.png`} alt="" width={120} height={90} gesture />
+            <p>{socialEmptyState(active)}</p>
+          </div>
         : <ul className={styles.people}>{people.map(person => {
           const date = formattedDate(person.connectedAt, active);
           return <li key={person.id}>

@@ -329,7 +329,7 @@
 
 .approve {
   background: var(--ink);
-  color: var(--ink);
+  color: var(--paper);
 }
 
 .reject {

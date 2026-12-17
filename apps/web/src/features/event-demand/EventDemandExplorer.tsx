@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { errorText, RequestError, request, type User } from "@/lib/http";
 import styles from "./EventDemandExplorer.module.css";
 import {
@@ -38,7 +39,9 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
   const [categoryDraft, setCategoryDraft] = useState<DemandCategory>("gathering");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [votingId, setVotingId] = useState<string | null>(null);
+  const votingRef = useRef(false);
   const [voteError, setVoteError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const pageControllers = useRef(new Set<AbortController>());
@@ -58,6 +61,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
     try {
       const query = buildDemandQuery(settledCity, categoryFilter, requestedPage);
       const result = parseDemandPage(await request<unknown>(`${endpoint}?${query}`, "GET", undefined, signal));
+      if (signal.aborted) return;
       setDemands((current) => append ? [...current, ...result.items] : result.items);
       setPage(result.page);
       setPageSize(result.pageSize);
@@ -97,7 +101,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
 
   async function createDemand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submittingRef.current) return;
     if (!user) {
       setFormError("Войдите, чтобы предложить идею.");
       onRequestAuth();
@@ -109,6 +113,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setFormError("");
     setActionMessage("");
@@ -119,6 +124,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
         city: cityDraft.trim(),
       });
       setCityFilter(cityDraft.trim());
+      setSettledCity(cityDraft.trim());
       setCategoryFilter(categoryDraft);
       setTitleDraft("");
       setPage(1);
@@ -130,6 +136,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
       }
       setFormError(errorText(cause));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -140,7 +147,8 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
       onRequestAuth();
       return;
     }
-    if (votingId) return;
+    if (votingRef.current) return;
+    votingRef.current = true;
 
     const previous = demand;
     const next = toggleDemandVote(previous);
@@ -156,12 +164,13 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
       }
       setVoteError(errorText(cause));
     } finally {
+      votingRef.current = false;
       setVotingId(null);
     }
   }
 
   function loadMore() {
-    if (loadingMore || loading) return;
+    if (loadingMore || loading || pageControllers.current.size > 0) return;
     const controller = new AbortController();
     pageControllers.current.add(controller);
     void loadPage(page + 1, true, controller);
@@ -169,12 +178,16 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
 
   return (
     <section className={styles.explorer} aria-labelledby="event-demand-title">
-      <header className={styles.header}>
-        <div>
-          <p className={styles.eyebrow}>Идеи для города</p>
+      <header className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <p className={styles.eyebrow}><span aria-hidden="true" /> Идеи для города</p>
           <h1 id="event-demand-title">Чего не хватает рядом?</h1>
           <p className={styles.intro}>Предложите встречу или поддержите ту, на которую сами бы пришли.</p>
+          <a className={styles.createLink} href="#demand-create-title">Предложить идею</a>
           {!user && <p className={styles.authNotice}>Чтобы предложить идею или проголосовать, <button type="button" onClick={onRequestAuth}>войдите в аккаунт</button>.</p>}
+        </div>
+        <div className={styles.heroArt} aria-hidden="true">
+          <Image src="/brand/mascots/cutouts/atlas-04/friends-hug.png" alt="" width={247} height={196} priority />
         </div>
       </header>
 
@@ -199,7 +212,6 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
             {!loading && !error && <span>{total} {pluralize(total, "идея", "идеи", "идей")}</span>}
           </div>
 
-          {actionMessage && <p className={styles.success} role="status">{actionMessage}</p>}
           {voteError && <p className={styles.error} role="alert">{voteError}</p>}
 
           {loading ? (
@@ -230,7 +242,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
                         type="button"
                         className={demand.hasVoted ? styles.votedButton : styles.voteButton}
                         aria-pressed={demand.hasVoted}
-                        disabled={votingId === demand.id}
+                        disabled={votingId !== null}
                         onClick={() => void toggleVote(demand)}
                       >
                         {votingId === demand.id ? "Сохраняем…" : !user ? "Войти, чтобы голосовать" : demand.hasVoted ? "Убрать голос" : "Я бы пришёл"}
@@ -253,21 +265,22 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
         </div>
 
         <aside className={styles.createPanel} aria-labelledby="demand-create-title">
-          <h2 id="demand-create-title">Предложить идею</h2>
+          <h2 id="demand-create-title" tabIndex={-1}>Предложить идею</h2>
           <p>Коротко напишите, что хотелось бы устроить и в каком городе.</p>
-          <form className={styles.form} onSubmit={createDemand}>
+          <form className={styles.form} onSubmit={createDemand} aria-busy={submitting}>
             <label htmlFor="demand-title">Что устроить?
-              <input id="demand-title" value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} maxLength={120} minLength={3} placeholder="Например, вечер настольных игр" required />
+              <input id="demand-title" value={titleDraft} disabled={submitting} onChange={(event) => setTitleDraft(event.target.value)} maxLength={120} minLength={3} placeholder="Например, вечер настольных игр" required />
             </label>
             <label htmlFor="demand-category">Категория
-              <select id="demand-category" value={categoryDraft} onChange={(event) => setCategoryDraft(event.target.value as DemandCategory)}>
+              <select id="demand-category" value={categoryDraft} disabled={submitting} onChange={(event) => setCategoryDraft(event.target.value as DemandCategory)}>
                 {Object.entries(demandCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
             <label htmlFor="demand-city">Город
-              <input id="demand-city" value={cityDraft} onChange={(event) => setCityDraft(event.target.value)} maxLength={80} minLength={2} placeholder="Например, Кременчуг" required />
+              <input id="demand-city" value={cityDraft} disabled={submitting} onChange={(event) => setCityDraft(event.target.value)} maxLength={80} minLength={2} placeholder="Например, Кременчуг" required />
             </label>
             {formError && <p className={styles.error} role="alert">{formError}</p>}
+            {actionMessage && <p className={styles.success} role="status">{actionMessage}</p>}
             <button className={styles.primaryButton} type="submit" disabled={submitting}>
               {submitting ? "Добавляем…" : "Добавить идею"}
             </button>

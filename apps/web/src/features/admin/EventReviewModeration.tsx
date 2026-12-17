@@ -15,7 +15,7 @@ import styles from "./EventReviewModeration.module.css";
 
 type Decision = { review: EventReview; status: "Approved" | "Rejected" };
 
-export function EventReviewModeration() {
+export function EventReviewModeration({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
   const [status, setStatus] = useState<EventReviewStatus>("Pending");
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<EventReview[]>([]);
@@ -26,6 +26,7 @@ export function EventReviewModeration() {
   const [notice, setNotice] = useState("");
   const [decision, setDecision] = useState<Decision | null>(null);
   const [busyId, setBusyId] = useState("");
+  const decisionPending = useRef(false);
   const requestRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
@@ -36,6 +37,12 @@ export function EventReviewModeration() {
     setLoadError("");
     try {
       const result = await listEventReviews(status, page, controller.signal);
+      if (controller.signal.aborted) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / eventReviewPageSize));
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setItems(result.items);
       setTotal(result.total);
     } catch (error) {
@@ -51,7 +58,9 @@ export function EventReviewModeration() {
   }, [refresh]);
 
   async function decide() {
-    if (!decision || busyId) return;
+    if (!decision || decisionPending.current) return;
+    decisionPending.current = true;
+    onBusyChange?.(true);
     setBusyId(decision.review.id);
     setActionError("");
     setNotice("");
@@ -65,6 +74,8 @@ export function EventReviewModeration() {
       setDecision(null);
       await refresh();
     } finally {
+      decisionPending.current = false;
+      onBusyChange?.(false);
       setBusyId("");
     }
   }
@@ -88,7 +99,7 @@ export function EventReviewModeration() {
           <h3>Публичные отзывы</h3>
           <p>Проверьте текст и оценки перед публикацией.</p>
         </div>
-        <button className={styles.refresh} type="button" onClick={() => void refresh()} disabled={loading}>
+        <button className={styles.refresh} type="button" onClick={() => void refresh()} disabled={loading || Boolean(busyId)}>
           <RefreshCw aria-hidden="true" size={16} className={loading ? styles.spinning : undefined} />
           <span>{loading ? "Обновляем" : "Обновить"}</span>
         </button>
@@ -96,7 +107,7 @@ export function EventReviewModeration() {
 
       <div className={styles.filters}>
         <label htmlFor="event-review-status">Статус</label>
-        <select id="event-review-status" value={status} onChange={event => changeStatus(event.target.value as EventReviewStatus)} disabled={loading}>
+        <select id="event-review-status" value={status} onChange={event => changeStatus(event.target.value as EventReviewStatus)} disabled={loading || Boolean(busyId)}>
           <option value="Pending">На проверке</option>
           <option value="Approved">Одобрены</option>
           <option value="Rejected">Отклонены</option>
@@ -188,9 +199,9 @@ export function EventReviewModeration() {
             <nav className={styles.pagination} aria-label="Страницы отзывов">
               <p aria-live="polite">Показаны {firstItem}–{lastItem} из {total}</p>
               <div>
-                <button type="button" aria-label="Предыдущая страница" disabled={page <= 1 || loading} onClick={() => setPage(current => current - 1)}><ChevronLeft aria-hidden="true" size={18} /></button>
+                <button type="button" aria-label="Предыдущая страница" disabled={page <= 1 || loading || Boolean(busyId)} onClick={() => setPage(current => current - 1)}><ChevronLeft aria-hidden="true" size={18} /></button>
                 <span>Страница {page} из {pageCount}</span>
-                <button type="button" aria-label="Следующая страница" disabled={page >= pageCount || loading} onClick={() => setPage(current => current + 1)}><ChevronRight aria-hidden="true" size={18} /></button>
+                <button type="button" aria-label="Следующая страница" disabled={page >= pageCount || loading || Boolean(busyId)} onClick={() => setPage(current => current + 1)}><ChevronRight aria-hidden="true" size={18} /></button>
               </div>
             </nav>
           )}

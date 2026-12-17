@@ -1,37 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { AnimatedIllustration } from "../AnimatedIllustration";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { errorText } from "../../lib/http";
+import { eventPath } from "../events/publicEvent";
 import { getMyEventReviews, type MyEventReviewPage } from "./reviews";
 import styles from "./Reviews.module.css";
 
 export function MyReviewHistory() {
   const [result, setResult] = useState<MyEventReviewPage | null>(null);
   const [page, setPage] = useState(1);
+  const [requestedPage, setRequestedPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requestRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
+  const loadPage = useCallback(async (requestedPage: number) => {
+    requestRef.current?.abort();
     const controller = new AbortController();
-    void loadPage(1, controller.signal);
-    return () => controller.abort();
-  }, []);
-
-  async function loadPage(requestedPage: number, signal?: AbortSignal) {
+    requestRef.current = controller;
+    const { signal } = controller;
+    setRequestedPage(requestedPage);
     setLoading(true);
     setError("");
     try {
       const next = await getMyEventReviews(requestedPage, signal);
-      if (!signal?.aborted) {
+      if (!signal.aborted) {
         setResult(next);
         setPage(next.page);
       }
     } catch (cause) {
-      if (!signal?.aborted) setError(errorText(cause));
+      if (!signal.aborted) setError(errorText(cause));
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    void loadPage(1);
+    return () => requestRef.current?.abort();
+  }, [loadPage]);
 
   const pageCount = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
 
@@ -44,23 +54,23 @@ export function MyReviewHistory() {
         </div>
       </header>
 
-      {loading ? <p className={styles.state} role="status" aria-live="polite">Загружаем историю отзывов…</p>
-        : error ? <div className={styles.errorState}>
+      {loading && <p className={styles.state} role="status" aria-live="polite">Загружаем историю отзывов…</p>}
+      {error && <div className={styles.errorState}>
           <p role="alert">{error}</p>
-          <button type="button" onClick={() => void loadPage(page)}>Повторить</button>
-        </div>
-          : result?.items.length ? <>
+          <button type="button" onClick={() => void loadPage(requestedPage)}>Повторить</button>
+        </div>}
+      {result?.items.length ? <>
             <ul className={styles.events}>
               {result.items.map((review) => (
                 <li className={styles.event} key={review.id}>
                   <div className={styles.eventHeading}>
                     <div>
-                      <h3>{review.title}</h3>
-                      <p>{review.category} · Оставлен {formatDate(review.createdAt)}</p>
+                      <h3><Link href={eventPath(review.title, review.eventId)}>{review.title}</Link></h3>
+                      <p>{review.category}{formatDate(review.createdAt) ? ` · Оставлен ${formatDate(review.createdAt)}` : ""}</p>
                     </div>
                     <span className={styles.reviewBadges}>
                       <span className={styles.reviewVisibility}>{review.visibility === "Private" ? "Видно только вам" : "Публичный отзыв"}</span>
-                      <span className={styles.reviewVisibility}>{moderationLabel(review.moderationStatus)}</span>
+                      {review.visibility === "Public" && <span className={styles.reviewVisibility}>{moderationLabel(review.moderationStatus)}</span>}
                     </span>
                   </div>
                   <p className={styles.reviewRatings}>Событие: {review.eventRating}/5 <span aria-hidden="true">·</span> Организатор: {review.organizerRating}/5</p>
@@ -74,7 +84,10 @@ export function MyReviewHistory() {
               <button type="button" aria-label="Следующая страница" disabled={page >= pageCount || loading} onClick={() => void loadPage(page + 1)}>Далее</button>
             </nav>}
           </>
-            : <p className={styles.state}>Вы ещё не оставляли отзывы.</p>}
+            : !loading && !error && <div className={styles.emptyState}>
+                <AnimatedIllustration src="/brand/mascots/cutouts/atlas-03/lime-trophy.png" alt="" width={213} height={170} gesture />
+                <p>Вы ещё не оставляли отзывы.</p>
+              </div>}
     </section>
   );
 }
@@ -86,5 +99,7 @@ function moderationLabel(status: "Pending" | "Approved" | "Rejected") {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value));
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(date);
 }
