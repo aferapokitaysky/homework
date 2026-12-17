@@ -65,7 +65,8 @@ describe("адаптивная карта событий", () => {
     const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
     expect(stylesheet).toMatch(/@property --rail-width\s*\{[^}]*inherits: true/);
     expect(stylesheet).toMatch(/transition: --rail-width 220ms/);
-    expect(discoveryStyles).toMatch(/left: calc\(var\(--rail-width, 72px\) \+ 28px\)/);
+    expect(stylesheet).toMatch(/--discovery-left: calc\(var\(--rail-width\) \+ 28px\)/);
+    expect(discoveryStyles).toMatch(/left: var\(--discovery-left, 100px\)/);
     expect(discoveryStyles).toMatch(/\.dock\s*\{\s*position: absolute/);
   });
 

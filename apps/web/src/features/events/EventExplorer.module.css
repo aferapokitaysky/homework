@@ -113,6 +113,9 @@
 
 .mapApp {
   --rail-width: 72px;
+  --discovery-left: calc(var(--rail-width) + 28px);
+  --discovery-right: 18px;
+  --discovery-panel-top: 82px;
   transition: --rail-width 220ms cubic-bezier(.2, .75, .25, 1);
   --results-width: 390px;
   position: relative;
@@ -123,6 +126,14 @@
   isolation: isolate;
   container-type: inline-size;
   background: var(--paper);
+}
+
+@media (max-width: 640px) {
+  .mapApp {
+    --discovery-left: 10px;
+    --discovery-right: 10px;
+    --discovery-panel-top: 72px;
+  }
 }
 
 .documentPage {
