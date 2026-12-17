@@ -210,6 +210,30 @@
   justify-content: center;
 }
 
+.managementActions .cancelAction {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--danger);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.managementActions .cancelAction:hover {
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+
+.managementActions .cancelAction:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+
+.managementActions :global(.stack) { min-width: 0; }
+.managementActions :global(.stack p) { margin: 0; overflow-wrap: anywhere; }
+
 .detailActions :global(.form-message) {
   margin: 0;
 }
