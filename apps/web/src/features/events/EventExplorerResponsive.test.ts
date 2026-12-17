@@ -20,9 +20,10 @@ describe("адаптивная карта событий", () => {
     expect(stylesheet).toMatch(/@media \(max-width: 540px\)[\s\S]*?\.detailSheet \.detailHero h2\s*\{[^}]*grid-column: 1 \/ -1;[^}]*margin: 0/);
     expect(stylesheet).toMatch(/\.detailMascot\s*\{\s*grid-column: 2;\s*grid-row: 2;/);
   });
-  it("позволяет прокручивать страницы вне карты с закреплённой навигацией", () => {
+  it("удерживает навигацию в границах страницы при прокрутке к футеру", () => {
     expect(stylesheet).toMatch(/\.documentPage\s*\{[^}]*height: auto;[^}]*overflow: visible/);
-    expect(stylesheet).toMatch(/\.documentPage :global\(\.rail\)\s*\{\s*position: fixed/);
+    expect(stylesheet).toMatch(/\.mapApp\.documentPage :global\(\.rail\)\s*\{[^}]*position: sticky;[^}]*height: calc\(100dvh - 36px\)/);
+    expect(stylesheet).toMatch(/\.documentPage :global\(\.workspace\)\s*\{[^}]*min-width: 0/);
   });
 
   it("использует короткие подписи навигации на телефоне", () => {
