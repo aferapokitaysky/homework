@@ -1795,6 +1795,20 @@
 }
 
 @media(min-width:641px) {
+  .mapApp :global(.results-layout--map-state .event-results) {
+    left: auto;
+    right: 14px;
+    width: min(var(--results-width), calc(100cqi - var(--rail-width) - 48px));
+  }
+}
+
+@media(min-width:641px) and (max-width:1050px) {
+  .mapApp :global(.results-layout--map-state .event-results) {
+    width: min(330px, calc(100cqi - var(--rail-width) - 48px));
+  }
+}
+
+@media(min-width:641px) {
   .mapApp :global(.rail .brand-lockup) {
     display:grid;
     grid-template-columns:minmax(0,1fr);
