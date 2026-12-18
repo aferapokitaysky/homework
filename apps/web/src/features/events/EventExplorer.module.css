@@ -320,6 +320,15 @@
 
 .detailSheet :global(.detail-meta span + span) { border-top: 1px solid var(--line); }
 
+.detailSheet :global(.detail-meta) .schedule,
+.detailSheet :global(.detail-meta) .schedule span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+}
+
 .detailSheet > :global(.quiet) {
   width: 100%;
   min-height: 44px;

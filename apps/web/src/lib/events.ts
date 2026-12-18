@@ -157,3 +157,19 @@ export function formatEventDate(value: string): { day: string; time: string; ful
     }).format(date),
   };
 }
+
+export function formatEventSchedule(startsAt: string, endsAt?: string): { start: string; end?: string } {
+  const start = formatEventDate(startsAt);
+  if (!endsAt || !Number.isFinite(Date.parse(startsAt)) || !Number.isFinite(Date.parse(endsAt))
+    || Date.parse(endsAt) <= Date.parse(startsAt)) return { start: start.full };
+
+  const startDate = new Date(startsAt);
+  const endDate = new Date(endsAt);
+  const sameDay = startDate.toDateString() === endDate.toDateString();
+  const end = formatEventDate(endsAt);
+  const differentYear = startDate.getFullYear() !== endDate.getFullYear();
+  return {
+    start: differentYear ? `${start.full} ${startDate.getFullYear()}` : start.full,
+    end: sameDay ? end.time : differentYear ? `${end.full} ${endDate.getFullYear()}` : end.full,
+  };
+}

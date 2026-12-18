@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterEvents, normalizeEvent, parseEventResponse, type LocalEvent } from "./events";
+import { filterEvents, formatEventDate, formatEventSchedule, normalizeEvent, parseEventResponse, type LocalEvent } from "./events";
 
 const event: LocalEvent = {
   id: "event-1",
@@ -16,6 +16,19 @@ const event: LocalEvent = {
 };
 
 describe("event data handling", () => {
+  it("показывает окончание с датой для многодневного события", () => {
+    const start = new Date(2027, 6, 18, 18, 30).toISOString();
+    const sameDay = new Date(2027, 6, 18, 20, 0).toISOString();
+    const nextDay = new Date(2027, 6, 19, 9, 0).toISOString();
+    expect(formatEventSchedule(start, sameDay)).toEqual({ start: formatEventDate(start).full, end: formatEventDate(sameDay).time });
+    expect(formatEventSchedule(start, nextDay).end).toBe(formatEventDate(nextDay).full);
+    expect(formatEventSchedule(start, "invalid")).toEqual({ start: formatEventDate(start).full });
+    expect(formatEventSchedule(start, start)).toEqual({ start: formatEventDate(start).full });
+    expect(formatEventSchedule("invalid", nextDay)).toEqual({ start: "Дата уточняется" });
+    const nextYear = new Date(2028, 0, 1, 9).toISOString();
+    expect(formatEventSchedule(start, nextYear).start).toContain("2027");
+    expect(formatEventSchedule(start, nextYear).end).toContain("2028");
+  });
   it("normalizes API event fields and nested public coordinates", () => {
     expect(normalizeEvent({
       eventId: "e-2",
