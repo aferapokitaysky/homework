@@ -27,6 +27,25 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("сбрасывает поиск отдельно от пустого каталога", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Поиск событий"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "джаз");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 350));
+    });
+    expect(container.textContent).toContain("По запросу ничего не найдено");
+    const reset = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "Сбросить фильтры")!;
+    await act(async () => reset.click());
+    expect(input.value).toBe("");
+  });
+
   it("применяет категорию к подборке", async () => {
     const event = { id: "recommended", title: "Концерт", category: "music", startsAt: "2099-06-01T18:00:00Z",
       latitude: 50, longitude: 30, visibility: "Public" };

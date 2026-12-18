@@ -898,10 +898,10 @@ export function EventExplorer() {
                 />
               ) : filteredEvents.length === 0 ? (
                 dismissedEmptyStateKey !== emptyStateKey ? <DiscoveryState
-                  title={savedOnly ? "Сохранённых событий пока нет" : "Не нашли событий по этим условиям"}
-                  message={savedOnly ? "Сохраняйте события, которые хотите посмотреть позже." : "Измените дату, категорию или запрос."}
-                  actionLabel={savedOnly ? "Открыть события" : "Сбросить фильтры"}
-                  onAction={savedOnly ? showEvents : resetFilters}
+                  title={savedOnly && !settledQuery && !day && category === "Все события" ? "Сохранённых событий пока нет" : settledQuery ? "По запросу ничего не найдено" : "Не нашли событий по этим условиям"}
+                  message={savedOnly && !settledQuery && !day && category === "Все события" ? "Сохраняйте события, которые хотите посмотреть позже." : "Измените запрос или сбросьте фильтры."}
+                  actionLabel={savedOnly && !settledQuery && !day && category === "Все события" ? "Открыть события" : "Сбросить фильтры"}
+                  onAction={savedOnly && !settledQuery && !day && category === "Все события" ? showEvents : resetFilters}
                   onDismiss={!savedOnly ? () => setDismissedEmptyStateKey(emptyStateKey) : undefined}
                   illustration={savedOnly
                     ? { src: "/brand/mascots/cutouts/atlas-04/friends-greeting.png", width: 323, height: 250 }
