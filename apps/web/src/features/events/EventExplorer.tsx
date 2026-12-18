@@ -1077,7 +1077,7 @@ export function EventExplorer() {
               />
             )}
             <EventGallery eventId={detailEvent.id} />
-            <EventChat eventId={detailEvent.id} userId={user?.id ?? ""} />
+            <EventChat eventId={detailEvent.id} userId={user?.id ?? ""} onSignIn={openAuth} />
           </section>
         )}
       </dialog>

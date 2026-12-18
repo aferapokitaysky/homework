@@ -6,7 +6,7 @@ import { chatError, isGuid, maxMessageBytes, mergeChatMessages, utf8Length, type
 import { connectChat, type ChatState } from "../../lib/chatConnection";
 import styles from "./EventChat.module.css";
 
-export type EventChatProps = { eventId: string; userId: string };
+export type EventChatProps = { eventId: string; userId: string; onSignIn?: () => void };
 
 const statusLabels = {
   connecting: "Подключаемся…",
@@ -18,11 +18,12 @@ const statusLabels = {
 
 const time = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function EventChat({ eventId, userId }: EventChatProps) {
+export function EventChat({ eventId, userId, onSignIn }: EventChatProps) {
   if (!userId || !isGuid(eventId)) return (
     <section className={styles.room} aria-label="Чат события">
       <header className={styles.heading}><h3><MessagesSquare size={19} aria-hidden="true" />Чат события</h3></header>
       <p className={styles.notice} role="status">{!userId ? "Войдите, чтобы открыть чат события." : "Чат для этого события недоступен."}</p>
+      {!userId && onSignIn && <button type="button" className="quiet" onClick={onSignIn}>Войти</button>}
     </section>
   );
   return <ChatDisclosure key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
