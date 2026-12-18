@@ -4,6 +4,20 @@ namespace Poruch.Realtime.Tests;
 
 public sealed class PushPolicyTests
 {
+    [Fact]
+    public void PushRequiresCompleteConfiguration()
+    {
+        var options = new PushOptions
+        {
+            Subject = "mailto:admin@example.com",
+            PublicKey = Convert.ToBase64String(new byte[65]).TrimEnd('='),
+            PrivateKey = Convert.ToBase64String(new byte[32]).TrimEnd('=')
+        };
+        Assert.True(options.Enabled);
+        options.PrivateKey = null;
+        Assert.False(options.Enabled);
+    }
+
     [Theory]
     [InlineData("mailto:admin@example.com", true)]
     [InlineData("https://example.com/contact", true)]

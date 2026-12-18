@@ -248,12 +248,13 @@ app.MapGet("/hubs/events/push/config", (Microsoft.Extensions.Options.IOptions<Pu
     .RequireAuthorization("Bearer");
 
 app.MapPost("/hubs/events/push/status", async (
-    [Microsoft.AspNetCore.Mvc.FromBody] PushEndpointRequest request, ClaimsPrincipal user, RealtimeDbContext db, CancellationToken cancellationToken) =>
+    [Microsoft.AspNetCore.Mvc.FromBody] PushEndpointRequest request, ClaimsPrincipal user, RealtimeDbContext db,
+    Microsoft.Extensions.Options.IOptions<PushOptions> options, CancellationToken cancellationToken) =>
 {
     var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
     if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
     if (!PushPolicy.ValidEndpoint(request.Endpoint)) return Results.BadRequest();
-    var enabled = await db.PushSubscriptions.AnyAsync(
+    var enabled = options.Value.Enabled && await db.PushSubscriptions.AnyAsync(
         item => item.UserId == userId && item.Endpoint == request.Endpoint, cancellationToken);
     return Results.Ok(new { enabled });
 }).RequireAuthorization("Bearer");
