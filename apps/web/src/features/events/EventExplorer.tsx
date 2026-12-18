@@ -38,6 +38,7 @@ import {
 } from "@/lib/events";
 import { buildEventQuery, eventCatalogScope, parseEventPage } from "./api/eventQuery";
 import { canManageEvent, hasActiveParticipation, parseParticipationStatus, participationStatusLabel } from "./participation";
+import { getParticipationAction, parseParticipationState } from "./publicParticipation";
 import { appendEventPage, findOpenEvent } from "./eventSelection";
 import { countActiveFilters } from "./filterState";
 
@@ -545,6 +546,12 @@ export function EventExplorer() {
   const detailEvent = findOpenEvent(mapEvents, detailId, detailSnapshot);
   const summaryTargetId = detailEvent?.id ?? selectedEventId;
   const detailEventStatus = detailEvent ? getEventStatus(detailEvent, currentTime) : null;
+  const detailParticipationAction = detailEvent ? getParticipationAction(
+    detailEventStatus?.status ?? null,
+    parseParticipationState(detailEvent.participationStatus),
+    isEventManager(detailEvent, user),
+    Boolean(user),
+  ) : null;
   const selectedMapsUrl = selectedEvent ? getDirectionsUrl(selectedEvent, "google") : null;
   const activeFilters = countActiveFilters({ day, category, recommended: mode === "recommended", sort });
   const emptyStateKey = `${day}|${category}|${mode}|${settledQuery}`;
@@ -609,6 +616,12 @@ export function EventExplorer() {
 
   const requestParticipation = async (event: LocalEvent) => {
     if (hasActiveParticipation(event.participationStatus) || isEventManager(event, user)) return;
+    const status = getEventStatus(event, Date.now())?.status;
+    if (status === "full" || status === "completed") return;
+    if (!user) {
+      openAuth();
+      return;
+    }
     setParticipationMessage(null);
     if (!apiBase) {
       setParticipationMessage("Подключите Core API, чтобы отправить запрос на участие.");
@@ -942,14 +955,16 @@ export function EventExplorer() {
                   {participationStatusLabel(detailEvent.participationStatus) && (
                     <p className="form-message" role="status">{participationStatusLabel(detailEvent.participationStatus)}</p>
                   )}
-                  <button
+                  {(detailParticipationAction === "request" || detailParticipationAction === "retry" || detailParticipationAction === "login") && <button
                     className="button button--dark detail-action"
-                    disabled={participationBusy || hasActiveParticipation(detailEvent.participationStatus)}
+                    disabled={participationBusy}
                     onClick={() => void requestParticipation(detailEvent)}
                   >
-                    {participationBusy ? "Отправляем…" : parseParticipationStatus(detailEvent.participationStatus) === "Rejected" ? "Подать заявку повторно" : "Запросить участие"}
-                    {!participationBusy && !hasActiveParticipation(detailEvent.participationStatus) && <span> ↗</span>}
-                  </button>
+                    {participationBusy ? "Отправляем…" : detailParticipationAction === "retry" ? "Подать заявку повторно" : "Запросить участие"}
+                    {!participationBusy && <span aria-hidden="true"> ↗</span>}
+                  </button>}
+                  {detailParticipationAction === "full" && <p className="form-message" role="status">Свободных мест нет.</p>}
+                  {detailParticipationAction === "closed" && <p className="form-message" role="status">Событие завершено.</p>}
                 </>
               )}
               <button className={styles.reportAction} onClick={() => { if (!user) { setStatusMessage("Войдите, чтобы пожаловаться на событие."); openAuth(); return; } setReportEventId(detailEvent.id); }}>Пожаловаться</button>
