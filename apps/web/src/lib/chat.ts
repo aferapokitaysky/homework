@@ -27,8 +27,10 @@ export function getHubUrl(base: string) {
   return `${origin}/hubs/events`;
 }
 
-export function getHistoryUrl(base: string, eventId: string) {
-  return `${getHubUrl(base)}/${encodeURIComponent(eventId)}/messages?take=100`;
+export function getHistoryUrl(base: string, eventId: string, before?: string, beforeId?: string) {
+  const url = `${getHubUrl(base)}/${encodeURIComponent(eventId)}/messages?take=100`;
+  if (!before) return url;
+  return `${url}&before=${encodeURIComponent(before)}${beforeId ? `&beforeId=${encodeURIComponent(beforeId)}` : ""}`;
 }
 
 export function parseChatMessage(value: unknown): ChatMessage {
@@ -83,8 +85,8 @@ export async function realtimeToken(signal: AbortSignal) {
   throw new ChatError("Сервер не выдал действующий токен чата. Повторите попытку.");
 }
 
-export async function loadHistory(eventId: string, token: string, signal: AbortSignal) {
-  const response = await fetch(getHistoryUrl(apiBase, eventId), {
+export async function loadHistory(eventId: string, token: string, signal: AbortSignal, before?: string, beforeId?: string) {
+  const response = await fetch(getHistoryUrl(apiBase, eventId, before, beforeId), {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
     cache: "no-store", credentials: "omit", signal,
   });

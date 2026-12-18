@@ -37,6 +37,13 @@ const csrf = () => Response.json({ token: "csrf" });
 const grant = (accessToken: string) => Response.json({ accessToken, expiresAt: new Date(Date.now() + 60_000) });
 const factory = (): Promise<string> => hub.withUrl.mock.calls[0][1].accessTokenFactory();
 
+it("передаёт дату и идентификатор для продолжения истории", () => {
+  const url = new URL(getHistoryUrl("https://example.com/api/v1", eventId, first.createdAt, first.id));
+  expect(url.searchParams.get("before")).toBe(first.createdAt);
+  expect(url.searchParams.get("beforeId")).toBe(first.id);
+  expect(url.searchParams.get("take")).toBe("100");
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
