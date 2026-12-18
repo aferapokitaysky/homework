@@ -6,6 +6,10 @@ const editorStyles = readFileSync(new URL("./EventEditor.module.css", import.met
 const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
 
 describe("адаптивная карта событий", () => {
+  it("выравнивает жалобу по ширине остальных действий события", () => {
+    expect(stylesheet).toMatch(/\.detailActions \.reportAction\s*\{[^}]*width: 100%;[^}]*min-height: 44px;[^}]*border:/);
+    expect(stylesheet).toMatch(/\.detailActions \.reportAction:focus-visible\s*\{[^}]*outline:/);
+  });
   it("сохраняет размер кнопки закрытия в компактной выдаче", () => {
     expect(stylesheet).toMatch(/\.discovery-state-close\)\s*\{[^}]*width: 40px;[^}]*min-height: 40px/);
     expect(stylesheet).toMatch(/\.discovery-state-close\):focus-visible\s*\{[^}]*outline:/);
