@@ -6,6 +6,9 @@ const editorStyles = readFileSync(new URL("./EventEditor.module.css", import.met
 const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
 
 describe("адаптивная карта событий", () => {
+  it("переносит управление картой выше предпросмотра выбранного события", () => {
+    expect(stylesheet).toMatch(/\.mapApp:has\(:global\(\.map-selected\)\) :global\(\.maplibregl-ctrl-bottom-right\)\s*\{[^}]*top: 92px;[^}]*bottom: auto/);
+  });
   it("оставляет быстрым датам и календарю отдельные строки", () => {
     expect(discoveryStyles).toMatch(/\.panel \.dateFieldset\s*\{[^}]*display: block/);
     expect(discoveryStyles).toMatch(/\.dateChoices\s*\{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);

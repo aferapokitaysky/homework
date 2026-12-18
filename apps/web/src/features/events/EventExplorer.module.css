@@ -1809,6 +1809,13 @@
 }
 
 @media(min-width:641px) {
+  .mapApp:has(:global(.map-selected)) :global(.maplibregl-ctrl-bottom-right) {
+    top: 92px;
+    bottom: auto;
+  }
+}
+
+@media(min-width:641px) {
   .mapApp :global(.rail .brand-lockup) {
     display:grid;
     grid-template-columns:minmax(0,1fr);
