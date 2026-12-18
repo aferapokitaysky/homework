@@ -450,6 +450,7 @@
 
 .pagination {
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 15px;
   padding: 12px 2px 0;
@@ -463,6 +464,7 @@
 
 .pagination > div {
   gap: 10px;
+  margin-left: auto;
 }
 
 .pagination button {

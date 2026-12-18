@@ -358,6 +358,7 @@
 
 .pagination {
   margin-top: 15px;
+  flex-wrap: wrap;
   padding: 12px 2px 0;
   color: var(--muted);
   font-size: 12px;
