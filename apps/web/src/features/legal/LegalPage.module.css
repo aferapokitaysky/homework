@@ -16,6 +16,8 @@
 .contact { margin-top: 32px; padding: 16px 18px; border: 0; border-left: 3px solid var(--lavender); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: color-mix(in srgb, var(--lavender) 18%, var(--surface)); }
 .contact p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .contact a { color: #a34427; overflow-wrap: anywhere; text-underline-offset: 3px; }
+.contact .contactAction { display: inline-block; margin-top: 6px; font-weight: 700; }
+.contactAction:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .contactMissing { color: var(--warning) !important; }
 .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line); }
 .nav a { min-height: 38px; display: inline-flex; align-items: center; max-width: 100%; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; text-decoration: none; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
