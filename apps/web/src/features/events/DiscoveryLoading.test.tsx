@@ -13,4 +13,12 @@ describe("загрузка событий", () => {
   it("объясняет ожидание рекомендаций", () => {
     expect(renderToStaticMarkup(<DiscoveryLoading recommending />)).toContain("Ищем подходящие события…");
   });
+
+  it("показывает каркас карточек только в списке", () => {
+    const html = renderToStaticMarkup(<DiscoveryLoading layout="list" />);
+    expect(html).toContain('role="status"');
+    expect(html).toContain('class="discovery-loading-cards" aria-hidden="true"');
+    expect(html.match(/class="discovery-loading-card"/g)).toHaveLength(3);
+    expect(renderToStaticMarkup(<DiscoveryLoading layout="map" />)).not.toContain("discovery-loading-cards");
+  });
 });

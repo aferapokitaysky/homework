@@ -826,7 +826,7 @@ export function EventExplorer() {
                 <button type="button" onClick={() => void loadEvents()}>Повторить</button>
               </div>}
 
-              {loading || recommendationState === "loading" ? <DiscoveryLoading recommending={recommendationState === "loading"} /> : apiError ? (
+              {loading || recommendationState === "loading" ? <DiscoveryLoading layout={view === "list" || savedOnly ? "list" : "map"} recommending={recommendationState === "loading"} /> : apiError ? (
                 <DiscoveryState
                   title={apiError.startsWith("Войдите") ? "Войдите в аккаунт" : "Не удалось загрузить события"}
                   message={apiError === "Не удалось загрузить события." ? "Проверьте подключение и повторите попытку." : apiError}
