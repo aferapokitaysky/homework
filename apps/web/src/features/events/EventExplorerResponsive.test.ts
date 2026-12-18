@@ -6,6 +6,10 @@ const editorStyles = readFileSync(new URL("./EventEditor.module.css", import.met
 const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
 
 describe("адаптивная карта событий", () => {
+  it("оставляет быстрым датам и календарю отдельные строки", () => {
+    expect(discoveryStyles).toMatch(/\.panel \.dateFieldset\s*\{[^}]*display: block/);
+    expect(discoveryStyles).toMatch(/\.dateChoices\s*\{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
+  });
   it("выравнивает жалобу по ширине остальных действий события", () => {
     expect(stylesheet).toMatch(/\.detailActions \.reportAction\s*\{[^}]*width: 100%;[^}]*min-height: 44px;[^}]*border:/);
     expect(stylesheet).toMatch(/\.detailActions \.reportAction:focus-visible\s*\{[^}]*outline:/);

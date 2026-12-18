@@ -242,7 +242,7 @@
   .panel .categoryGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 .panel .filterFields { gap:18px; }
-.dateFieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.panel .dateFieldset { display: block; min-width: 0; padding: 0; margin: 0; border: 0; }
 .dateFieldset legend { padding: 0; margin-bottom: 8px; color: #44483f; }
 .dateChoices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
 .panel .dateChoices button { min-width: 0; min-height: 38px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; }
