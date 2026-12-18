@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { countActiveFilters } from "./filterState";
+import { countActiveFilters, localDateOffset } from "./filterState";
+
+it("переходит на следующий месяц и год по местной дате", () => {
+  expect(localDateOffset(0, new Date(2026, 11, 31, 23, 59))).toBe("2026-12-31");
+  expect(localDateOffset(1, new Date(2026, 11, 31, 23, 59))).toBe("2027-01-01");
+  expect(localDateOffset(1, new Date(2028, 1, 28))).toBe("2028-02-29");
+});
 
 it("учитывает изменённый порядок и скрывает его при рекомендациях", () => {
   const defaults = { day: "", category: "Все события", recommended: false, sort: "earliest" as const };
