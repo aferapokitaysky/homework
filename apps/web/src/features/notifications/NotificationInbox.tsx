@@ -14,6 +14,8 @@ export function NotificationInbox() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<InboxNotification[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [refreshError, setRefreshError] = useState(false);
+  const hasLoaded = useRef(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -78,12 +80,18 @@ export function NotificationInbox() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setStatus("loading");
+    if (!hasLoaded.current) setStatus("loading");
+    setRefreshError(false);
     requestInbox(controller.signal).then(result => {
       if (controller.signal.aborted) return;
       setItems(current => mergeInboxReadState(current, result));
+      hasLoaded.current = true;
       setStatus("ready");
-    }).catch(() => { if (!controller.signal.aborted) setStatus("error"); });
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      if (hasLoaded.current) setRefreshError(true);
+      else setStatus("error");
+    });
     return () => controller.abort();
   }, [revision]);
 
@@ -168,6 +176,7 @@ export function NotificationInbox() {
       {pushMessage && <p role="status">{pushMessage}</p>}
       {status === "loading" && <p role="status">Загружаем уведомления…</p>}
       {status === "error" && <p role="alert">Не удалось загрузить уведомления. <button onClick={() => setRevision(value => value + 1)}>Повторить</button></p>}
+      {refreshError && <p role="status">Не удалось обновить уведомления. Показаны предыдущие. <button onClick={() => setRevision(value => value + 1)}>Повторить</button></p>}
       {status === "ready" && items.length === 0 && <div className={styles.empty}>
         {open && <AnimatedIllustration src="/brand/mascots/cutouts/atlas-03/lime-bell.png" alt="" width={200} height={168} />}
         <div><strong>Уведомлений пока нет</strong><p>Здесь появятся обновления по вашим событиям.</p></div>
