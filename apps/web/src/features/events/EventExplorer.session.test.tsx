@@ -132,7 +132,7 @@ describe("сессия каталога", () => {
     await act(async () => container?.querySelector<HTMLButtonElement>('[aria-label="Список"]')?.click());
     expect(container.querySelector(".results-layout--map-state")).toBeNull();
     expect(container.querySelector(".results-heading h2")?.textContent).toBe("События рядом");
-    expect(container.querySelector('.state-card[role="status"]')?.textContent).toContain("Загружаем события");
+    expect(container.querySelector('.discovery-loading-list[role="status"]')?.textContent).toContain("Загружаем события");
     await act(async () => finishEvents(new Response(JSON.stringify({ items: [], page: 1, pageSize: 20, total: 0 }))));
   });
 

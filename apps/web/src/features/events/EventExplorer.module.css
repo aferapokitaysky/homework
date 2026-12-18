@@ -914,6 +914,36 @@
   padding: 20px;
 }
 
+.mapApp :global(.discovery-loading-list) {
+  padding: 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.mapApp :global(.discovery-loading-list p) { margin: 0 0 14px; }
+.mapApp :global(.discovery-loading-cards) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr));
+  gap: 12px;
+}
+.mapApp :global(.discovery-loading-card) {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.mapApp :global(.discovery-loading-card > span),
+.mapApp :global(.discovery-loading-card i) {
+  display: block;
+  background: var(--paper);
+  border-radius: 8px;
+}
+.mapApp :global(.discovery-loading-card > span) { width: 56px; height: 56px; flex: none; }
+.mapApp :global(.discovery-loading-card > div) { flex: 1; display: grid; align-content: center; gap: 8px; }
+.mapApp :global(.discovery-loading-card i) { height: 10px; width: 85%; }
+.mapApp :global(.discovery-loading-card i:first-child) { width: 45%; }
+.mapApp :global(.discovery-loading-card i:last-child) { width: 65%; }
+
 .mapApp :global(.results-layout--list) :global(.map-frame) {
   display: none;
 }
