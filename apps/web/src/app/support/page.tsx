@@ -17,5 +17,5 @@ const document: LegalDocument = {
 };
 
 export default function SupportPage() {
-  return <LegalPage path="/support" document={document}><SupportContact /></LegalPage>;
+  return <LegalPage path="/support" document={document} introduction={<SupportContact />} />;
 }

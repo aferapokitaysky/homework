@@ -13,7 +13,7 @@ const legalLinks = [
   ["Правила сообщества", "/community-guidelines"],
 ] as const;
 
-export function LegalPage({ document, path, children }: { document: LegalDocument; path: string; children?: ReactNode }) {
+export function LegalPage({ document, path, children, introduction }: { document: LegalDocument; path: string; children?: ReactNode; introduction?: ReactNode }) {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -24,6 +24,7 @@ export function LegalPage({ document, path, children }: { document: LegalDocumen
         <h1 className={styles.title}>{document.title}</h1>
         <p className={styles.summary}>{document.summary}</p>
         <p className={styles.updated}>Обновлено 14 декабря 2026 года. Страница описывает тестовую сборку; перед публичным запуском владелец должен подтвердить контакты и сроки хранения данных.</p>
+        {introduction}
         <div className={styles.sections}>
           {document.sections.map((section) => (
             <section className={styles.section} key={section.title}>
@@ -50,7 +51,10 @@ export function SupportContact() {
   return (
     <div className={styles.contact}>
       {email ? (
-        <p>Напишите нам: <a href={`mailto:${email}`}>{email}</a></p>
+        <>
+        <p>Связаться с поддержкой</p>
+        <a className={styles.contactAction} href={`mailto:${email}`}>{email}</a>
+        </>
       ) : (
         <p className={styles.contactMissing}>Контакт поддержки пока не настроен. Владелец сервиса должен добавить его до публичного запуска.</p>
       )}
