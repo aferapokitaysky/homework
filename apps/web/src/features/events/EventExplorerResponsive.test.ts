@@ -6,6 +6,12 @@ const editorStyles = readFileSync(new URL("./EventEditor.module.css", import.met
 const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
 
 describe("адаптивная карта событий", () => {
+  it("сворачивает фильтры после закрытия и учитывает ограничение движения", () => {
+    expect(discoveryStyles).toMatch(/\.panel\s*\{[^}]*transition:[^}]*display 180ms allow-discrete/);
+    expect(discoveryStyles).toMatch(/\.panel:popover-open\s*\{[^}]*opacity: 1/);
+    expect(discoveryStyles).toMatch(/@starting-style\s*\{\s*\.panel:popover-open/);
+    expect(discoveryStyles).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.panel[^}]*transition: none/);
+  });
   it("переносит управление картой выше предпросмотра выбранного события", () => {
     expect(stylesheet).toMatch(/\.mapApp:has\(:global\(\.map-selected\)\) :global\(\.maplibregl-ctrl-bottom-right\)\s*\{[^}]*top: 92px;[^}]*bottom: auto/);
   });
