@@ -498,10 +498,14 @@ export function EventExplorer() {
       }
       if (!response.ok) throw new Error(`Сервер ответил с кодом ${response.status}`);
 
+      const updateSaved = (item: LocalEvent | null) => item?.id === event.id ? { ...item, isSaved: !event.isSaved } : item;
+      setDetailSnapshot(updateSaved);
+      setSelectedSnapshot(updateSaved);
       updateCatalogEvents((current) => current
         .map((item) => item.id === event.id ? { ...item, isSaved: !event.isSaved } : item)
         .filter((item) => !savedOnly || item.id !== event.id || !event.isSaved));
-      if (savedOnly && event.isSaved) setTotalEvents(current => Math.max(0, current - 1));
+      // После удаления смещаются границы страниц сохранённой выдачи.
+      if (savedOnly && event.isSaved) await loadEvents(1);
     } catch {
       setSaveError("Не удалось изменить сохранение. Попробуйте ещё раз.");
     } finally {
