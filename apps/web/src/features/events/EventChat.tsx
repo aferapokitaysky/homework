@@ -64,6 +64,8 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
   const [olderError, setOlderError] = useState("");
   const [historyExhausted, setHistoryExhausted] = useState(false);
   const previousHeight = useRef<number | null>(null);
+  const sendingRequest = useRef(false);
+  const historyRequest = useRef(false);
   const session = useRef<ReturnType<typeof connectChat> | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -98,7 +100,8 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
 
   async function loadOlder() {
     const chat = session.current;
-    if (!chat || state.status !== "connected" || olderLoading || !messages.length) return;
+    if (!chat || state.status !== "connected" || historyRequest.current || !messages.length) return;
+    historyRequest.current = true;
     setOlderLoading(true);
     setOlderError("");
     try {
@@ -113,6 +116,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
     } catch (reason) {
       if (session.current === chat) setOlderError(chatError(reason, "Не удалось загрузить предыдущие сообщения."));
     } finally {
+      historyRequest.current = false;
       if (session.current === chat) setOlderLoading(false);
     }
   }
@@ -124,7 +128,8 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const chat = session.current;
-    if (!chat || !canSend) return;
+    if (!chat || !canSend || sendingRequest.current) return;
+    sendingRequest.current = true;
     setSending(true);
     setSendError("");
     try {
@@ -136,6 +141,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
     } catch (reason) {
       if (session.current === chat) setSendError(chatError(reason, "Не удалось отправить сообщение. Попробуйте ещё раз."));
     } finally {
+      sendingRequest.current = false;
       if (session.current === chat) setSending(false);
     }
   }

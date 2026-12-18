@@ -102,3 +102,35 @@ it("обновляет подсказку отправки при подключ
     vi.mocked(connectChat).mockClear();
   }
 });
+
+it("отправляет сообщение один раз при повторной отправке формы", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<EventChat eventId="11111111-1111-1111-1111-111111111111" userId="user" />));
+    act(() => container.querySelector("button")!.click());
+    const [, listener] = vi.mocked(connectChat).mock.lastCall!;
+    const connection = vi.mocked(connectChat).mock.results.at(-1)!.value;
+    let finish!: () => void;
+    vi.mocked(connection.send).mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
+    act(() => listener.state({ status: "connected" }));
+    const input = container.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "До встречи");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const form = container.querySelector("form")!;
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      finish();
+    });
+    expect(connection.send).toHaveBeenCalledOnce();
+    expect(input.value).toBe("");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(connectChat).mockClear();
+  }
+});
