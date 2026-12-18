@@ -32,6 +32,7 @@ import { parsePublicEvent } from "./publicEvent";
 import {
   filterEvents,
   formatEventDate,
+  formatEventSchedule,
   parseEventResponse,
   type EventCategory,
   type LocalEvent,
@@ -592,6 +593,7 @@ export function EventExplorer() {
     Boolean(user),
   ) : null;
   const selectedMapsUrl = selectedEvent ? getDirectionsUrl(selectedEvent, "google") : null;
+  const detailSchedule = detailEvent ? formatEventSchedule(detailEvent.startsAt, detailEvent.endsAt) : null;
   const activeFilters = countActiveFilters({ day, category, recommended: mode === "recommended", sort });
   const emptyStateKey = `${day}|${category}|${mode}|${settledQuery}`;
   useEffect(() => {
@@ -983,7 +985,13 @@ export function EventExplorer() {
             </header>
             <p className="detail-description">{detailEvent.description || "Организатор пока не добавил описание."}</p>
             <div className="detail-meta">
-              <span><Icon name="calendar" />{formatEventDate(detailEvent.startsAt).full}</span>
+              <span><Icon name="calendar" /><span className={styles.schedule}>
+                <time dateTime={detailEvent.startsAt}>{detailSchedule?.start}</time>
+                {detailSchedule?.end && detailEvent.endsAt && <>
+                  <span aria-hidden="true">—</span>
+                  <time dateTime={detailEvent.endsAt}>{detailSchedule.end}</time>
+                </>}
+              </span></span>
               <span><Icon name="pin" />{detailEvent.venue}</span>
               <span><Icon name="people" />{detailEvent.attendees} участников</span>
             </div>
