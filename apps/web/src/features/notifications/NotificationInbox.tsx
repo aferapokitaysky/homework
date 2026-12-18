@@ -70,7 +70,10 @@ export function NotificationInbox() {
       setPushEnabled(!pushEnabled);
       setPushMessage(pushEnabled ? "Push отключён." : "Push включён.");
     } catch (reason) {
-      if (!operation.signal.aborted) setPushMessage(reason instanceof Error ? reason.message : "Не удалось изменить настройки.");
+      if (!operation.signal.aborted) {
+        setPushMessage(reason instanceof Error ? reason.message : "Не удалось изменить настройки.");
+        setPushCheckFailed(true);
+      }
     } finally {
       pushOperation.current = null;
       if (!operation.signal.aborted) setPushBusy(false);
