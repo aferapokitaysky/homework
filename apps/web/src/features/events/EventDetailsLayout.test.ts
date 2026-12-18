@@ -5,6 +5,12 @@ const directions = readFileSync(new URL("./MapDirections.module.css", import.met
 const styles = readFileSync(new URL("./EventExplorer.module.css", import.meta.url), "utf8");
 
 describe("компоновка деталей события", () => {
+  it("размещает управление рядом только при достаточной ширине панели", () => {
+    expect(styles).toMatch(/\.managementActions\s*\{[^}]*container-type: inline-size/);
+    expect(styles).toMatch(/\.managementButtons\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(styles).toMatch(/@container \(min-width: 420px\)\s*\{\s*\.managementButtons\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/);
+  });
+
   it("выделяет отмену события и сохраняет доступный фокус", () => {
     expect(styles).toMatch(/\.managementActions \.cancelAction\s*\{[^}]*min-height: 44px;[^}]*var\(--danger\)/);
     expect(styles).toMatch(/\.cancelAction:focus-visible\s*\{[^}]*outline: 2px solid var\(--danger\)/);
