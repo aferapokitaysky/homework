@@ -195,8 +195,9 @@
 }
 
 .detailActions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: start;
   gap: 10px;
   min-width: 0;
 }
@@ -211,13 +212,12 @@
 .detailActions :global(.detail-action) :global(.icon) { flex: none; }
 
 .detailActions > :global(.detail-action) {
-  flex: 1 1 200px;
-  width: auto;
+  width: 100%;
 }
 
 .detailActions > :global(.form-message),
 .detailActions .reportAction {
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
 }
 
 .managementActions {
@@ -265,12 +265,12 @@
 }
 
 .detailActions .reportAction {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--line);
+  justify-self: end;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--surface);
+  background: transparent;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;

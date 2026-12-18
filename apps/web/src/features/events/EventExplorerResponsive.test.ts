@@ -10,8 +10,8 @@ describe("адаптивная карта событий", () => {
     expect(discoveryStyles).toMatch(/\.panel \.dateFieldset\s*\{[^}]*display: block/);
     expect(discoveryStyles).toMatch(/\.dateChoices\s*\{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
   });
-  it("выравнивает жалобу по ширине остальных действий события", () => {
-    expect(stylesheet).toMatch(/\.detailActions \.reportAction\s*\{[^}]*width: 100%;[^}]*min-height: 44px;[^}]*border:/);
+  it("выделяет жалобу как второстепенное действие события", () => {
+    expect(stylesheet).toMatch(/\.detailActions \.reportAction\s*\{[^}]*justify-self: end;[^}]*min-height: 40px;[^}]*border:/);
     expect(stylesheet).toMatch(/\.detailActions \.reportAction:focus-visible\s*\{[^}]*outline:/);
   });
   it("сохраняет размер кнопки закрытия в компактной выдаче", () => {
