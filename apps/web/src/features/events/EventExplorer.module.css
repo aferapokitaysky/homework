@@ -608,10 +608,10 @@
 
 .mapApp :global(.discovery-state-close) {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 32px;
-  min-height: 32px;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  min-height: 40px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -623,6 +623,10 @@
 }
 
 .mapApp :global(.discovery-state-close):hover { background: var(--paper); }
+.mapApp :global(.discovery-state-close):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .mapApp :global(.discovery-state-art) {
   display: grid;
@@ -644,7 +648,10 @@
   min-width: 0;
   display: grid;
   gap: 4px;
-  padding-right: 24px;
+}
+
+.mapApp :global(.discovery-state:has(.discovery-state-close) .discovery-state-copy) {
+  padding-right: 30px;
 }
 
 .mapApp :global(.discovery-state-copy strong) {
@@ -1194,7 +1201,7 @@
     font-size: 11px;
   }
 
-  .mapApp :global(.results-layout--map-state .discovery-state button) {
+  .mapApp :global(.results-layout--map-state .discovery-state > button:not(.discovery-state-close)) {
     min-height: 36px;
     padding-inline: 10px;
   }
