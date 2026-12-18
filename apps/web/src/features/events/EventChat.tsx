@@ -30,6 +30,7 @@ export function EventChat({ eventId, userId }: EventChatProps) {
 
 function ChatDisclosure({ eventId, userId }: EventChatProps) {
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
   const contentId = useId();
   return (
     <section className={styles.room} aria-label="Чат события">
@@ -44,17 +45,19 @@ function ChatDisclosure({ eventId, userId }: EventChatProps) {
         <span>{open ? "Свернуть" : "Открыть"}</span>
       </button>
       <div id={contentId} hidden={!open}>
-        {open && <ChatRoom eventId={eventId} userId={userId} />}
+        {open && <ChatRoom eventId={eventId} userId={userId} draft={draft} onDraftChange={setDraft} />}
       </div>
     </section>
   );
 }
 
-function ChatRoom({ eventId, userId }: EventChatProps) {
+function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
+  draft: string;
+  onDraftChange: (draft: string) => void;
+}) {
   const [state, setState] = useState<ChatState>({ status: "connecting" });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [attempt, setAttempt] = useState(0);
-  const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const session = useRef<ReturnType<typeof connectChat> | null>(null);
@@ -99,7 +102,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
       await chat.send(draft);
       if (session.current === chat) {
         follow.current = true;
-        setDraft("");
+        onDraftChange("");
       }
     } catch (reason) {
       if (session.current === chat) setSendError(chatError(reason, "Не удалось отправить сообщение. Попробуйте ещё раз."));
@@ -170,7 +173,7 @@ function ChatRoom({ eventId, userId }: EventChatProps) {
                 aria-describedby={hint}
                 aria-invalid={tooLong}
                 placeholder="Напишите участникам"
-                onChange={event => { setDraft(event.target.value); setSendError(""); }}
+                onChange={event => { onDraftChange(event.target.value); setSendError(""); }}
               />
             </label>
             <div className={styles.actions}>
