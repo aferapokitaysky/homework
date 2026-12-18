@@ -329,11 +329,39 @@ describe("сессия каталога", () => {
       await act(async () => root?.render(<EventExplorer />));
       await act(async () => container?.querySelector<HTMLButtonElement>('[aria-label="Сохранённое"]')?.click());
       const card = container.querySelector<HTMLButtonElement>(".event-card")!;
+      vi.spyOn(card, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
       card.focus();
       await act(async () => card.click());
       expect(container.querySelector("dialog[open]")).not.toBeNull();
       await act(async () => container?.querySelector<HTMLButtonElement>('dialog[open] [aria-label="Закрыть"]')?.click());
       expect(document.activeElement).toBe(card);
+    } finally {
+      prototype.showModal = showModal;
+      prototype.close = close;
+    }
+  });
+
+  it("возвращает фокус в поиск, если открывшая кнопка скрылась", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    const showModal = prototype.showModal;
+    const close = prototype.close;
+    prototype.showModal = function () { this.open = true; };
+    prototype.close = function () { this.open = false; };
+    const event = { id: "event-1", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z", venue: "Парк", latitude: 50, longitude: 30 };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 })
+      : Response.json({ items: [event], page: 1, pageSize: 20, total: 1 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    try {
+      await act(async () => root?.render(<EventExplorer />));
+      const card = container.querySelector<HTMLButtonElement>(".event-card")!;
+      card.focus();
+      await act(async () => card.click());
+      await act(async () => container?.querySelector<HTMLButtonElement>(".mini-open")?.click());
+      await act(async () => container?.querySelector<HTMLButtonElement>('dialog[open] [aria-label="Закрыть"]')?.click());
+      expect(document.activeElement).toBe(container.querySelector('input[aria-label="Поиск событий"]'));
     } finally {
       prototype.showModal = showModal;
       prototype.close = close;
