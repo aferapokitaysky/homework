@@ -94,6 +94,7 @@ export function EventExplorer() {
     ? recommendations.map(item => item.event)
     : catalogMapEvents, [mode, recommendations, catalogMapEvents]);
   const [recommendationState, setRecommendationState] = useState<"idle" | "loading" | "error">("idle");
+  const [recommendationLoginRequired, setRecommendationLoginRequired] = useState(false);
   const eventsRef = useRef(mapEvents);
   useEffect(() => {
     eventsRef.current = mapEvents;
@@ -112,6 +113,7 @@ export function EventExplorer() {
     recommendationRequest.current = null;
     setRecommendations(null);
     setRecommendationState("idle");
+    setRecommendationLoginRequired(false);
     setMode("nearby");
   }, []);
   const [authOpen, setAuthOpen] = useState(false);
@@ -506,6 +508,7 @@ export function EventExplorer() {
     recommendationRequest.current?.abort();
     const controller = new AbortController();
     recommendationRequest.current = controller;
+    setRecommendationLoginRequired(false);
     if (!apiBase) {
       setRecommendationState("error");
       setMode("recommended");
@@ -520,6 +523,13 @@ export function EventExplorer() {
         cache: "no-store",
         signal: controller.signal,
       });
+      if (response.status === 401) {
+        if (!controller.signal.aborted) {
+          setRecommendationLoginRequired(true);
+          setRecommendationState("error");
+        }
+        return;
+      }
       if (!response.ok) throw new Error("Не удалось получить рекомендации");
       const payload: unknown = await response.json();
       if (controller.signal.aborted) return;
@@ -819,7 +829,11 @@ export function EventExplorer() {
               void loadEvents(1, false);
             }} />}
           </div>
-          {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации временно недоступны."}</span><button onClick={showNearby}>К событиям рядом</button></div>}
+          {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status">
+            <span>{recommendationLoginRequired ? "Войдите снова, чтобы открыть подборку." : "Не удалось загрузить подборку."}</span>
+            <button onClick={() => recommendationLoginRequired ? openAuth() : void loadRecommendations()}>{recommendationLoginRequired ? "Войти" : "Повторить"}</button>
+            <button onClick={showNearby}>К событиям рядом</button>
+          </div>}
           {statusMessage && <p className="form-message" role="status">{statusMessage}</p>}
           <div className={`results-layout${savedOnly ? " results-layout--saved" : ""}${!mapAvailable ? " results-layout--list" : ""}${view === "list" ? " results-layout--list-mode" : ""}${compactMapState ? " results-layout--map-state" : ""}`}>
             {mapAvailable && !savedOnly && (
