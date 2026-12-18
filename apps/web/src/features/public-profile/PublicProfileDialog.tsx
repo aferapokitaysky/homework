@@ -95,7 +95,7 @@ const eventIcons: Record<string, LucideIcon> = {
 };
 
 function EventHistory({ profile }: { profile: PublicProfile }) {
-  const [visibleCount, setVisibleCount] = useState(5);
+  const [visibleCounts, setVisibleCounts] = useState({ Organizer: 5, Participant: 5 });
   if (profile.eventHistory === null) return (
     <section className={styles.history} aria-labelledby="public-profile-history">
       <h4 id="public-profile-history">Мероприятия</h4>
@@ -103,19 +103,19 @@ function EventHistory({ profile }: { profile: PublicProfile }) {
     </section>
   );
 
-  const visibleEvents = profile.eventHistory.slice(0, visibleCount);
+  const history = profile.eventHistory;
   return (
     <section className={styles.history} aria-labelledby="public-profile-history">
       <h4 id="public-profile-history">Мероприятия</h4>
-      {profile.eventHistory.length === 0 ? <p>Пока нет прошедших публичных мероприятий.</p> : (
+      {history.length === 0 ? <p>Пока нет прошедших публичных мероприятий.</p> : (
         <>
           {(["Organizer", "Participant"] as const).map(role => {
-            const events = visibleEvents.filter(event => event.role === role);
+            const events = history.filter(event => event.role === role);
             if (!events.length) return null;
             return (
               <div className={styles.historyGroup} key={role}>
                 <h5>{role === "Organizer" ? "Проводил" : "Участвовал"}</h5>
-                <ul>{events.map(event => {
+                <ul>{events.slice(0, visibleCounts[role]).map(event => {
                   const EventIcon = eventIcons[event.category] ?? Shapes;
                   return (
                     <li key={event.eventId}>
@@ -138,12 +138,14 @@ function EventHistory({ profile }: { profile: PublicProfile }) {
                     </li>
                   );
                 })}</ul>
+                {events.length > visibleCounts[role] && (
+                  <button className={styles.secondary} type="button" onClick={() => setVisibleCounts(counts => ({
+                    ...counts, [role]: counts[role] + 5,
+                  }))}>Показать ещё</button>
+                )}
               </div>
             );
           })}
-          {profile.eventHistory.length > visibleCount && (
-            <button className={styles.secondary} type="button" onClick={() => setVisibleCount(count => count + 5)}>Показать ещё</button>
-          )}
         </>
       )}
     </section>
