@@ -84,6 +84,15 @@ describe("адаптивная карта событий", () => {
     expect(discoveryStyles).toMatch(/\.dock\s*\{\s*position: absolute/);
   });
 
+  it("удерживает обе версии логотипа на одной высоте при смене ширины", () => {
+    for (const selector of ["brand-mark", "brand-lockup-image"]) {
+      const rule = stylesheet.match(new RegExp(`\\.mapApp :global\\(\\.${selector}\\) \\{([^}]+)`))?.[1];
+      expect(rule).toContain("position: absolute");
+      expect(rule).toContain("top: 50%");
+      expect(rule).toContain("transform: translateY(-50%)");
+    }
+  });
+
   it("сохраняет доступ к результатам под открытыми фильтрами на узком экране", () => {
     expect(stylesheet).toMatch(/@media \(min-width: 641px\) and \(max-width: 856px\)[\s\S]*?#event-filters:popover-open[\s\S]*?top: min\(440px, 66dvh\)/);
     expect(stylesheet).toMatch(/#event-filters:popover-open\)\) :global\(\.results-layout .event-results\)\s*\{[^}]*top: calc\(80px \+ 45dvh\)/);
