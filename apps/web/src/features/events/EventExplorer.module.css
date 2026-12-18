@@ -669,10 +669,20 @@
   grid-template-columns: auto minmax(0, 1fr);
 }
 
+.mapApp :global(.discovery-state:has(.discovery-state-close)) {
+  grid-template-columns: minmax(0, 1fr) 40px;
+}
+
+.mapApp :global(.discovery-state--illustrated:has(.discovery-state-close)) {
+  grid-template-columns: auto minmax(0, 1fr) 40px;
+}
+
 .mapApp :global(.discovery-state-close) {
-  position: absolute;
-  top: 6px;
-  right: 6px;
+  position: static;
+  grid-column: -2 / -1;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
   width: 40px;
   min-height: 40px;
   display: grid;
@@ -714,7 +724,17 @@
 }
 
 .mapApp :global(.discovery-state:has(.discovery-state-close) .discovery-state-copy) {
-  padding-right: 30px;
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.mapApp :global(.discovery-state--illustrated:has(.discovery-state-close) .discovery-state-copy) {
+  grid-column: 2;
+}
+
+.mapApp :global(.discovery-state--illustrated:has(.discovery-state-close) .discovery-state-art) {
+  grid-row: 1;
+  grid-column: 1;
 }
 
 .mapApp :global(.discovery-state-copy strong) {
