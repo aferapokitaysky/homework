@@ -27,6 +27,20 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("предлагает вход при истёкшей сессии подборки", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/recommendations") || url.endsWith("/me")
+      ? new Response(null, { status: 401 })
+      : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const button = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "Подборка для меня")!;
+    await act(async () => button.click());
+    expect(container.textContent).toContain("Войдите снова, чтобы открыть подборку.");
+    expect(Array.from(container.querySelectorAll("button")).some(element => element.textContent === "Войти")).toBe(true);
+  });
+
   it("показывает причины и события подборки вне загруженной страницы", async () => {
     const event = { id: "recommended", title: "Концерт", category: "music", startsAt: "2099-06-01T18:00:00Z",
       latitude: 50, longitude: 30, visibility: "Public" };
