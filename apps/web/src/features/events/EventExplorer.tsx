@@ -43,6 +43,7 @@ import { appendEventPage, findOpenEvent } from "./eventSelection";
 import { countActiveFilters } from "./filterState";
 import { parseRecommendations, type RecommendationItem } from "./recommendations";
 import { RecommendationFeedbackControl } from "./RecommendationFeedback";
+import { recommendationLocationQuery } from "./recommendationLocation";
 
 const EventMap = dynamic(() => import("./EventMap").then((module) => module.EventMap), {
   ssr: false,
@@ -85,6 +86,8 @@ export function EventExplorer() {
   const [day, setDay] = useState("");
   const [view, setView] = useState<ViewMode>("map");
   const [mode, setMode] = useState<CatalogMode>("nearby");
+  const locationRef = useRef<[number, number] | null>(null);
+  const handleLocation = useCallback((coordinates: [number, number]) => { locationRef.current = coordinates; }, []);
   const [savedOnly, setSavedOnly] = useState(false);
   const [showDemands, setShowDemands] = useState(false);
   const [savingEventId, setSavingEventId] = useState<string | null>(null);
@@ -517,7 +520,8 @@ export function EventExplorer() {
     setRecommendationState("loading");
     setMode("recommended");
     try {
-      const response = await fetch(`${apiBase}/recommendations`, {
+      const query = recommendationLocationQuery(locationRef.current);
+      const response = await fetch(`${apiBase}/recommendations${query}`, {
         credentials: "include",
         headers: { Accept: "application/json" },
         cache: "no-store",
@@ -838,7 +842,7 @@ export function EventExplorer() {
           <div className={`results-layout${savedOnly ? " results-layout--saved" : ""}${!mapAvailable ? " results-layout--list" : ""}${view === "list" ? " results-layout--list-mode" : ""}${compactMapState ? " results-layout--map-state" : ""}`}>
             {mapAvailable && !savedOnly && (
               <div className="map-frame">
-                <EventMap events={mode === "recommended" ? filteredEvents : mapEvents} selectedId={selectedEvent?.id ?? null} onSelect={selectEvent} onUnavailable={handleMapUnavailable} />
+                <EventMap events={mode === "recommended" ? filteredEvents : mapEvents} selectedId={selectedEvent?.id ?? null} onSelect={selectEvent} onUnavailable={handleMapUnavailable} onLocation={handleLocation} />
                 {selectedEvent && view === "map" && (
                   <SelectedEventPreview
                     key={selectedEvent.id}
