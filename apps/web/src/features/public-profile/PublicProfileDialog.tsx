@@ -131,7 +131,7 @@ function EventHistory({ profile }: { profile: PublicProfile }) {
                         </span>
                       </Link>
                       {!!event.photoUrls?.length && <div className={styles.historyPhotos} aria-label={`Фотографии: ${event.title}`}>
-                        {event.photoUrls.slice(0, 4).map((url, index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть фото ${index + 1} события ${event.title}`}>
+                        {event.photoUrls.map((url, index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть фото ${index + 1} события ${event.title}`}>
                           <Image src={url} alt="" width={64} height={48} unoptimized />
                         </a>)}
                       </div>}

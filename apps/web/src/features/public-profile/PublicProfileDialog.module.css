@@ -55,7 +55,7 @@
 .history .eventCard:hover { border-color:var(--accent); }
 .eventArt { display:grid; flex:0 0 44px; width:44px; height:44px; place-items:center; border-radius:12px; background:color-mix(in srgb,var(--lavender) 30%,var(--surface)); }
 .eventCover { flex:0 0 64px; width:64px; height:64px; object-fit:cover; border-radius:12px; }
-.historyPhotos { display:flex; gap:6px; padding:8px 4px 0; }
+.historyPhotos { display:flex; flex-wrap:wrap; gap:6px; padding:8px 4px 0; }
 .historyPhotos a { display:block; border-radius:8px; overflow:hidden; }
 .historyPhotos img { display:block; width:48px; height:36px; object-fit:cover; }
 .eventCopy { display:grid; gap:5px; min-width:0; overflow-wrap:anywhere; }
