@@ -8,6 +8,29 @@ import { EventChat } from "./EventChat";
 vi.mock("@/lib/chatConnection", () => ({ connectChat: vi.fn(() => ({ stop: vi.fn(), send: vi.fn() })) }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+it("сохраняет черновик при сворачивании чата", () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<EventChat eventId="11111111-1111-1111-1111-111111111111" userId="user" />));
+    const disclosure = container.querySelector("button")!;
+    act(() => disclosure.click());
+    const input = container.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "До встречи");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => disclosure.click());
+    act(() => disclosure.click());
+    expect(container.querySelector("textarea")?.value).toBe("До встречи");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(connectChat).mockClear();
+  }
+});
+
 it("подключает чат при открытии и освобождает соединение при закрытии", () => {
   const container = document.createElement("div");
   document.body.append(container);
