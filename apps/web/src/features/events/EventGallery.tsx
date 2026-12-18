@@ -8,9 +8,15 @@ import { errorText, request } from "@/lib/http";
 import { validateProfileImage } from "@/features/profile/ProfileBasicsSection";
 import styles from "./EventGallery.module.css";
 
-export function EventGallery({ eventId, editable = false, disabled = false, onBusyChange }: {
+type EventGalleryProps = {
   eventId: string; editable?: boolean; disabled?: boolean; onBusyChange?: (busy: boolean) => void;
-}) {
+};
+
+export function EventGallery(props: EventGalleryProps) {
+  return <EventGalleryContent key={props.eventId} {...props} />;
+}
+
+function EventGalleryContent({ eventId, editable = false, disabled = false, onBusyChange }: EventGalleryProps) {
   const [photos, setPhotos] = useState<string[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
@@ -18,6 +24,9 @@ export function EventGallery({ eventId, editable = false, disabled = false, onBu
   const [revision, setRevision] = useState(0);
   const [selectedPhoto, setSelectedPhoto] = useState<number | null>(null);
   const operation = useRef<AbortController | null>(null);
+  const busyChange = useRef(onBusyChange);
+
+  useEffect(() => { busyChange.current = onBusyChange; }, [onBusyChange]);
 
   useEffect(() => {
     if (selectedPhoto === null) return;
@@ -37,7 +46,14 @@ export function EventGallery({ eventId, editable = false, disabled = false, onBu
     void request<string[]>(`/events/${encodeURIComponent(eventId)}/photos`, "GET", undefined, controller.signal)
       .then(result => { if (!controller.signal.aborted) { setPhotos(result); setStatus("ready"); } })
       .catch(() => { if (!controller.signal.aborted) setStatus("error"); });
-    return () => { controller.abort(); operation.current?.abort(); operation.current = null; };
+    return () => {
+      controller.abort();
+      if (operation.current) {
+        operation.current.abort();
+        operation.current = null;
+        busyChange.current?.(false);
+      }
+    };
   }, [eventId, revision]);
 
   async function changePhoto(file?: File, photoUrl?: string) {

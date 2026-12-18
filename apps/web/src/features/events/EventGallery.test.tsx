@@ -8,6 +8,31 @@ import { request } from "@/lib/http";
 vi.mock("@/lib/http", () => ({ request: vi.fn(), errorText: () => "Ошибка" }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+it("закрывает просмотр при переходе к другому событию", async () => {
+  const prototype = HTMLDialogElement.prototype;
+  const showModal = prototype.showModal;
+  const close = prototype.close;
+  prototype.showModal = function () { this.open = true; };
+  prototype.close = function () { this.open = false; };
+  vi.mocked(request).mockResolvedValueOnce(["/first.webp"]).mockResolvedValueOnce(["/other.webp"]);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<EventGallery eventId="first" />));
+    act(() => container.querySelector("button")!.click());
+    expect(container.querySelector("dialog")).not.toBeNull();
+    await act(async () => root.render(<EventGallery eventId="other" />));
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/other.webp");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    prototype.showModal = showModal;
+    prototype.close = close;
+  }
+});
+
 it("показывает фото и удаляет выбранное после ответа сервера", async () => {
   const photo = "/api/v1/events/event/photos/photo";
   vi.mocked(request).mockResolvedValueOnce([photo]).mockResolvedValueOnce([]);
