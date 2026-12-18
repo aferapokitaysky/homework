@@ -9,6 +9,9 @@ describe("адаптивная карта событий", () => {
   it("переносит управление картой выше предпросмотра выбранного события", () => {
     expect(stylesheet).toMatch(/\.mapApp:has\(:global\(\.map-selected\)\) :global\(\.maplibregl-ctrl-bottom-right\)\s*\{[^}]*top: 92px;[^}]*bottom: auto/);
   });
+  it("оставляет место для управления рядом с планшетной выдачей", () => {
+    expect(stylesheet).toMatch(/@container \(min-width:761px\) and \(max-width:1050px\)\s*\{\s*\.mapApp :global\(\.maplibregl-ctrl-bottom-right\)\s*\{[^}]*right: 358px/);
+  });
   it("оставляет быстрым датам и календарю отдельные строки", () => {
     expect(discoveryStyles).toMatch(/\.panel \.dateFieldset\s*\{[^}]*display: block/);
     expect(discoveryStyles).toMatch(/\.dateChoices\s*\{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
