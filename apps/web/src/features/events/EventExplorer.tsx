@@ -40,7 +40,7 @@ import { buildEventQuery, eventCatalogScope, parseEventPage } from "./api/eventQ
 import { canManageEvent, hasActiveParticipation, parseParticipationStatus, participationStatusLabel } from "./participation";
 import { getParticipationAction, parseParticipationState } from "./publicParticipation";
 import { appendEventPage, findOpenEvent } from "./eventSelection";
-import { countActiveFilters } from "./filterState";
+import { countActiveFilters, localDateOffset } from "./filterState";
 import { parseRecommendations, type RecommendationItem } from "./recommendations";
 import { RecommendationFeedbackControl } from "./RecommendationFeedback";
 import { recommendationLocationQuery } from "./recommendationLocation";
@@ -792,9 +792,16 @@ export function EventExplorer() {
               <button popoverTarget="event-filters" popoverTargetAction="hide" aria-label="Закрыть фильтры"><X size={20} /></button>
             </div>
             <div className={bar.filterFields}>
-              <label className={bar.filterGroup}><span>Дата</span>
-                <input type="date" value={day} onChange={event => setDay(event.target.value)} />
-              </label>
+              <fieldset className={bar.dateFieldset}>
+                <legend>Дата</legend>
+                <div className={bar.dateChoices}>
+                  {[{ label: "Любая", value: "" }, { label: "Сегодня", value: localDateOffset(0) }, { label: "Завтра", value: localDateOffset(1) }].map(choice =>
+                    <button key={choice.label} type="button" aria-pressed={day === choice.value} onClick={() => setDay(choice.value)}>{choice.label}</button>)}
+                </div>
+                <label className={bar.filterGroup}><span>Выбрать дату</span>
+                  <input type="date" value={day} onChange={event => setDay(event.target.value)} />
+                </label>
+              </fieldset>
               {!savedOnly && <>
                 <fieldset className={bar.categoryFieldset}>
                   <legend>Категория</legend>
