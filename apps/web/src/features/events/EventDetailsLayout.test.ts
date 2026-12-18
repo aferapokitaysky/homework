@@ -17,4 +17,10 @@ describe("компоновка деталей события", () => {
   it("сохраняет закрытие доступным при прокрутке", () => {
     expect(styles).toMatch(/\.detailToolbar\s*\{[^}]*position: sticky;[^}]*top: 0/);
   });
+
+  it("переносит действия на новую строку при нехватке места", () => {
+    expect(styles).toMatch(/\.detailActions\s*\{[^}]*display: flex;[^}]*flex-wrap: wrap/);
+    expect(styles).toMatch(/\.detailActions > :global\(\.detail-action\)\s*\{[^}]*flex: 1 1 200px/);
+    expect(styles).toMatch(/\.detailHero:has\(\.detailCover\) \.detailBadges\s*\{[^}]*grid-column: 1 \/ -1/);
+  });
 });
