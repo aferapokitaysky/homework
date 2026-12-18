@@ -19,8 +19,9 @@ describe("компоновка деталей события", () => {
   });
 
   it("переносит действия на новую строку при нехватке места", () => {
-    expect(styles).toMatch(/\.detailActions\s*\{[^}]*display: grid;[^}]*repeat\(auto-fit, minmax\(min\(100%, 200px\), 1fr\)/);
-    expect(styles).toMatch(/\.detailActions > :global\(\.detail-action\)\s*\{[^}]*width: 100%/);
+    expect(styles).toMatch(/\.detailActions\s*\{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(styles).toMatch(/\.primaryActions\s*\{[^}]*repeat\(auto-fit, minmax\(min\(100%, 200px\), 1fr\)/);
+    expect(styles).toMatch(/\.primaryActions > :global\(\.detail-action\)\s*\{[^}]*width: 100%/);
     expect(styles).toMatch(/\.detailActions .reportAction\s*\{[^}]*justify-self: end/);
     expect(styles).toMatch(/\.detailHero:has\(\.detailCover\) \.detailBadges\s*\{[^}]*grid-column: 1 \/ -1/);
   });

@@ -196,7 +196,7 @@
 
 .detailActions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 10px;
   min-width: 0;
@@ -211,7 +211,13 @@
 
 .detailActions :global(.detail-action) :global(.icon) { flex: none; }
 
-.detailActions > :global(.detail-action) {
+.primaryActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.primaryActions > :global(.detail-action) {
   width: 100%;
 }
 
