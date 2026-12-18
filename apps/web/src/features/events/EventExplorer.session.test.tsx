@@ -27,6 +27,35 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("повторяет неудачную страницу без потери предыдущих событий", async () => {
+    const event = (id: string) => ({ id, title: id, category: "music", startsAt: "2099-06-01T18:00:00Z",
+      latitude: 50, longitude: 30, venue: "Парк", visibility: "Public" });
+    let attempts = 0;
+    let paginationStarted = false;
+    const fetchEvents = vi.fn(async (url: string) => {
+      if (url.endsWith("/me")) return new Response(null, { status: 401 });
+      if (new URL(url, "http://localhost").searchParams.get("page") === "2") {
+        if (!paginationStarted) return new Response(null, { status: 503 });
+        attempts += 1;
+        return attempts === 1 ? new Response(null, { status: 503 })
+          : Response.json({ items: [event("Второе")], page: 2, pageSize: 1, total: 2 });
+      }
+      return Response.json({ items: [event("Первое")], page: 1, pageSize: 1, total: 2 });
+    });
+    vi.stubGlobal("fetch", fetchEvents);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const button = (label: string) => Array.from(container!.querySelectorAll("button")).find(element => element.textContent === label)!;
+    paginationStarted = true;
+    await act(async () => button("Показать ещё").click());
+    expect(container.textContent).toContain("Не удалось загрузить следующую страницу.");
+    await act(async () => button("Повторить").click());
+    expect(attempts).toBe(2);
+    expect(container.textContent).toContain("Первое");
+    expect(container.textContent).toContain("Второе");
+  });
   it("закрывает фильтры перед переходом к поиску с клавиатуры", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
       ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
