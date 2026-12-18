@@ -27,6 +27,22 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("объясняет пустую подборку и возвращает к событиям", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/recommendations")
+      ? Response.json([]) : url.endsWith("/me") ? new Response(null, { status: 401 })
+        : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const button = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "Подборка для меня")!;
+    await act(async () => button.click());
+    expect(container.textContent).toContain("Пока нет подходящих рекомендаций");
+    const back = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "К событиям рядом")!;
+    await act(async () => back.click());
+    expect(button.textContent).toBe("Подборка для меня");
+  });
+
   it("предлагает вход при истёкшей сессии подборки", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/recommendations") || url.endsWith("/me")
       ? new Response(null, { status: 401 })
