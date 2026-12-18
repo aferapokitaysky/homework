@@ -41,6 +41,8 @@ import { canManageEvent, hasActiveParticipation, parseParticipationStatus, parti
 import { getParticipationAction, parseParticipationState } from "./publicParticipation";
 import { appendEventPage, findOpenEvent } from "./eventSelection";
 import { countActiveFilters } from "./filterState";
+import { parseRecommendations, type RecommendationItem } from "./recommendations";
+import { RecommendationFeedbackControl } from "./RecommendationFeedback";
 
 const EventMap = dynamic(() => import("./EventMap").then((module) => module.EventMap), {
   ssr: false,
@@ -74,19 +76,7 @@ export function EventExplorer() {
   const [selectedSnapshot, setSelectedSnapshot] = useState<LocalEvent | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detailSnapshot, setDetailSnapshot] = useState<LocalEvent | null>(null);
-  const mapEvents = useMemo(() => appendEventPage(events, mapPages), [events, mapPages]);
-  const eventsRef = useRef(mapEvents);
-  useEffect(() => {
-    eventsRef.current = mapEvents;
-    if (selectedId) {
-      const updated = mapEvents.find(event => event.id === selectedId);
-      if (updated) setSelectedSnapshot(updated);
-    }
-    if (detailId) {
-      const updated = mapEvents.find(event => event.id === detailId);
-      if (updated) setDetailSnapshot(updated);
-    }
-  }, [mapEvents, selectedId, detailId]);
+  const catalogMapEvents = useMemo(() => appendEventPage(events, mapPages), [events, mapPages]);
   const [selectedSummary, setSelectedSummary] = useState<(EventPreviewSummary & { eventId: string }) | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [category, setCategory] = useState<EventCategory | "Все события">("Все события");
@@ -99,13 +89,28 @@ export function EventExplorer() {
   const [showDemands, setShowDemands] = useState(false);
   const [savingEventId, setSavingEventId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [recommendedIds, setRecommendedIds] = useState<string[] | null>(null);
+  const [recommendations, setRecommendations] = useState<RecommendationItem[] | null>(null);
+  const mapEvents = useMemo(() => mode === "recommended" && recommendations
+    ? recommendations.map(item => item.event)
+    : catalogMapEvents, [mode, recommendations, catalogMapEvents]);
   const [recommendationState, setRecommendationState] = useState<"idle" | "loading" | "error">("idle");
+  const eventsRef = useRef(mapEvents);
+  useEffect(() => {
+    eventsRef.current = mapEvents;
+    if (selectedId) {
+      const updated = mapEvents.find(event => event.id === selectedId);
+      if (updated) setSelectedSnapshot(updated);
+    }
+    if (detailId) {
+      const updated = mapEvents.find(event => event.id === detailId);
+      if (updated) setDetailSnapshot(updated);
+    }
+  }, [mapEvents, selectedId, detailId]);
   const recommendationRequest = useRef<AbortController | null>(null);
   const showNearby = useCallback(() => {
     recommendationRequest.current?.abort();
     recommendationRequest.current = null;
-    setRecommendedIds(null);
+    setRecommendations(null);
     setRecommendationState("idle");
     setMode("nearby");
   }, []);
@@ -523,25 +528,19 @@ export function EventExplorer() {
         : payload && typeof payload === "object" && Array.isArray((payload as { items?: unknown }).items)
           ? (payload as { items: unknown[] }).items
           : [];
-      setRecommendedIds(items.map((item) => {
-        if (!item || typeof item !== "object") return "";
-        const record = item as Record<string, unknown>;
-        const event = record.event && typeof record.event === "object" ? record.event as Record<string, unknown> : record;
-        return String(event.id ?? event.eventId ?? event.Id ?? event.EventId ?? "");
-      }).filter(Boolean));
+      setRecommendations(parseRecommendations(items));
       setRecommendationState("idle");
     } catch {
       if (controller.signal.aborted) return;
-      setRecommendedIds(null);
+      setRecommendations(null);
       setRecommendationState("error");
     }
   };
 
   const filteredEvents = useMemo(() => {
     const visible = filterEvents(events, { category: "Все события", query: "", day: "" }, new Date(0));
-    if (mode === "recommended" && recommendedIds) {
-      const order = new Map(recommendedIds.map((id, index) => [id, index]));
-      return visible.filter((event) => order.has(event.id)).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+    if (mode === "recommended" && recommendations) {
+      return recommendations.map(item => item.event);
     }
     return visible.sort((a, b) => {
       const aCompleted = getEventStatus(a, currentTime)?.status === "completed";
@@ -549,7 +548,7 @@ export function EventExplorer() {
       if (aCompleted !== bCompleted) return aCompleted ? 1 : -1;
       return (sort === "latest" ? -1 : 1) * (new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
     });
-  }, [currentTime, events, mode, recommendedIds, sort]);
+  }, [currentTime, events, mode, recommendations, sort]);
 
   const handleEventCardSelect = useCallback((eventId: string) => {
     if (savedOnly || view === "list" || !mapAvailable) openEventDetails(eventId);
@@ -841,7 +840,7 @@ export function EventExplorer() {
             )}
 
             <section className="event-results" aria-label="Список мероприятий">
-              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>Показано {filteredEvents.length} из {totalEvents}{savedOnly ? " сохранённых" : " событий"}</p></div>{mode === "recommended" ? <span className="sort-label">По рекомендациям</span> : (
+              <div className="results-heading"><div><h2>{savedOnly ? "Сохранённые события" : mode === "recommended" ? "Подобрали для вас" : "События рядом"}</h2><p>{mode === "recommended" ? `В подборке: ${filteredEvents.length}` : `Показано ${filteredEvents.length} из ${totalEvents}${savedOnly ? " сохранённых" : " событий"}`}</p></div>{mode === "recommended" ? <span className="sort-label">По рекомендациям</span> : (
                 <span className="sort-control"><select className="sort-select" aria-label="Сортировка событий" value={sort} onChange={event => setSort(event.target.value === "latest" ? "latest" : "earliest")}>
                   <option value="earliest">Сначала ранние</option>
                   <option value="latest">Сначала поздние</option>
@@ -876,10 +875,20 @@ export function EventExplorer() {
                 /> : null
               ) : (
                 <div className="event-list">
-                  {filteredEvents.map((event) => <EventCard key={event.id} event={event} now={currentTime} selected={selectedId === event.id} onSelectEvent={handleEventCardSelect} />)}
+                  {filteredEvents.map((event) => {
+                    const recommendation = mode === "recommended" ? recommendations?.find(item => item.event.id === event.id) : undefined;
+                    const card = <EventCard event={event} now={currentTime} selected={selectedId === event.id} onSelectEvent={handleEventCardSelect} />;
+                    if (!recommendation) return <EventCard key={event.id} event={event} now={currentTime} selected={selectedId === event.id} onSelectEvent={handleEventCardSelect} />;
+                    return <div key={event.id} className={styles.recommendationCard}>
+                      {card}
+                      <RecommendationFeedbackControl item={recommendation} apiBase={apiBase}
+                        onUnauthorized={openAuth}
+                        onChange={feedback => setRecommendations(current => current?.map(item => item.event.id === event.id ? { ...item, feedback } : item) ?? null)} />
+                    </div>;
+                  })}
                 </div>
               )}
-              {!loading && !apiError && filteredEvents.length < totalEvents && <button className="load-more" type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Загружаем…" : "Показать ещё"}</button>}
+              {!loading && !apiError && mode !== "recommended" && filteredEvents.length < totalEvents && <button className="load-more" type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Загружаем…" : "Показать ещё"}</button>}
               {!mapAvailable && !savedOnly && <div className="map-fallback" role="status"><Icon name="map" /><span>Не удалось открыть карту. События доступны списком.</span>
                 <button type="button" onClick={() => { setView("map"); setMapAvailable(true); }}>Повторить</button>
               </div>}

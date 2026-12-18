@@ -27,6 +27,24 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("показывает причины и события подборки вне загруженной страницы", async () => {
+    const event = { id: "recommended", title: "Концерт", category: "music", startsAt: "2099-06-01T18:00:00Z",
+      latitude: 50, longitude: 30, visibility: "Public" };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/recommendations")
+      ? Response.json([{ event, reasons: [{ code: "category_match" }], feedback: null }])
+      : url.endsWith("/me") ? new Response(null, { status: 401 })
+        : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const button = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "Подборка для меня")!;
+    await act(async () => button.click());
+    expect(container.textContent).toContain("Концерт");
+    expect(container.textContent).toContain("Совпадает с вашим интересом: Музыка");
+    expect(container.textContent).toContain("Не интересно");
+  });
+
   it("отменяет подборку при возврате ко всем событиям", async () => {
     let signal: AbortSignal | undefined;
     let finish: ((response: Response) => void) | undefined;

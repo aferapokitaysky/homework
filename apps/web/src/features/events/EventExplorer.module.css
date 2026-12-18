@@ -140,6 +140,17 @@
   background: var(--surface);
 }
 
+.recommendationCard {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.recommendationCard > :global(.event-card) { width: 100%; }
+
 .detailHero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(90px, 140px);
