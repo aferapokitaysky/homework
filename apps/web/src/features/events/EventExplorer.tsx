@@ -787,11 +787,6 @@ export function EventExplorer() {
                     <ChevronDown size={18} aria-hidden="true" />
                   </span>
                 </label>}
-                <label className={bar.recommendation}>
-                  <input type="checkbox" checked={mode === "recommended"}
-                    onChange={event => event.target.checked ? void loadRecommendations() : setMode("nearby")} />
-                  <span><strong>Для меня</strong><small>События по вашим интересам</small></span>
-                </label>
               </>}
             </div>
             <div className={bar.actions}>
@@ -800,6 +795,11 @@ export function EventExplorer() {
             </div>
           </div>
           <div className={bar.inbox}>
+            {!savedOnly && <button type="button" className={bar.recommendationButton}
+              aria-pressed={mode === "recommended"}
+              onClick={() => mode === "recommended" ? setMode("nearby") : void loadRecommendations()}>
+              {mode === "recommended" ? "Все события" : "Подборка для меня"}
+            </button>}
             {user && <EventInvitationInbox onAccepted={(eventId) => {
               updateCatalogEvents((current) => current.map((item) => item.id === eventId
                 ? { ...item, attendees: item.attendees + 1, participationStatus: "Approved" }
