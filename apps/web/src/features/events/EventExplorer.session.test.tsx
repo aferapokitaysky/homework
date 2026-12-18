@@ -27,6 +27,33 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("не предлагает участие в заполненном событии", async () => {
+    const event = { id: "full", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z",
+      endsAt: "2099-06-01T20:00:00Z", venue: "Парк", latitude: 50, longitude: 30, attendeesCount: 5, capacity: 5 };
+    const prototype = HTMLDialogElement.prototype;
+    const showModal = prototype.showModal;
+    const close = prototype.close;
+    prototype.showModal = function () { this.open = true; };
+    prototype.close = function () { this.open = false; };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 })
+      : new Response(JSON.stringify({ items: [event], page: 1, pageSize: 20, total: 1 }))));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    try {
+      await act(async () => root?.render(<EventExplorer />));
+      await act(async () => container?.querySelector<HTMLButtonElement>(".event-card")?.click());
+      await act(async () => container?.querySelector<HTMLButtonElement>(".mini-open")?.click());
+      const dialog = container.querySelector("dialog.detail-backdrop");
+      expect(dialog?.textContent).toContain("Свободных мест нет.");
+      expect(dialog?.textContent).not.toContain("Запросить участие");
+    } finally {
+      prototype.showModal = showModal;
+      prototype.close = close;
+    }
+  });
+
   it("применяет порядок из фильтров к списку событий", async () => {
     const fetchEvents = vi.fn(async (url: string) => url.endsWith("/me")
       ? new Response(null, { status: 401 })
