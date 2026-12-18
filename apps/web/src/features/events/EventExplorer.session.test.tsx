@@ -27,6 +27,29 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("отменяет подборку при возврате ко всем событиям", async () => {
+    let signal: AbortSignal | undefined;
+    let finish: ((response: Response) => void) | undefined;
+    vi.stubGlobal("fetch", vi.fn((url: string, options?: RequestInit) => {
+      if (url.endsWith("/recommendations")) {
+        signal = options?.signal ?? undefined;
+        return new Promise<Response>(resolve => { finish = resolve; });
+      }
+      return Promise.resolve(url.endsWith("/me") ? new Response(null, { status: 401 })
+        : Response.json({ items: [], page: 1, pageSize: 20, total: 0 }));
+    }));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const button = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "Подборка для меня")!;
+    await act(async () => button.click());
+    await act(async () => button.click());
+    expect(signal?.aborted).toBe(true);
+    await act(async () => finish?.(Response.json([{ event: { id: "old" } }])));
+    expect(button.textContent).toBe("Подборка для меня");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
   it("не предлагает участие в заполненном событии", async () => {
     const event = { id: "full", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z",
       endsAt: "2099-06-01T20:00:00Z", venue: "Парк", latitude: 50, longitude: 30, attendeesCount: 5, capacity: 5 };
