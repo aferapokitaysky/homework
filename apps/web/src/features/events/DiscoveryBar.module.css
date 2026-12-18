@@ -93,6 +93,7 @@
   margin: 0;
   max-height: calc(100dvh - 100px);
   overflow: auto;
+  scroll-padding-block: 64px;
   overscroll-behavior: contain;
   padding: 16px;
   scrollbar-color: #24282138 transparent;
