@@ -554,7 +554,9 @@ export function EventExplorer() {
   const filteredEvents = useMemo(() => {
     const visible = filterEvents(events, { category: "Все события", query: "", day: "" }, new Date(0));
     if (mode === "recommended" && recommendations) {
-      return recommendations.map(item => item.event);
+      return filterEvents(recommendations.map(item => item.event), {
+        category, day, query: settledQuery,
+      }, new Date(0));
     }
     return visible.sort((a, b) => {
       const aCompleted = getEventStatus(a, currentTime)?.status === "completed";
@@ -562,7 +564,7 @@ export function EventExplorer() {
       if (aCompleted !== bCompleted) return aCompleted ? 1 : -1;
       return (sort === "latest" ? -1 : 1) * (new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
     });
-  }, [currentTime, events, mode, recommendations, sort]);
+  }, [category, currentTime, day, events, mode, recommendations, settledQuery, sort]);
 
   const handleEventCardSelect = useCallback((eventId: string) => {
     if (savedOnly || view === "list" || !mapAvailable) openEventDetails(eventId);
