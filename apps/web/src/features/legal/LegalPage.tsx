@@ -51,8 +51,10 @@ export function SupportContact() {
   return (
     <div className={styles.contact}>
       {email ? (
+        <>
         <p>Связаться с поддержкой</p>
         <a className={styles.contactAction} href={`mailto:${email}`}>{email}</a>
+        </>
       ) : (
         <p className={styles.contactMissing}>Контакт поддержки пока не настроен. Владелец сервиса должен добавить его до публичного запуска.</p>
       )}
