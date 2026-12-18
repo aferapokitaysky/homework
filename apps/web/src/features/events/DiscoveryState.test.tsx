@@ -1,8 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { DiscoveryState } from "./DiscoveryState";
 
 describe("состояния выдачи на карте", () => {
+  it("резервирует отдельную колонку для закрытия сообщения", () => {
+    const styles = readFileSync(new URL("./EventExplorer.module.css", import.meta.url), "utf8");
+    expect(styles).toContain("grid-template-columns: minmax(0, 1fr) 40px");
+    expect(styles).toContain("grid-template-columns: auto minmax(0, 1fr) 40px");
+    expect(styles).toMatch(/\.discovery-state-close\)\s*\{[^}]*grid-column: -2 \/ -1/);
+  });
+
   it("показывает ошибку и явное действие повтора компактным сообщением", () => {
     const html = renderToStaticMarkup(
       <DiscoveryState
