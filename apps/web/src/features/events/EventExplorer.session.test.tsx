@@ -246,6 +246,43 @@ describe("сессия каталога", () => {
     expect(container.querySelector(".event-card")?.textContent).toContain("Встреча");
   });
 
+  it("обновляет сохранённую выдачу после удаления события", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    const showModal = prototype.showModal;
+    const close = prototype.close;
+    prototype.showModal = function () { this.open = true; };
+    prototype.close = function () { this.open = false; };
+    const event = { id: "first", title: "Первая встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z", latitude: 50, longitude: 30, isSaved: true };
+    const next = { ...event, id: "next", title: "Следующая встреча" };
+    let removed = false;
+    const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith("/me")) return Response.json({ id: "user-1", displayName: "Анна", email: "a@example.test", roles: [] });
+      if (url.endsWith("/auth/csrf")) return Response.json({ token: "token" });
+      if (url.endsWith("/saved") && options?.method === "DELETE") {
+        removed = true;
+        return new Response(null, { status: 204 });
+      }
+      return Response.json({ items: removed ? [next] : [event], page: 1, pageSize: 1, total: removed ? 1 : 2 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    try {
+      await act(async () => root?.render(<EventExplorer />));
+      await act(async () => container?.querySelector<HTMLButtonElement>('[aria-label="Сохранённое"]')?.click());
+      await act(async () => container?.querySelector<HTMLButtonElement>(".event-card")?.click());
+      const remove = Array.from(container.querySelectorAll("button")).find(button => button.textContent === "Убрать из сохранённого")!;
+      await act(async () => remove.click());
+      expect(container.querySelector(".event-card")?.textContent).toContain("Следующая встреча");
+      expect(container.querySelector(".results-heading")?.textContent).toContain("Показано 1 из 1");
+      expect(container.querySelector('dialog[open]')?.textContent).toContain("Сохранить событие");
+    } finally {
+      prototype.showModal = showModal;
+      prototype.close = close;
+    }
+  });
+
   it("возвращает фокус на сохранённую карточку после закрытия", async () => {
     const prototype = HTMLDialogElement.prototype;
     const showModal = prototype.showModal;
