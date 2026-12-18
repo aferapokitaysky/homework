@@ -19,23 +19,35 @@ const statusLabels = {
 const time = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function EventChat({ eventId, userId, onSignIn }: EventChatProps) {
+  const signInRequested = useRef(false);
+  const chatEntry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (userId && signInRequested.current) {
+      signInRequested.current = false;
+      chatEntry.current?.focus({ preventScroll: true });
+    }
+  }, [userId]);
   if (!userId || !isGuid(eventId)) return (
     <section className={styles.room} aria-label="Чат события">
       <header className={styles.heading}><h3><MessagesSquare size={19} aria-hidden="true" />Чат события</h3></header>
       <p className={styles.notice} role="status">{!userId ? "Войдите, чтобы открыть чат события." : "Чат для этого события недоступен."}</p>
-      {!userId && onSignIn && <button type="button" className="quiet" onClick={onSignIn}>Войти</button>}
+      {!userId && onSignIn && <button type="button" className="quiet" onClick={() => {
+        signInRequested.current = true;
+        onSignIn();
+      }}>Войти</button>}
     </section>
   );
-  return <ChatDisclosure key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} />;
+  return <ChatDisclosure key={`${eventId}:${userId}`} eventId={eventId.toLowerCase()} userId={userId} entryRef={chatEntry} />;
 }
 
-function ChatDisclosure({ eventId, userId }: EventChatProps) {
+function ChatDisclosure({ eventId, userId, entryRef }: EventChatProps & { entryRef: React.RefObject<HTMLButtonElement | null> }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const contentId = useId();
   return (
     <section className={styles.room} aria-label="Чат события">
       <button
+        ref={entryRef}
         type="button"
         className={styles.disclosure}
         aria-expanded={open}
