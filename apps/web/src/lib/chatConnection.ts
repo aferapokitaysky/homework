@@ -124,5 +124,11 @@ export function connectChat(eventId: string, listener: ChatListener) {
     }
   }
 
-  return { stop, send };
+  async function older(before: string, beforeId: string) {
+    if (!ready || !history) throw new ChatError("Дождитесь подключения к чату.");
+    const signal = history.signal;
+    return loadHistory(eventId, await accessTokenFactory(), signal, before, beforeId);
+  }
+
+  return { stop, send, older };
 }

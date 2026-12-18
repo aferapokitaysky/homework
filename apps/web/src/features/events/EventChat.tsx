@@ -60,6 +60,10 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
   const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [olderLoading, setOlderLoading] = useState(false);
+  const [olderError, setOlderError] = useState("");
+  const [historyExhausted, setHistoryExhausted] = useState(false);
+  const previousHeight = useRef<number | null>(null);
   const session = useRef<ReturnType<typeof connectChat> | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -85,8 +89,33 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
   }, [eventId, attempt]);
 
   useEffect(() => {
-    if (log.current && follow.current) log.current.scrollTop = log.current.scrollHeight;
+    if (!log.current) return;
+    if (previousHeight.current !== null) {
+      log.current.scrollTop += log.current.scrollHeight - previousHeight.current;
+      previousHeight.current = null;
+    } else if (follow.current) log.current.scrollTop = log.current.scrollHeight;
   }, [messages]);
+
+  async function loadOlder() {
+    const chat = session.current;
+    if (!chat || state.status !== "connected" || olderLoading || !messages.length) return;
+    setOlderLoading(true);
+    setOlderError("");
+    try {
+      const batch = await chat.older(messages[0].createdAt, messages[0].id);
+      if (session.current !== chat) return;
+      if (batch.length < 100) setHistoryExhausted(true);
+      if (batch.length) {
+        follow.current = false;
+        previousHeight.current = log.current?.scrollHeight ?? null;
+        setMessages(current => mergeChatMessages(current, batch));
+      }
+    } catch (reason) {
+      if (session.current === chat) setOlderError(chatError(reason, "Не удалось загрузить предыдущие сообщения."));
+    } finally {
+      if (session.current === chat) setOlderLoading(false);
+    }
+  }
 
   const bytes = utf8Length(draft.trim());
   const tooLong = bytes > maxMessageBytes;
@@ -141,6 +170,12 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
               follow.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 36;
             }}
           >
+            {!historyExhausted && messages.length >= 100 && (
+              <button type="button" className="quiet" disabled={olderLoading || state.status !== "connected"} onClick={() => void loadOlder()}>
+                {olderLoading ? "Загружаем…" : "Предыдущие сообщения"}
+              </button>
+            )}
+            {olderError && <p className="error" role="alert">{olderError}</p>}
             {messages.length === 0 && (state.status === "connecting" || state.status === "reconnecting") && (
               <p className={styles.empty} role="status">Подключаемся к чату…</p>
             )}

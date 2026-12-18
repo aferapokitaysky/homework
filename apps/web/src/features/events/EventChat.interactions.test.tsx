@@ -5,8 +5,34 @@ import { expect, it, vi } from "vitest";
 import { connectChat } from "@/lib/chatConnection";
 import { EventChat } from "./EventChat";
 
-vi.mock("@/lib/chatConnection", () => ({ connectChat: vi.fn(() => ({ stop: vi.fn(), send: vi.fn() })) }));
+vi.mock("@/lib/chatConnection", () => ({ connectChat: vi.fn(() => ({ stop: vi.fn(), send: vi.fn(), older: vi.fn() })) }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+it("запрашивает предыдущую страницу по дате и ID первого сообщения", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<EventChat eventId="11111111-1111-1111-1111-111111111111" userId="user" />));
+    act(() => container.querySelector("button")!.click());
+    const listener = vi.mocked(connectChat).mock.lastCall![1];
+    const messages = Array.from({ length: 100 }, (_, index) => ({
+      id: String(index), eventId: "event", senderId: "user", clientMessageId: String(index),
+      content: "Сообщение", createdAt: new Date(1700000000000 + index * 1000).toISOString(),
+    }));
+    act(() => { listener.receive(messages); listener.state({ status: "connected" }); });
+    const connection = vi.mocked(connectChat).mock.results[0].value;
+    vi.mocked(connection.older).mockResolvedValue([]);
+    const button = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "Предыдущие сообщения")!;
+    await act(async () => button.click());
+    expect(connection.older).toHaveBeenCalledWith(messages[0].createdAt, messages[0].id);
+    expect(container.textContent).not.toContain("Предыдущие сообщения");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(connectChat).mockClear();
+  }
+});
 
 it("сохраняет черновик при сворачивании чата", () => {
   const container = document.createElement("div");

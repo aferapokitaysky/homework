@@ -343,6 +343,7 @@ app.MapPut("/hubs/events/notifications/{id:guid}/read", async (
 app.MapGet("/hubs/events/{eventId:guid}/messages", async (
     Guid eventId,
     DateTimeOffset? before,
+    Guid? beforeId,
     int? take,
     ClaimsPrincipal user,
     HttpContext httpContext,
@@ -365,7 +366,8 @@ app.MapGet("/hubs/events/{eventId:guid}/messages", async (
 
     var pageSize = Math.Clamp(take ?? 50, 1, 100);
     var messages = await database.Messages.AsNoTracking()
-        .Where(message => message.EventId == eventId && (before == null || message.CreatedAt < before))
+        .Where(message => message.EventId == eventId && (before == null || message.CreatedAt < before
+            || (beforeId != null && message.CreatedAt == before && message.Id.CompareTo(beforeId.Value) < 0)))
         .OrderByDescending(message => message.CreatedAt)
         .ThenByDescending(message => message.Id)
         .Take(pageSize)
