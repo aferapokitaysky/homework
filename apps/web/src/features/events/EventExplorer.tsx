@@ -908,7 +908,10 @@ export function EventExplorer() {
                   message={savedOnly && !settledQuery && !day && category === "Все события" ? "Сохраняйте события, которые хотите посмотреть позже." : "Измените запрос или сбросьте фильтры."}
                   actionLabel={savedOnly && !settledQuery && !day && category === "Все события" ? "Открыть события" : "Сбросить фильтры"}
                   onAction={savedOnly && !settledQuery && !day && category === "Все события" ? showEvents : resetFilters}
-                  onDismiss={!savedOnly ? () => setDismissedEmptyStateKey(emptyStateKey) : undefined}
+                  onDismiss={!savedOnly ? () => {
+                    setDismissedEmptyStateKey(emptyStateKey);
+                    searchInputRef.current?.focus({ preventScroll: true });
+                  } : undefined}
                   illustration={savedOnly
                     ? { src: "/brand/mascots/cutouts/atlas-04/friends-greeting.png", width: 323, height: 250 }
                     : { src: "/brand/mascots/cutouts/atlas-03/friends-chat.png", width: 290, height: 214, motionKey: `${day}|${category}|${mode}|${settledQuery}` }}

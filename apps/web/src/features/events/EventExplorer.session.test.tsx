@@ -339,6 +339,7 @@ describe("сессия каталога", () => {
     expect(close()).not.toBeNull();
     await act(async () => close()?.click());
     expect(close()).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('input[aria-label="Поиск событий"]'));
     const sort = container.querySelector<HTMLSelectElement>('[aria-label="Сортировка событий"]')!;
     await act(async () => {
       sort.value = "latest";
