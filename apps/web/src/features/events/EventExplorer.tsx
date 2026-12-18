@@ -876,6 +876,13 @@ export function EventExplorer() {
                     ? undefined
                     : { src: "/brand/mascots/cutouts/atlas-03/orange-magnifier.png", width: 218, height: 189 }}
                 />
+              ) : mode === "recommended" && recommendationState === "error" ? null : mode === "recommended" && filteredEvents.length === 0 ? (
+                <DiscoveryState
+                  title="Пока нет подходящих рекомендаций"
+                  message="Посмотрите события рядом или обновите интересы в профиле."
+                  actionLabel="К событиям рядом"
+                  onAction={showNearby}
+                />
               ) : filteredEvents.length === 0 ? (
                 dismissedEmptyStateKey !== emptyStateKey ? <DiscoveryState
                   title={savedOnly ? "Сохранённых событий пока нет" : "Не нашли событий по этим условиям"}
