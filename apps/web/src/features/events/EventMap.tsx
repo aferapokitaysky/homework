@@ -17,6 +17,7 @@ type EventMapProps = {
   mapLabel?: string;
   mapDescription?: string;
   onSelect: (eventId: string) => void;
+  onLocation?: (coordinates: [number, number]) => void;
   onUnavailable: () => void;
 };
 
@@ -36,7 +37,7 @@ function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export const EventMap = memo(function EventMap({ point,onPick,center,events, selectedId, reducedMotion = false, mapLabel = "Карта событий", mapDescription = "Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.", onSelect, onUnavailable }: EventMapProps) {
+export const EventMap = memo(function EventMap({ point,onPick,center,events, selectedId, reducedMotion = false, mapLabel = "Карта событий", mapDescription = "Маркеры объединяются в кластеры. Выбрать отдельное событие с клавиатуры можно в списке мероприятий рядом с картой.", onSelect, onUnavailable, onLocation }: EventMapProps) {
   const centerLongitude = center?.[0];
   const centerLatitude = center?.[1];
   const containerRef = useRef<HTMLDivElement>(null);
@@ -47,6 +48,8 @@ export const EventMap = memo(function EventMap({ point,onPick,center,events, sel
   const selectedEventIdRef = useRef<string | null>(null);
   const onUnavailableRef = useRef(onUnavailable);
   const onSelectRef = useRef(onSelect);
+  const onLocationRef = useRef(onLocation);
+  useEffect(() => { onLocationRef.current = onLocation; }, [onLocation]);
   const reducedMotionRef = useRef(reducedMotion);
   const [loaded, setLoaded] = useState(false);
 
@@ -147,6 +150,7 @@ export const EventMap = memo(function EventMap({ point,onPick,center,events, sel
       navigator.geolocation.getCurrentPosition((position) => {
         if (disposed) return;
         const coordinates: [number, number] = [position.coords.longitude, position.coords.latitude];
+        onLocationRef.current?.(coordinates);
         const markerElement = document.createElement("span");
         markerElement.className = "map-current-location-marker";
         markerElement.setAttribute("aria-hidden", "true");
