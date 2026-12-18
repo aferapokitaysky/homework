@@ -187,7 +187,23 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .dock, .panel:popover-open { animation: appear 200ms cubic-bezier(.2,.75,.25,1); }
+  .dock { animation: appear 200ms cubic-bezier(.2,.75,.25,1); }
+  .panel {
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 180ms ease, transform 180ms ease;
+    transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+  .panel:popover-open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  @starting-style {
+    .panel:popover-open {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
   .create svg { transition: rotate 220ms ease-out; }
   .create:is(:hover,:focus-visible) svg { rotate: 90deg; }
 }
