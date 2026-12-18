@@ -232,6 +232,8 @@ export function EventExplorer() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         if (document.querySelector("dialog[open]")) return;
         event.preventDefault();
+        const filters = document.getElementById("event-filters");
+        if (filters && typeof filters.hidePopover === "function" && filters.matches(":popover-open")) filters.hidePopover();
         if (searchInputRef.current) {
           searchInputRef.current.focus();
         } else {

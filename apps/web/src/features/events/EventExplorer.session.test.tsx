@@ -27,6 +27,23 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("закрывает фильтры перед переходом к поиску с клавиатуры", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const panel = container.querySelector<HTMLElement>("#event-filters")!;
+    const hide = vi.fn();
+    const matches = vi.spyOn(panel, "matches").mockReturnValue(true);
+    Object.defineProperty(panel, "hidePopover", { value: hide });
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true })));
+    expect(hide).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(container.querySelector('input[aria-label="Поиск событий"]'));
+    matches.mockRestore();
+  });
+
   it("сбрасывает поиск отдельно от пустого каталога", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
       ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
