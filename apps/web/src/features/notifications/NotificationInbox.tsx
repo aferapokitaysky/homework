@@ -19,6 +19,11 @@ export function NotificationInbox() {
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [historyOffset, setHistoryOffset] = useState(100);
+  const [hasHistory, setHasHistory] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const historyRequest = useRef<AbortController | null>(null);
   const [pushSupported, setPushSupported] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushChecking, setPushChecking] = useState(true);
@@ -28,7 +33,7 @@ export function NotificationInbox() {
   const [pushMessage, setPushMessage] = useState("");
   const pushOperation = useRef<AbortController | null>(null);
   const readOperation = useRef<AbortController | null>(null);
-  useEffect(() => () => readOperation.current?.abort(), []);
+  useEffect(() => () => { readOperation.current?.abort(); historyRequest.current?.abort(); }, []);
   useEffect(() => {
     const supported = supportsPush();
     setPushSupported(supported);
@@ -88,6 +93,12 @@ export function NotificationInbox() {
     requestInbox(controller.signal).then(result => {
       if (controller.signal.aborted) return;
       setItems(current => mergeInboxReadState(current, result));
+      setHistoryOffset(100);
+      setHasHistory(result.length === 100);
+      historyRequest.current?.abort();
+      historyRequest.current = null;
+      setHistoryLoading(false);
+      setHistoryError("");
       hasLoaded.current = true;
       setStatus("ready");
     }).catch(() => {
@@ -151,6 +162,31 @@ export function NotificationInbox() {
     }
   }
 
+  async function loadHistory() {
+    if (historyRequest.current) return;
+    const operation = new AbortController();
+    historyRequest.current = operation;
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const result = await requestInbox(operation.signal, undefined, historyOffset);
+      if (operation.signal.aborted) return;
+      setItems(current => {
+        const ids = new Set(current.map(item => item.id));
+        return [...current, ...result.filter(item => !ids.has(item.id))];
+      });
+      setHistoryOffset(offset => offset + 100);
+      setHasHistory(result.length === 100);
+    } catch {
+      if (!operation.signal.aborted) setHistoryError("Не удалось загрузить предыдущие уведомления.");
+    } finally {
+      if (historyRequest.current === operation) {
+        historyRequest.current = null;
+        setHistoryLoading(false);
+      }
+    }
+  }
+
   const unread = items.filter(item => !item.readAt).length;
   return <>
     <button className={styles.trigger} type="button" aria-label={`Уведомления, непрочитанных: ${unread}`} onClick={() => {
@@ -200,6 +236,10 @@ export function NotificationInbox() {
         {!item.readAt && <button type="button" disabled={pendingId !== null} onClick={() => void markRead(item.id)}><Check size={16} />Прочитано</button>}
       </li>;
       })}</ul>
+      {hasHistory && <button type="button" disabled={historyLoading} onClick={() => void loadHistory()}>
+        {historyLoading ? "Загружаем…" : historyError ? "Повторить загрузку" : "Предыдущие уведомления"}
+      </button>}
+      {historyError && <p role="alert">{historyError}</p>}
     </dialog>
   </>;
 }
