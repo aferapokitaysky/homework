@@ -188,7 +188,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
             {messages.length === 0 && state.status === "connected" && (
               <p className={styles.empty}>
                 <MessageCircle size={24} aria-hidden="true" />
-                Здесь пока нет сообщений.
+                Здесь пока нет сообщений. Напишите первым.
               </p>
             )}
             {messages.map(message => {
@@ -196,7 +196,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
               return (
                 <article key={message.id} className={styles.bubble} data-own={own}>
                   <header>
-                    <strong>{own ? "Вы" : `Участник · ${message.senderId.slice(0, 8)}`}</strong>
+                    <strong>{own ? "Вы" : "Участник"}</strong>
                     <time dateTime={message.createdAt}>{time.format(new Date(message.createdAt))}</time>
                   </header>
                   <p>{message.content}</p>

@@ -133,6 +133,9 @@
   margin: auto !important;
   color: var(--muted, #62665d);
   text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
 }
 
 .bubble {
