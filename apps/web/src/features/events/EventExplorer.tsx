@@ -101,6 +101,14 @@ export function EventExplorer() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [recommendedIds, setRecommendedIds] = useState<string[] | null>(null);
   const [recommendationState, setRecommendationState] = useState<"idle" | "loading" | "error">("idle");
+  const recommendationRequest = useRef<AbortController | null>(null);
+  const showNearby = useCallback(() => {
+    recommendationRequest.current?.abort();
+    recommendationRequest.current = null;
+    setRecommendedIds(null);
+    setRecommendationState("idle");
+    setMode("nearby");
+  }, []);
   const [authOpen, setAuthOpen] = useState(false);
   const [authError, setAuthError] = useState("");
   const [participationMessage, setParticipationMessage] = useState<string | null>(null);
@@ -113,6 +121,7 @@ export function EventExplorer() {
     sessionRevision.current += 1;
     const nextId = nextUser?.id ?? null;
     if (sessionUserId.current !== nextId) {
+      showNearby();
       sessionUserId.current = nextId;
       requestRef.current?.abort();
       setMapCatalog(null);
@@ -126,7 +135,7 @@ export function EventExplorer() {
       hasLoadedEvents.current = false;
     }
     setUser(nextUser);
-  }, []);
+  }, [showNearby]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [reviewRefreshKey, setReviewRefreshKey] = useState(0);
   const [publicProfileId, setPublicProfileId] = useState<string | null>(null);
@@ -427,7 +436,7 @@ export function EventExplorer() {
   const showEvents = () => {
     setShowDemands(false);
     setSavedOnly(false);
-    setMode("nearby");
+    showNearby();
     setView("map");
     setSelectedId(null);
     window.scrollTo(0, 0);
@@ -438,7 +447,7 @@ export function EventExplorer() {
     setSelectedId(null);
     setSelectedSnapshot(null);
     setSavedOnly(true);
-    setMode("nearby");
+    showNearby();
     setCategory("Все события");
     setDay("");
     setQuery("");
@@ -489,6 +498,9 @@ export function EventExplorer() {
   };
 
   const loadRecommendations = async () => {
+    recommendationRequest.current?.abort();
+    const controller = new AbortController();
+    recommendationRequest.current = controller;
     if (!apiBase) {
       setRecommendationState("error");
       setMode("recommended");
@@ -501,9 +513,11 @@ export function EventExplorer() {
         credentials: "include",
         headers: { Accept: "application/json" },
         cache: "no-store",
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error("Не удалось получить рекомендации");
       const payload: unknown = await response.json();
+      if (controller.signal.aborted) return;
       const items = Array.isArray(payload)
         ? payload
         : payload && typeof payload === "object" && Array.isArray((payload as { items?: unknown }).items)
@@ -517,6 +531,7 @@ export function EventExplorer() {
       }).filter(Boolean));
       setRecommendationState("idle");
     } catch {
+      if (controller.signal.aborted) return;
       setRecommendedIds(null);
       setRecommendationState("error");
     }
@@ -563,9 +578,7 @@ export function EventExplorer() {
     setDay("");
     setSort("earliest");
     setCategory("Все события");
-    setMode("nearby");
-    setRecommendedIds(null);
-    setRecommendationState("idle");
+    showNearby();
     setQuery("");
     setSettledQuery("");
     setApiError(null);
@@ -797,7 +810,7 @@ export function EventExplorer() {
           <div className={bar.inbox}>
             {!savedOnly && <button type="button" className={bar.recommendationButton}
               aria-pressed={mode === "recommended"}
-              onClick={() => mode === "recommended" ? setMode("nearby") : void loadRecommendations()}>
+              onClick={() => mode === "recommended" ? showNearby() : void loadRecommendations()}>
               {mode === "recommended" ? "Все события" : "Подборка для меня"}
             </button>}
             {user && <EventInvitationInbox onAccepted={(eventId) => {
@@ -807,7 +820,7 @@ export function EventExplorer() {
               void loadEvents(1, false);
             }} />}
           </div>
-          {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации временно недоступны."}</span><button onClick={() => setMode("nearby")}>К событиям рядом</button></div>}
+          {mode === "recommended" && recommendationState === "error" && <div className="inline-notice" role="status"><span>{apiBase ? "Персональные рекомендации пока недоступны. Войдите и попробуйте позже." : "Рекомендации временно недоступны."}</span><button onClick={showNearby}>К событиям рядом</button></div>}
           {statusMessage && <p className="form-message" role="status">{statusMessage}</p>}
           <div className={`results-layout${savedOnly ? " results-layout--saved" : ""}${!mapAvailable ? " results-layout--list" : ""}${view === "list" ? " results-layout--list-mode" : ""}${compactMapState ? " results-layout--map-state" : ""}`}>
             {mapAvailable && !savedOnly && (
