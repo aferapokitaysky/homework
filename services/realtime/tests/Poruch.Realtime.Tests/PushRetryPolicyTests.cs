@@ -1,9 +1,21 @@
+using System.Net;
 using Poruch.Realtime.Push;
 
 namespace Poruch.Realtime.Tests;
 
 public sealed class PushRetryPolicyTests
 {
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, true)]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, true)]
+    [InlineData(HttpStatusCode.TooManyRequests, false)]
+    [InlineData(HttpStatusCode.InternalServerError, false)]
+    [InlineData(HttpStatusCode.Unauthorized, false)]
+    public void ClassifiesRejectedPayloads(HttpStatusCode status, bool permanent)
+    {
+        Assert.Equal(permanent, PushRetryPolicy.IsPermanentDeliveryFailure(status));
+    }
+
     [Theory]
     [InlineData(1, 30)]
     [InlineData(2, 60)]
