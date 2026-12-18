@@ -6,6 +6,11 @@ const editorStyles = readFileSync(new URL("./EventEditor.module.css", import.met
 const discoveryStyles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
 
 describe("адаптивная карта событий", () => {
+  it("сохраняет размер кнопки закрытия в компактной выдаче", () => {
+    expect(stylesheet).toMatch(/\.discovery-state-close\)\s*\{[^}]*width: 40px;[^}]*min-height: 40px/);
+    expect(stylesheet).toMatch(/\.discovery-state-close\):focus-visible\s*\{[^}]*outline:/);
+    expect(stylesheet).toMatch(/\.results-layout--map-state \.discovery-state > button:not\(\.discovery-state-close\)/);
+  });
   it("сохраняет заголовок и действия фильтров при прокрутке", () => {
     expect(discoveryStyles).toMatch(/\.panel \.title\s*\{[^}]*position: sticky;[^}]*top: -16px/);
     expect(discoveryStyles).toMatch(/\.panel \.actions\s*\{[^}]*position: sticky;[^}]*bottom: -16px/);
