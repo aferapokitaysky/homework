@@ -60,6 +60,10 @@ describe("адаптивная карта событий", () => {
     expect(stylesheet).toMatch(/@container \(max-width: 760px\)/);
   });
 
+  it("сохраняет правое выравнивание компактной выдачи на планшете", () => {
+    expect(stylesheet).toMatch(/@media\(min-width:641px\)\s*\{\s*\.mapApp :global\(\.results-layout--map-state \.event-results\)\s*\{[^}]*left: auto;[^}]*right: 14px;/);
+  });
+
   it("оставляет заголовок списка целым в узкой панели", () => {
     expect(stylesheet).toMatch(/@media \(min-width: 641px\) and \(max-width: 1040px\)[\s\S]*?\.results-layout--list-mode \.event-results\)\s*\{\s*top: 140px/);
     expect(stylesheet).toMatch(/\.results-layout--list-mode \.event-results\)\s*\{\s*top: 124px/);
