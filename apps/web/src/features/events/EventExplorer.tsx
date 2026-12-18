@@ -1014,16 +1014,8 @@ export function EventExplorer() {
               <MapDirections event={detailEvent} />
             </section>
             <section className={styles.detailActions} aria-label="Действия с событием">
-              <button className="button button--quiet detail-action" aria-pressed={detailEvent.isSaved} disabled={savingEventId === detailEvent.id} onClick={() => void toggleSavedEvent(detailEvent)}>
-                <Icon name="bookmark" />{savingEventId === detailEvent.id ? "Сохраняем…" : detailEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}
-              </button>
-              {saveError && <p className="form-message" role="status">{saveError}</p>}
-              {!isEventManager(detailEvent, user) && (
-                <>
-                  {participationStatusLabel(detailEvent.participationStatus) && (
-                    <p className="form-message" role="status">{participationStatusLabel(detailEvent.participationStatus)}</p>
-                  )}
-                  {(detailParticipationAction === "request" || detailParticipationAction === "retry" || detailParticipationAction === "login") && <button
+              <div className={styles.primaryActions}>
+              {!isEventManager(detailEvent, user) && (detailParticipationAction === "request" || detailParticipationAction === "retry" || detailParticipationAction === "login") && <button
                     className="button button--dark detail-action"
                     disabled={participationBusy}
                     onClick={() => void requestParticipation(detailEvent)}
@@ -1031,6 +1023,16 @@ export function EventExplorer() {
                     {participationBusy ? "Отправляем…" : detailParticipationAction === "retry" ? "Подать заявку повторно" : "Запросить участие"}
                     {!participationBusy && <span aria-hidden="true"> ↗</span>}
                   </button>}
+              <button className="button button--quiet detail-action" aria-pressed={detailEvent.isSaved} disabled={savingEventId === detailEvent.id} onClick={() => void toggleSavedEvent(detailEvent)}>
+                <Icon name="bookmark" />{savingEventId === detailEvent.id ? "Сохраняем…" : detailEvent.isSaved ? "Убрать из сохранённого" : "Сохранить событие"}
+              </button>
+              </div>
+              {saveError && <p className="form-message" role="status">{saveError}</p>}
+              {!isEventManager(detailEvent, user) && (
+                <>
+                  {participationStatusLabel(detailEvent.participationStatus) && (
+                    <p className="form-message" role="status">{participationStatusLabel(detailEvent.participationStatus)}</p>
+                  )}
                   {detailParticipationAction === "full" && <p className="form-message" role="status">Свободных мест нет.</p>}
                   {detailParticipationAction === "closed" && <p className="form-message" role="status">Событие завершено.</p>}
                 </>
