@@ -19,6 +19,31 @@ vi.mock("./pushSettings", () => ({
 }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+it("сохраняет уведомления при ошибке фонового обновления", async () => {
+  const item: InboxNotification = { id: "notice", targetId: "event", kind: "approved", title: null,
+    createdAt: "2026-12-16T12:00:00Z", readAt: null };
+  const request = vi.mocked(requestInbox);
+  request.mockResolvedValueOnce([item]).mockRejectedValueOnce(new Error("Нет связи"));
+  const prototype = HTMLDialogElement.prototype;
+  const showModal = prototype.showModal, close = prototype.close;
+  prototype.showModal = function () { this.open = true; };
+  prototype.close = function () { this.open = false; };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<NotificationInbox />));
+    await act(async () => container.querySelector<HTMLButtonElement>("button")!.click());
+    expect(container.querySelector("li")?.textContent).toContain("Заявка одобрена");
+    expect(container.textContent).toContain("Показаны предыдущие");
+    expect(container.querySelector('[aria-label^="Уведомления,"]')?.getAttribute("aria-label")).toContain("1");
+  } finally {
+    act(() => root.unmount()); container.remove();
+    prototype.showModal = showModal; prototype.close = close;
+    request.mockReset();
+  }
+});
+
 it("очищает ошибку прочтения при повторном открытии уведомлений", async () => {
   const item: InboxNotification = { id: "notice", targetId: "event", kind: "approved", title: null,
     createdAt: "2026-12-16T12:00:00Z", readAt: null };
