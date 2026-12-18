@@ -15,6 +15,27 @@ vi.mock("./pushSettings", () => ({
 }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+it("перепроверяет подписку после частичного сбоя отключения", async () => {
+  vi.mocked(hasPushSubscription).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  vi.mocked(disablePush).mockRejectedValueOnce(new Error("Не удалось удалить подписку в браузере."));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<NotificationInbox />));
+    const button = (label: string) => [...container.querySelectorAll("button")].find(element => element.textContent === label)!;
+    await act(async () => button("Отключить").click());
+    expect(container.textContent).toContain("Не удалось удалить подписку");
+    await act(async () => button("Повторить проверку").click());
+    expect(button("Включить")).toBeDefined();
+    expect(disablePush).toHaveBeenCalledOnce();
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.clearAllMocks();
+  }
+});
+
 it("повторяет проверку push после ошибки и отключает найденную подписку", async () => {
   vi.mocked(hasPushSubscription).mockRejectedValueOnce(new Error("Сбой")).mockResolvedValueOnce(true);
   vi.mocked(disablePush).mockResolvedValueOnce(undefined);
