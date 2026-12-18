@@ -41,9 +41,9 @@ export function parseInboxNotifications(value: unknown): InboxNotification[] {
   return [...unique.values()];
 }
 
-export async function requestInbox(signal: AbortSignal, readId?: string) {
+export async function requestInbox(signal: AbortSignal, readId?: string, offset = 0) {
   const token = await realtimeToken(signal);
-  const url = `${getHubUrl(apiBase)}/notifications${readId ? `/${encodeURIComponent(readId)}/read` : ""}`;
+  const url = `${getHubUrl(apiBase)}/notifications${readId ? `/${encodeURIComponent(readId)}/read` : offset ? `?offset=${offset}` : ""}`;
   const response = await fetch(url, {
     method: readId ? "PUT" : "GET",
     headers: { Authorization: `Bearer ${token.accessToken}`, Accept: "application/json" },

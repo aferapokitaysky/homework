@@ -310,15 +310,16 @@ app.MapDelete("/hubs/events/push/subscription", async (
 }).RequireAuthorization("Bearer");
 
 app.MapGet("/hubs/events/notifications", async (
-    ClaimsPrincipal user, RealtimeDbContext database, CancellationToken cancellationToken) =>
+    ClaimsPrincipal user, RealtimeDbContext database, CancellationToken cancellationToken, int? offset) =>
 {
     var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
     if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
+    if (offset is < 0 or > 1000000) return Results.BadRequest();
 
     var notifications = await database.Notifications.AsNoTracking()
         .Where(item => item.UserId == userId)
         .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
-        .Take(100)
+        .Skip(offset ?? 0).Take(100)
         .Select(item => new { item.Id, item.Kind, item.TargetId, item.EventId, item.Title, item.CreatedAt, item.ReadAt })
         .ToListAsync(cancellationToken);
     return Results.Ok(notifications);
