@@ -167,7 +167,7 @@ export function EventExplorer() {
   const catalogScope = useRef("nearby");
   const participationRequestIds = useRef(new Map<string, string>());
   const detailOpenerRef = useRef<HTMLElement | null>(null);
-  const detailDialogRef = useNativeDialog(Boolean(detailId), detailOpenerRef);
+  const detailDialogRef = useNativeDialog(Boolean(detailId), detailOpenerRef, searchInputRef);
 
   useEffect(() => {
     let timer: number | null = null;
@@ -1185,7 +1185,7 @@ function RatingValue({ average, count, label }: { average: number | null; count:
   return <span className="rating-value" aria-label={`${label}: ${formatted} из 5, ${count} оценок`}><span aria-hidden="true">★</span> {formatted} <small>({count})</small></span>;
 }
 
-function useNativeDialog(isOpen: boolean, openerRef: React.RefObject<HTMLElement | null>) {
+function useNativeDialog(isOpen: boolean, openerRef: React.RefObject<HTMLElement | null>, fallbackRef: React.RefObject<HTMLElement | null>) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
@@ -1198,10 +1198,11 @@ function useNativeDialog(isOpen: boolean, openerRef: React.RefObject<HTMLElement
     } else if (!isOpen && dialog.open) {
       dialog.close();
       const opener = openerRef.current;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      const returnTarget = opener?.isConnected && opener.getClientRects().length > 0 ? opener : fallbackRef.current;
+      returnTarget?.focus({ preventScroll: true });
       openerRef.current = null;
     }
-  }, [isOpen, openerRef]);
+  }, [isOpen, openerRef, fallbackRef]);
 
   return dialogRef;
 }
