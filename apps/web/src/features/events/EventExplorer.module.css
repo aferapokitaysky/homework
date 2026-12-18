@@ -1029,7 +1029,7 @@
 }
 
 .mapApp :global(.maplibregl-ctrl-bottom-right) {
-  right: calc(var(--results-width) + 12px);
+  right: calc(var(--results-width) + 26px);
   bottom: 8px;
 }
 
@@ -1805,6 +1805,12 @@
 @media(min-width:641px) and (max-width:1050px) {
   .mapApp :global(.results-layout--map-state .event-results) {
     width: min(330px, calc(100cqi - var(--rail-width) - 48px));
+  }
+}
+
+@container (min-width:761px) and (max-width:1050px) {
+  .mapApp :global(.maplibregl-ctrl-bottom-right) {
+    right: 358px;
   }
 }
 
