@@ -58,6 +58,12 @@ public sealed class PushDeliveryService(
                         {
                             db.PushSubscriptions.Remove(subscription);
                         }
+                        catch (WebPushException exception) when (PushRetryPolicy.IsPermanentDeliveryFailure(exception.StatusCode))
+                        {
+                            db.PushDeliveries.Remove(delivery);
+                            logger.LogWarning("Push payload rejected for notification {NotificationId}, status {Status}.",
+                                delivery.NotificationId, exception.StatusCode);
+                        }
                         catch (Exception exception) when (exception is not OperationCanceledException)
                         {
                             delivery.Attempts++;
