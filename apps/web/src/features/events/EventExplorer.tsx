@@ -72,6 +72,7 @@ export function EventExplorer() {
   const [reloadToken, setReloadToken] = useState(0);
   const [apiError, setApiError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState(false);
+  const [failedPage, setFailedPage] = useState<number | null>(null);
   const [mapAvailable, setMapAvailable] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedSnapshot, setSelectedSnapshot] = useState<LocalEvent | null>(null);
@@ -338,6 +339,7 @@ export function EventExplorer() {
     }
     setApiError(null);
     setRefreshError(false);
+    setFailedPage(null);
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -373,6 +375,7 @@ export function EventExplorer() {
       if (controller.signal.aborted) return;
       if (hasLoadedEvents.current) {
         setRefreshError(true);
+        setFailedPage(append ? requestedPage : null);
       } else {
         if (!append) setEvents([]);
         setApiError("Не удалось загрузить события.");
@@ -880,8 +883,8 @@ export function EventExplorer() {
                 </select><ChevronDown size={16} aria-hidden="true" /></span>
               )}</div>
               {refreshError && <div className="inline-notice" role="status">
-                <span>Не удалось обновить события. Показаны предыдущие результаты.</span>
-                <button type="button" onClick={() => void loadEvents()}>Повторить</button>
+                <span>{failedPage ? "Не удалось загрузить следующую страницу." : "Не удалось обновить события. Показаны предыдущие результаты."}</span>
+                <button type="button" onClick={() => void loadEvents(failedPage ?? 1, failedPage !== null)}>Повторить</button>
               </div>}
 
               {loading || recommendationState === "loading" ? <DiscoveryLoading layout={view === "list" || savedOnly ? "list" : "map"} recommending={recommendationState === "loading"} /> : apiError ? (
