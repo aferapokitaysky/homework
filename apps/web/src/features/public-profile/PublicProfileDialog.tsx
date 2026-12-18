@@ -139,7 +139,9 @@ function EventHistory({ profile }: { profile: PublicProfile }) {
                   );
                 })}</ul>
                 {events.length > visibleCounts[role] && (
-                  <button className={styles.secondary} type="button" onClick={() => setVisibleCounts(counts => ({
+                  <button className={styles.secondary} type="button"
+                    aria-label={role === "Organizer" ? "Показать ещё проведённые мероприятия" : "Показать ещё мероприятия с подтверждённой заявкой"}
+                    onClick={() => setVisibleCounts(counts => ({
                     ...counts, [role]: counts[role] + 5,
                   }))}>Показать ещё</button>
                 )}
