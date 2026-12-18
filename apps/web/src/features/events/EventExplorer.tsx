@@ -1051,7 +1051,12 @@ export function EventExplorer() {
             {isEventManager(detailEvent, user) && (
               <section className={styles.managementActions} aria-label="Управление событием">
                 <h3>Управление событием</h3>
+                <div className={styles.managementButtons}>
                 {detailEventStatus?.status !== "completed" && <button className="button button--quiet detail-action" onClick={() => openEventEditor(detailEvent)}>Изменить событие</button>}
+                {cancelConfirmId !== detailEvent.id && (
+                  <button className={styles.cancelAction} type="button" onClick={() => setCancelConfirmId(detailEvent.id)}>Отменить событие</button>
+                )}
+                </div>
                 {cancelConfirmId === detailEvent.id ? (
                   <CancelEventConfirmation
                     busy={cancellingEvent}
@@ -1059,9 +1064,7 @@ export function EventExplorer() {
                     onConfirm={() => void cancelEvent(detailEvent)}
                     onDismiss={() => { setCancelConfirmId(null); setCancelError(null); }}
                   />
-                ) : (
-                  <button className={styles.cancelAction} type="button" onClick={() => setCancelConfirmId(detailEvent.id)}>Отменить событие</button>
-                )}
+                ) : null}
               </section>
             )}
             {isEventManager(detailEvent, user) && (

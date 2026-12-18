@@ -192,6 +192,7 @@
   display: grid;
   gap: 9px;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .detailActions {
@@ -200,6 +201,7 @@
   align-items: start;
   gap: 10px;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .detailActions :global(.detail-action) {
@@ -215,6 +217,18 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 10px;
+}
+
+.managementButtons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@container (min-width: 420px) {
+  .managementButtons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .primaryActions > :global(.detail-action) {
