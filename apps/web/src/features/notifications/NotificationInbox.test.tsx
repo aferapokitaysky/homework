@@ -145,6 +145,36 @@ it("загружает предыдущие уведомления и повто
   }
 });
 
+it("сохраняет загруженную историю при обновлении первой страницы", async () => {
+  const items: InboxNotification[] = Array.from({ length: 100 }, (_, index) => ({
+    id: String(index), targetId: "event", kind: "approved", title: null,
+    createdAt: "2026-12-16T12:00:00Z", readAt: null,
+  }));
+  const request = vi.mocked(requestInbox);
+  request.mockResolvedValueOnce(items).mockResolvedValueOnce(items)
+    .mockResolvedValueOnce([{ ...items[0], id: "older" }]).mockResolvedValueOnce(items);
+  const prototype = HTMLDialogElement.prototype;
+  const showModal = prototype.showModal, close = prototype.close;
+  prototype.showModal = function () { this.open = true; };
+  prototype.close = function () { this.open = false; };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<NotificationInbox />));
+    const trigger = container.querySelector("button")!;
+    await act(async () => trigger.click());
+    const more = [...container.querySelectorAll("button")].find(button => button.textContent === "Предыдущие уведомления")!;
+    await act(async () => more.click());
+    await act(async () => trigger.click());
+    expect(container.querySelectorAll("li")).toHaveLength(101);
+  } finally {
+    act(() => root.unmount()); container.remove();
+    prototype.showModal = showModal; prototype.close = close;
+    request.mockReset();
+  }
+});
+
 it("отмечает уведомление прочитанным перед переходом к событию", async () => {
   const eventId = "11111111-1111-4111-8111-111111111111";
   const item: InboxNotification = { id: "notice", targetId: "request", eventId, kind: "approved", title: null,
