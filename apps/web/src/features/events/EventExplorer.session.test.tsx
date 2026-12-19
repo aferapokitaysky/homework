@@ -269,6 +269,27 @@ describe("сессия каталога", () => {
     expect(fetchEvents.mock.calls.some(([url]) => url.includes("q="))).toBe(true);
   });
 
+  it("закрывает пустую плашку без сброса категории и показывает её при смене фильтра", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/me")) return new Response(null, { status: 401 });
+      return new Response(JSON.stringify({ items: [], page: 1, pageSize: 20, total: 0 }));
+    }));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const button = (label: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>("button")).find(element => element.textContent === label);
+    await act(async () => button("Спорт")?.click());
+    const close = container.querySelector<HTMLButtonElement>('button[aria-label="Закрыть сообщение"]')!;
+    expect(close).toBeTruthy();
+    await act(async () => close.click());
+    expect(container.querySelector(".discovery-state")).toBeNull();
+    expect(button("Спорт")?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => button("Музыка")?.click());
+    expect(container.querySelector(".discovery-state")).toBeTruthy();
+    expect(button("Музыка")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("сбрасывает категорию и повторно загружает события", async () => {
     const event = { id: "event-1", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z", venue: "Парк", latitude: 50, longitude: 30 };
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
