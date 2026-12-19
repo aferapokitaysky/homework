@@ -13,6 +13,7 @@ import { profileUpdatePayload } from "@/features/public-profile/publicProfile";
 import { ProfileBasicsEditor } from "@/features/profile/ProfileBasicsEditor";
 import { ProfileAvatar, profileAvatarUrl } from "@/features/profile/ProfileAvatar";
 import { ProfileContactsSection, type ProfileContactsValue } from "@/features/profile/ProfileContactsSection";
+import privacyStyles from "@/features/profile/ProfileContactsSection.module.css";
 import { profileContactsUpdatePayload } from "@/features/profile/profilePayload";
 import styles from "./Account.module.css";
 
@@ -417,7 +418,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
                 </div> : <p className={styles.state}>Не удалось загрузить интересы.</p>}
           </fieldset>
 
-          <label className={styles.visibility}>
+          <label className={privacyStyles.privacyChoice}>
             <input
               type="checkbox"
               checked={showInterestsOnProfile}
@@ -428,7 +429,8 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
               }}
               disabled={!interests || loading || busy || savingBasics}
             />
-            <span><strong>Показывать интересы в профиле</strong><small>По умолчанию их видите только вы.</small></span>
+            <span className={privacyStyles.checkboxMark} aria-hidden="true" />
+            <span className={privacyStyles.privacyText}><strong>Показывать интересы в профиле</strong><span>По умолчанию их видите только вы.</span></span>
           </label>
 
           {saveError && section === "profile" && <p className={styles.error} role="alert">{saveError}</p>}
@@ -445,7 +447,7 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
             <h3 id="profile-history-title">История мероприятий</h3>
             <p>Показываются только прошедшие публичные мероприятия, максимум 20. Приватные встречи не попадут в профиль.</p>
           </div>
-          <label className={styles.visibility}>
+          <label className={privacyStyles.privacyChoice}>
             <input
               type="checkbox"
               name="showEventHistoryOnProfile"
@@ -453,7 +455,8 @@ export function ProfileView({ user, onUser, onOpenPublicProfile, reviewRefreshKe
               disabled={loading || busy || savingBasics || Boolean(loadError)}
               onChange={(event) => void updateEventHistoryVisibility(event.target.checked)}
             />
-            <span><strong>Показывать историю в публичном профиле</strong><small>По умолчанию история скрыта.</small></span>
+            <span className={privacyStyles.checkboxMark} aria-hidden="true" />
+            <span className={privacyStyles.privacyText}><strong>Показывать историю в публичном профиле</strong><span>По умолчанию история скрыта.</span></span>
           </label>
         </section>
         </>}

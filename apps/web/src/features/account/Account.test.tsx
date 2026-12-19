@@ -54,6 +54,7 @@ describe("профиль пользователя", () => {
     expect(html).toContain("Только принятым друзьям и подтверждённым участникам моих опубликованных публичных событий.");
     expect(html).toContain("Показывать историю в публичном профиле");
     expect(html).toContain("По умолчанию история скрыта.");
+    expect(html.match(/class="[^"]*checkboxMark[^"]*" aria-hidden="true"/g)).toHaveLength(3);
     expect(html).toContain('id="profile-contact-email"');
     expect(html).toContain('name="contactPhone"');
     expect(html).toContain('name="contactTelegram"');
