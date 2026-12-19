@@ -1777,6 +1777,7 @@
 
 .mapApp :global(.results-heading .sort-select) {
   appearance: none;
+  background-image: none;
   width: auto;
   min-width: 0;
   max-width: none;

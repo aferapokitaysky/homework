@@ -82,6 +82,7 @@ describe("адаптивная карта событий", () => {
     expect(stylesheet).toMatch(/\.results-heading > div\)\s*\{\s*min-width: 0/);
     expect(stylesheet).toMatch(/\.sort-label\)\s*\{[^}]*flex: none;[^}]*white-space: nowrap/);
     expect(stylesheet).toMatch(/\.sort-control\)\s*\{[^}]*width: max-content;[^}]*max-width: 100%/);
+    expect(stylesheet).toMatch(/\.sort-select\)\s*\{[^}]*appearance: none;[^}]*background-image: none/);
     expect(stylesheet).toMatch(/\.results-heading > div\)\s*\{\s*flex: 1 1 120px/);
     expect(stylesheet).toMatch(/\.sort-select\)\s*\{[^}]*appearance: none;[^}]*width: auto;[^}]*padding-inline: 12px 34px/);
   });
