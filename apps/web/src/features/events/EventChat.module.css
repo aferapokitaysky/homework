@@ -30,7 +30,7 @@
   text-align: left;
 }
 
-.disclosure span:first-child {
+.disclosure > .disclosureTitle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -38,7 +38,7 @@
   font-weight: 700;
 }
 
-.disclosure span:last-child {
+.disclosure > .disclosureAction {
   color: var(--muted, #62665d);
   font-size: 13px;
 }
@@ -328,16 +328,43 @@
 
 .room { background:var(--surface); padding:clamp(14px,3vw,22px); border-radius:20px; }
 .disclosure { min-height:44px; }
-.disclosure span:first-child svg { color:var(--accent); flex:none; }
-.disclosure span:last-child { padding:7px 12px; border:1px solid var(--line); border-radius:10px; background:var(--paper); font-weight:650; }
-.disclosure[aria-expanded="true"] span:last-child { background:color-mix(in srgb,var(--lime) 25%,var(--surface)); }
+.disclosure > .disclosureTitle svg { color:var(--accent); flex:none; }
+.disclosure > .disclosureAction { padding:7px 12px; border:1px solid var(--line); border-radius:10px; background:var(--paper); font-weight:650; }
+.disclosure[aria-expanded="true"] > .disclosureAction { background:color-mix(in srgb,var(--lime) 25%,var(--surface)); }
 .roomContent { gap:12px; }
 .problem { background:var(--paper); border-color:var(--line); }
 .problem button { min-height:40px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; cursor:pointer; }
 .actions button { color:var(--ink); border-radius:10px; }
 .log { background:var(--paper); }
 @media(max-width:480px) {
-  .disclosure span:first-child { font-size:16px; }
+  .disclosure > .disclosureTitle { font-size:16px; }
   .composer textarea { min-height:80px; }
   .actions button { width:100%; }
+}
+
+.disclosure .disclosureTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.disclosureTitle > span { display: grid; gap: 2px; }
+.disclosureTitle strong { font-size: 18px; line-height: 1.25; }
+.disclosureTitle small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.disclosure .disclosureAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--ink);
+}
+.disclosureAction svg { transition: transform 160ms ease; }
+.disclosure[aria-expanded="true"] .disclosureAction svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .disclosureAction svg { transition: none; }
+}
+@media (max-width: 480px) {
+  .disclosureTitle small { font-size: 12px; }
+  .disclosureTitle strong { font-size: 16px; }
+  .disclosure .disclosureAction { padding: 7px; }
 }
