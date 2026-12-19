@@ -2,7 +2,8 @@ import { ProfileAvatar, profileAvatarUrl } from "@/features/profile/ProfileAvata
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { CalendarDays, Music, Users, Shapes, Trophy, Code2, Utensils, Palette, PartyPopper, FerrisWheel, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Music, Users, Shapes, Trophy, Code2, Utensils, Palette, PartyPopper, FerrisWheel, type LucideIcon } from "lucide-react";
+import { Dialog } from "../Dialog";
 import { useRouter } from "next/navigation";
 import { errorText, RequestError, request } from "../../lib/http";
 import { categories } from "../../lib/events";
@@ -96,6 +97,18 @@ const eventIcons: Record<string, LucideIcon> = {
 
 function EventHistory({ profile }: { profile: PublicProfile }) {
   const [visibleCounts, setVisibleCounts] = useState({ Organizer: 5, Participant: 5 });
+  const [photoSelection, setPhotoSelection] = useState<{ title: string; urls: string[]; index: number } | null>(null);
+  useEffect(() => {
+    if (!photoSelection) return;
+    const navigate = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const step = event.key === "ArrowLeft" ? -1 : 1;
+      setPhotoSelection(current => current && ({ ...current, index: Math.max(0, Math.min(current.urls.length - 1, current.index + step)) }));
+    };
+    document.addEventListener("keydown", navigate);
+    return () => document.removeEventListener("keydown", navigate);
+  }, [photoSelection]);
   if (profile.eventHistory === null) return (
     <section className={styles.history} aria-labelledby="public-profile-history">
       <h4 id="public-profile-history">Мероприятия</h4>
@@ -131,9 +144,9 @@ function EventHistory({ profile }: { profile: PublicProfile }) {
                         </span>
                       </Link>
                       {!!event.photoUrls?.length && <div className={styles.historyPhotos} aria-label={`Фотографии: ${event.title}`}>
-                        {event.photoUrls.map((url, index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть фото ${index + 1} события ${event.title}`}>
+                        {event.photoUrls.map((url, index) => <button key={url} type="button" onClick={() => setPhotoSelection({ title: event.title, urls: event.photoUrls ?? [], index })} aria-label={`Открыть фото ${index + 1} события ${event.title}`}>
                           <Image src={url} alt="" width={64} height={48} unoptimized />
-                        </a>)}
+                        </button>)}
                       </div>}
                     </li>
                   );
@@ -150,6 +163,15 @@ function EventHistory({ profile }: { profile: PublicProfile }) {
           })}
         </>
       )}
+      {photoSelection && <Dialog title={`${photoSelection.title} · Фото ${photoSelection.index + 1} из ${photoSelection.urls.length}`} close={() => setPhotoSelection(null)}>
+        <div className={styles.photoViewer}>
+          <Image src={photoSelection.urls[photoSelection.index]} alt={`Фото события ${photoSelection.title}`} width={1200} height={900} unoptimized />
+          {photoSelection.urls.length > 1 && <nav aria-label="Переключение фотографий">
+            <button className={styles.secondary} type="button" disabled={photoSelection.index === 0} onClick={() => setPhotoSelection(current => current && ({ ...current, index: Math.max(0, current.index - 1) }))}><ChevronLeft size={16} /> Назад</button>
+            <button className={styles.secondary} type="button" disabled={photoSelection.index === photoSelection.urls.length - 1} onClick={() => setPhotoSelection(current => current && ({ ...current, index: Math.min(current.urls.length - 1, current.index + 1) }))}>Далее <ChevronRight size={16} /></button>
+          </nav>}
+        </div>
+      </Dialog>}
     </section>
   );
 }

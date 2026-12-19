@@ -76,3 +76,37 @@ it("показывает обе группы независимо от числ�
     act(() => root.unmount());
   }
 });
+
+it("открывает фотографии истории внутри профиля и переключает их", () => {
+  const prototype = HTMLDialogElement.prototype;
+  const showModal = prototype.showModal;
+  const close = prototype.close;
+  prototype.showModal = function () { this.open = true; };
+  prototype.close = function () { this.open = false; };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<PublicProfileCard profile={{
+      id: "user", displayName: "Анна", bio: null, avatarUrl: null, interests: [],
+      isFollowing: false, friendshipStatus: "None", organizerRatingAverage: null,
+      organizerRatingCount: 0, contactEmail: null, phone: null, telegram: null,
+      eventHistory: [{ eventId: "one", slug: "one", title: "Концерт", category: "music",
+        startsAt: "2026-01-01T12:00:00Z", role: "Organizer",
+        photoUrls: ["/first.png", "/second.png"] }],
+    }} busy={false} error="" onAction={vi.fn()} />));
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Открыть фото 1 события Концерт"]')!.click());
+    const dialog = container.querySelector("dialog")!;
+    expect(dialog.open).toBe(true);
+    const viewer = dialog.querySelector<HTMLElement>("button")!;
+    act(() => viewer.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(dialog.getAttribute("aria-label")).toContain("Фото 2 из 2");
+    act(() => dialog.querySelector<HTMLButtonElement>('[aria-label="Закрыть"]')!.click());
+    expect(container.querySelector("dialog")).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    prototype.showModal = showModal;
+    prototype.close = close;
+  }
+});

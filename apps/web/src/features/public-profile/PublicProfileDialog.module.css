@@ -68,3 +68,10 @@
   .avatar { width:60px; height:60px; flex-basis:60px; }
   .about,.interests,.rating,.contacts,.history { padding:15px; }
 }
+
+.historyPhotos button { display:block; padding:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; cursor:pointer; }
+.historyPhotos button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.photoViewer { display:grid; gap:14px; min-width:0; }
+.photoViewer img { display:block; width:100%; height:min(55dvh,500px); object-fit:contain; border-radius:12px; background:var(--paper); }
+.photoViewer nav { display:flex; justify-content:space-between; gap:10px; }
+.photoViewer button { display:flex; align-items:center; gap:4px; }
