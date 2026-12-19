@@ -47,6 +47,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
   const submittingRef = useRef(false);
   const [votingId, setVotingId] = useState<string | null>(null);
   const votingRef = useRef(false);
+  const voteRequest = useRef<AbortController | null>(null);
   const [voteError, setVoteError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const pageControllers = useRef(new Set<AbortController>());
@@ -89,11 +90,18 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
 
   useEffect(() => {
     const controller = new AbortController();
+    voteRequest.current?.abort();
+    voteRequest.current = null;
+    votingRef.current = false;
+    setVotingId(null);
+    setVoteError("");
     for (const activeController of pageControllers.current) activeController.abort();
     pageControllers.current.clear();
     pageControllers.current.add(controller);
     void loadPage(1, false, controller);
     return () => {
+      voteRequest.current?.abort();
+      voteRequest.current = null;
       for (const activeController of pageControllers.current) activeController.abort();
       pageControllers.current.clear();
     };
@@ -155,6 +163,8 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
     }
     if (votingRef.current) return;
     votingRef.current = true;
+    const controller = new AbortController();
+    voteRequest.current = controller;
 
     const previous = demand;
     const next = toggleDemandVote(previous);
@@ -162,16 +172,20 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
     setVoteError("");
     setDemands((current) => current.map((item) => item.id === demand.id ? next : item));
     try {
-      await request<void>(`${endpoint}/${encodeURIComponent(demand.id)}/vote`, next.hasVoted ? "PUT" : "DELETE");
+      await request<void>(`${endpoint}/${encodeURIComponent(demand.id)}/vote`, next.hasVoted ? "PUT" : "DELETE", undefined, controller.signal);
     } catch (cause) {
+      if (controller.signal.aborted) return;
       setDemands((current) => current.map((item) => item.id === previous.id ? previous : item));
       if (cause instanceof RequestError && cause.status === 401) {
         onRequestAuth();
       }
       setVoteError(errorText(cause));
     } finally {
-      votingRef.current = false;
-      setVotingId(null);
+      if (voteRequest.current === controller) {
+        voteRequest.current = null;
+        votingRef.current = false;
+        setVotingId(null);
+      }
     }
   }
 
