@@ -243,7 +243,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
             </label>
             <div className={styles.actions}>
               <span id={hint} role={tooLong ? "alert" : undefined}>
-                {tooLong ? `Сообщение длиннее лимита на ${bytes - maxMessageBytes} байт` : state.status !== "connected" ? "Отправка станет доступна после подключения." : `${bytes} из ${maxMessageBytes} байт`}
+                {tooLong ? `Сообщение длиннее лимита на ${bytes - maxMessageBytes} байт` : state.status !== "connected" ? (draft ? "Черновик сохранён. Отправка станет доступна после подключения." : "Отправка станет доступна после подключения.") : `${bytes} из ${maxMessageBytes} байт`}
               </span>
               <button className="primary" type="submit" disabled={!canSend}>
                 <Send size={16} aria-hidden="true" />
