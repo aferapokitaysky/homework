@@ -1,0 +1,7 @@
+.body { display: grid; gap: 16px; min-width: 0; }
+.body p { margin: 0; color: var(--muted); line-height: 1.5; }
+.answer { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.history, .turn { display: grid; gap: 8px; min-width: 0; }
+.history:empty { display: none; }
+.turn + .turn { border-top: 1px solid var(--line); padding-top: 12px; }
+.turn p { overflow-wrap: anywhere; white-space: pre-wrap; }

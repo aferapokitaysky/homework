@@ -125,6 +125,7 @@ var jwtKeyMaterial = new JwtKeyMaterial(builder.Configuration, builder.Environme
 builder.Services.AddSingleton(jwtKeyMaterial);
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<BootstrapAdminInitializer>();
+builder.Services.AddHttpClient("event-assistant", client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<AiRecommendationClient>(client => client.Timeout = TimeSpan.FromSeconds(4));
 builder.Services.AddHttpClient<AiSemanticSearchClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddAuthentication(options =>

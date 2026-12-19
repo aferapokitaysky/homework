@@ -5,6 +5,7 @@ from typing import Annotated
 import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 
+from app.assistant import AssistantRequest, AssistantResponse, answer_question
 from app.event_embedder import GeminiEventEmbedder
 from app.event_search import SemanticEventSearch, SemanticSearchSettings
 from app.indexing_store import EventIndexStore
@@ -137,3 +138,16 @@ async def semantic_search(
         matches=[RankedEvent(event_id=str(item.event_id), score=item.score) for item in matches],
         source="gemini",
     )
+
+@app.post(
+    "/internal/v1/assistant",
+    response_model=AssistantResponse,
+    dependencies=[Depends(authenticate_service)],
+)
+def assistant(request: AssistantRequest) -> AssistantResponse:
+    try:
+        return answer_question(request, settings)
+    except Exception:
+        logger.warning("Event assistant is unavailable")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Assistant is unavailable") from None
