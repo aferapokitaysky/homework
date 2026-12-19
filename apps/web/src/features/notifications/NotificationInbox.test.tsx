@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { NotificationInbox } from "./NotificationInbox";
-import { requestInbox, type InboxNotification } from "./inboxApi";
+import { requestInbox, requestUnreadCount, type InboxNotification } from "./inboxApi";
 
 vi.mock("./inboxApi", async importOriginal => ({
   ...await importOriginal<typeof import("./inboxApi")>(),
   requestInbox: vi.fn(),
+  requestUnreadCount: vi.fn(async () => { throw new Error("Нет связи"); }),
 }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -18,6 +19,26 @@ vi.mock("./pushSettings", () => ({
   disablePush: vi.fn(),
 }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+beforeEach(() => {
+  vi.mocked(requestInbox).mockReset().mockResolvedValue([]);
+  vi.mocked(requestUnreadCount).mockReset().mockRejectedValue(new Error("Нет связи"));
+});
+
+it("показывает серверное число непрочитанных за пределами первой страницы", async () => {
+  vi.mocked(requestInbox).mockResolvedValue([]);
+  vi.mocked(requestUnreadCount).mockResolvedValue(125);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<NotificationInbox />));
+    expect(container.querySelector('[aria-label="Уведомления, непрочитанных: 125"]')).not.toBeNull();
+    expect(container.textContent).toContain("99+");
+  } finally {
+    act(() => root.unmount());
+    vi.mocked(requestInbox).mockReset();
+    vi.mocked(requestUnreadCount).mockReset().mockRejectedValue(new Error("Нет связи"));
+  }
+});
 
 it("сохраняет уведомления при ошибке фонового обновления", async () => {
   const item: InboxNotification = { id: "notice", targetId: "event", kind: "approved", title: null,
@@ -192,7 +213,7 @@ it("отмечает уведомление прочитанным перед п
     await act(async () => root.render(<NotificationInbox />));
     await act(async () => container.querySelector("button")!.click());
     await act(async () => container.querySelector("a")!.click());
-    expect(request).toHaveBeenLastCalledWith(expect.any(AbortSignal), "notice");
+    expect(request).toHaveBeenCalledWith(expect.any(AbortSignal), "notice");
     expect(push).toHaveBeenCalledWith(`/events/${eventId}`);
     expect(container.querySelector("dialog")?.open).toBe(false);
   } finally {

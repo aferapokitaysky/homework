@@ -52,3 +52,18 @@ export async function requestInbox(signal: AbortSignal, readId?: string, offset 
   if (!response.ok) throw new Error("Не удалось обновить уведомления.");
   return readId ? [] : parseInboxNotifications(await response.json());
 }
+
+export async function requestUnreadCount(signal: AbortSignal): Promise<number> {
+  const token = await realtimeToken(signal);
+  const response = await fetch(`${getHubUrl(apiBase)}/notifications/unread-count`, {
+    headers: { Authorization: `Bearer ${token.accessToken}`, Accept: "application/json" },
+    cache: "no-store", credentials: "omit", signal,
+  });
+  if (!response.ok) throw new Error("Не удалось проверить число уведомлений.");
+  const body: unknown = await response.json();
+  if (!body || typeof body !== "object" || !("count" in body) ||
+    typeof body.count !== "number" || !Number.isSafeInteger(body.count) || body.count < 0) {
+    throw new Error("Не удалось прочитать число уведомлений.");
+  }
+  return body.count;
+}

@@ -325,6 +325,15 @@ app.MapGet("/hubs/events/notifications", async (
     return Results.Ok(notifications);
 }).RequireAuthorization("Bearer");
 
+app.MapGet("/hubs/events/notifications/unread-count", async (
+    ClaimsPrincipal user, RealtimeDbContext database, CancellationToken cancellationToken) =>
+{
+    var identity = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!Guid.TryParse(identity, out var userId)) return Results.Unauthorized();
+    var count = await NotificationQueries.CountUnreadAsync(database, userId, cancellationToken);
+    return Results.Ok(new { count });
+}).RequireAuthorization("Bearer");
+
 app.MapPut("/hubs/events/notifications/{id:guid}/read", async (
     Guid id, ClaimsPrincipal user, RealtimeDbContext database, TimeProvider clock,
     CancellationToken cancellationToken) =>
