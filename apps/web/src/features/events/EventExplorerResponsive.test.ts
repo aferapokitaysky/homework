@@ -132,3 +132,7 @@ it("оставляет панели фильтров доступную высо
   expect(styles).toContain("max-height: calc(100dvh - 82px - env(safe-area-inset-bottom, 0px))");
   expect(styles).toContain("max-height: calc(100dvh - var(--discovery-panel-top, 82px) - 12px)");
 });
+
+it("не перекрывает поля редактора закреплённой кнопкой на узких экранах", () => {
+  expect(editorStyles).toMatch(/@media \(max-width: 640px\), \(max-height: 600px\)\s*\{\s*\.editor > button\[type="submit"\]\s*\{[^}]*position: static/);
+});

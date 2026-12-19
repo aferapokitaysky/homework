@@ -178,3 +178,14 @@
 .group [aria-invalid="true"] {
   border-color: var(--accent-hover);
 }
+
+@media (max-width: 640px), (max-height: 600px) {
+  .editor > button[type="submit"] {
+    position: static;
+    box-shadow: none;
+  }
+
+  :global(dialog):has(.editor) {
+    scroll-padding-block: 16px;
+  }
+}
