@@ -4,7 +4,7 @@ import { Bell, Check, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { mergeInboxReadState, notificationEventPath, requestInbox, type InboxNotification } from "./inboxApi";
+import { mergeInboxReadState, notificationEventPath, requestInbox, requestUnreadCount, type InboxNotification } from "./inboxApi";
 import styles from "./NotificationInbox.module.css";
 import { AnimatedIllustration } from "../AnimatedIllustration";
 import { disablePush, enablePush, hasPushSubscription, supportsPush } from "./pushSettings";
@@ -13,6 +13,7 @@ export function NotificationInbox() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<InboxNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [refreshError, setRefreshError] = useState(false);
   const hasLoaded = useRef(false);
@@ -97,6 +98,11 @@ export function NotificationInbox() {
 
   useEffect(() => {
     const controller = new AbortController();
+    void requestUnreadCount(controller.signal).then(count => {
+      if (!controller.signal.aborted) setUnreadCount(count);
+    }).catch(() => {
+      // История остаётся доступной при ошибке отдельного счётчика.
+    });
     if (!hasLoaded.current) setStatus("loading");
     setRefreshError(false);
     requestInbox(controller.signal).then(result => {
@@ -164,6 +170,8 @@ export function NotificationInbox() {
       await requestInbox(operation.signal, id);
       if (operation.signal.aborted) return;
       setItems(current => current.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item));
+      setUnreadCount(count => count === null ? null : Math.max(0, count - 1));
+      setRevision(value => value + 1);
       if (destination) { setOpen(false); router.push(destination); }
     } catch {
       if (!operation.signal.aborted) setError("Не удалось отметить уведомление прочитанным. Повторите попытку.");
@@ -201,7 +209,7 @@ export function NotificationInbox() {
     }
   }
 
-  const unread = items.filter(item => !item.readAt).length;
+  const unread = unreadCount ?? items.filter(item => !item.readAt).length;
   return <>
     <button className={styles.trigger} type="button" aria-label={`Уведомления, непрочитанных: ${unread}`} onClick={() => {
       setError("");

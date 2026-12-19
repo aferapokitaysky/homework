@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { NotificationInbox } from "./NotificationInbox";
 import { disablePush, hasPushSubscription } from "./pushSettings";
 
-vi.mock("./inboxApi", () => ({ requestInbox: async () => [], mergeInboxReadState: (_: unknown, next: unknown) => next }));
+vi.mock("./inboxApi", () => ({ requestInbox: async () => [], requestUnreadCount: async () => 0, mergeInboxReadState: (_: unknown, next: unknown) => next }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("./pushSettings", () => ({
   supportsPush: () => true,
