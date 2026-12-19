@@ -280,23 +280,6 @@
 .loadError p { margin: 0; color: #9a3f37; font-size: 13px; line-height: 1.5; }
 .textButton { padding-inline: 0; font-size: 13px; }
 
-.visibility {
-  display: grid;
-  grid-template-columns: 19px minmax(0, 1fr);
-  align-items: start;
-  gap: 11px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: var(--surface);
-  cursor: pointer;
-}
-
-.visibility input { width: 17px; min-height: 17px; margin: 2px 0 0; accent-color: var(--accent); }
-.visibility span { display: grid; gap: 4px; }
-.visibility strong { color: var(--ink); font-size: 13px; }
-.visibility small { color: var(--muted); font-size: 12px; font-weight: 450; line-height: 1.5; }
-
 .error,
 .success {
   margin: 0;
