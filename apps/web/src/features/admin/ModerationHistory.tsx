@@ -36,6 +36,12 @@ export function ModerationHistory({ reportId }: { reportId: string }) {
     try {
       const data = await listModerationHistory(reportId, requestedPage, controller.signal);
       if (controller.signal.aborted) return;
+      const lastPage = Math.max(1, Math.ceil(data.total / data.pageSize));
+      if (requestedPage > lastPage) {
+        cacheRef.current.clear();
+        await loadHistory(lastPage, true);
+        return;
+      }
       cacheRef.current.set(requestedPage, data);
       setResult(data);
       setPage(requestedPage);
