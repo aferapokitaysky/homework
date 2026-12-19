@@ -828,7 +828,7 @@ export function EventExplorer() {
           <div id="event-filters" className={bar.panel} popover="auto" role="group" aria-label="Фильтры событий">
             <div className={bar.title}>
               <div><strong>Фильтры</strong><small>Уточните выдачу событий</small></div>
-              <button popoverTarget="event-filters" popoverTargetAction="hide" aria-label="Закрыть фильтры"><X size={20} /></button>
+              <button type="button" popoverTarget="event-filters" popoverTargetAction="hide" aria-label="Закрыть фильтры"><X size={20} /></button>
             </div>
             <div className={bar.filterFields}>
               <fieldset className={bar.dateFieldset}>
@@ -862,8 +862,8 @@ export function EventExplorer() {
               </>}
             </div>
             <div className={bar.actions}>
-              <button type="button" onClick={resetFilters} disabled={activeFilters === 0 && !query}>Сбросить</button>
-              <button className={bar.create} popoverTarget="event-filters" popoverTargetAction="hide">Готово</button>
+              <button type="button" onClick={resetFilters} disabled={activeFilters === 0 && !query}>Сбросить фильтры</button>
+              <button type="button" className={bar.create} popoverTarget="event-filters" popoverTargetAction="hide">Готово</button>
             </div>
           </div>
           <div className={bar.inbox}>
