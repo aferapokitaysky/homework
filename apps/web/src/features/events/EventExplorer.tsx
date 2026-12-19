@@ -22,7 +22,7 @@ import { applyParticipationDecision, type ParticipationDecision } from "@/featur
 import styles from "./EventExplorer.module.css";
 import bar from "./DiscoveryBar.module.css";
 import { getDirectionsUrl, getEventStatus, nextEventStatusTransition } from "./eventPresentation";
-import { createEventPreviewSummary, type EventPreviewSummary } from "./eventPreview";
+import { createEventPreviewSummary, privateEventPreview, type EventPreviewSummary } from "./eventPreview";
 import { DiscoveryState } from "./DiscoveryState";
 import { DiscoveryLoading } from "./DiscoveryLoading";
 import { AnimatedIllustration } from "../AnimatedIllustration";
@@ -633,8 +633,15 @@ export function EventExplorer() {
           signal: controller.signal,
         });
         if (!eventResponse.ok) return;
-        const publicEvent = parsePublicEvent(await eventResponse.json());
-        if (!publicEvent) return;
+        const response: unknown = await eventResponse.json();
+        const publicEvent = parsePublicEvent(response);
+        if (!publicEvent || publicEvent.id !== summaryTargetId) {
+          const privateSummary = privateEventPreview(response, summaryTargetId);
+          if (privateSummary && !controller.signal.aborted) setSelectedSummary({ ...privateSummary, eventId: summaryTargetId });
+          return;
+        }
+        if (controller.signal.aborted) return;
+        setSelectedSummary({ ...createEventPreviewSummary(publicEvent, null), eventId: publicEvent.id });
 
         const ratingValue = await fetch(`${apiBase}/events/${encodeURIComponent(summaryTargetId)}/reviews?page=1&pageSize=1`, {
           headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal,
@@ -1013,7 +1020,7 @@ export function EventExplorer() {
             )}
             <section className="detail-ratings" aria-label="Оценки события и организатора" aria-busy={summaryLoading}>
               {selectedSummary?.eventId === detailEvent.id ? <>
-                <div><span>Событие</span><RatingValue average={selectedSummary.eventRatingAverage} count={selectedSummary.eventRatingCount} label="Событие" /></div>
+                <div><span>Событие</span>{summaryLoading ? <small role="status">Загружаем…</small> : <RatingValue average={selectedSummary.eventRatingAverage} count={selectedSummary.eventRatingCount} label="Событие" />}</div>
                 <div><span>Организатор</span><RatingValue average={selectedSummary.organizerRatingAverage} count={selectedSummary.organizerRatingCount} label="Организатор" /></div>
               </> : <p role="status">{summaryLoading ? "Загружаем оценки…" : "Оценки пока недоступны."}</p>}
             </section>

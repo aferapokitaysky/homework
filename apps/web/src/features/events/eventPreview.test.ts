@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEventPreviewSummary } from "./eventPreview";
+import { createEventPreviewSummary, privateEventPreview } from "./eventPreview";
 import { parsePublicEvent } from "./publicEvent";
 
 const event = {
@@ -20,6 +20,16 @@ const event = {
 };
 
 describe("event map preview", () => {
+  it("показывает организатора доступного приватного события без публичных оценок", () => {
+    const privateEvent = { ...event, visibility: "Private" };
+    expect(privateEventPreview(privateEvent, event.id)).toMatchObject({
+      organizerId: event.organizerId, organizerName: "Организатор", eventRatingCount: 0,
+    });
+    expect(privateEventPreview(privateEvent, "другое событие")).toBeNull();
+    expect(privateEventPreview({ ...privateEvent, organizerId: "" }, event.id)).toBeNull();
+    expect(privateEventPreview({ ...privateEvent, visibility: "Public" }, event.id)).toBeNull();
+  });
+
   it("shows separate public event and organizer ratings", () => {
     const publicEvent = parsePublicEvent({
       ...event,
