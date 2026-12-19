@@ -99,6 +99,32 @@ it("блокирует все голоса до ответа и восстана
   }
 });
 
+it("не переносит ошибку голоса в новую категорию", async () => {
+  const demand = { id: "first", title: "Встреча", category: "music", city: "Киев", voteCount: 2, hasVoted: false, createdAt: "2026-01-01T00:00:00Z" };
+  let fail: () => void = () => {};
+  vi.mocked(request).mockResolvedValueOnce({ items: [demand], page: 1, pageSize: 20, total: 1 });
+  vi.mocked(request).mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(new Error("Сбой")); }));
+  vi.mocked(request).mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0 });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<EventDemandExplorer user={{ id: "user-1" } as User} onRequestAuth={vi.fn()} />));
+    await act(async () => container.querySelector<HTMLButtonElement>("button[aria-pressed]")!.click());
+    const signal = vi.mocked(request).mock.calls[1][3] as AbortSignal;
+    const category = container.querySelector<HTMLSelectElement>("#demand-category-filter")!;
+    await act(async () => { category.value = "sport"; category.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(signal.aborted).toBe(true);
+    await act(async () => fail());
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.textContent).toContain("Пока таких идей нет");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(request).mockReset();
+  }
+});
+
 it("показывает ошибки рядом с полями и фокусирует первое неверное поле", async () => {
   vi.mocked(request).mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0 });
   const container = document.createElement("div");
