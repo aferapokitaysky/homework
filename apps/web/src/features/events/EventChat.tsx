@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle, MessagesSquare, Send } from "lucide-react";
+import { ChevronDown, MessageCircle, MessagesSquare, Send } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { chatError, isGuid, maxMessageBytes, mergeChatMessages, utf8Length, type ChatMessage } from "../../lib/chat";
 import { connectChat, type ChatState } from "../../lib/chatConnection";
@@ -54,8 +54,13 @@ function ChatDisclosure({ eventId, userId, entryRef }: EventChatProps & { entryR
         aria-controls={contentId}
         onClick={() => setOpen(value => !value)}
       >
-        <span><MessagesSquare size={19} aria-hidden="true" />Чат события</span>
-        <span>{open ? "Свернуть" : "Открыть"}</span>
+        <span className={styles.disclosureTitle}>
+          <MessagesSquare size={19} aria-hidden="true" />
+          <span><strong>Чат события</strong><small>Общение участников и организатора</small></span>
+        </span>
+        <span className={styles.disclosureAction}>
+          {open ? "Свернуть" : "Открыть"}<ChevronDown size={16} aria-hidden="true" />
+        </span>
       </button>
       <div id={contentId} hidden={!open}>
         {open && <ChatRoom eventId={eventId} userId={userId} draft={draft} onDraftChange={setDraft} />}

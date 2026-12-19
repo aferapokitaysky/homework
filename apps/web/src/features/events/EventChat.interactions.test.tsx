@@ -190,3 +190,23 @@ it("сохраняет черновик после ошибки отправки
     vi.mocked(connectChat).mockClear();
   }
 });
+
+it("объясняет назначение чата до подключения и обновляет действие", () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<EventChat eventId="11111111-1111-1111-1111-111111111111" userId="user" />));
+    const button = container.querySelector("button")!;
+    expect(button.textContent).toContain("Общение участников и организатора");
+    expect(button.textContent).toContain("Открыть");
+    expect(connectChat).not.toHaveBeenCalled();
+    act(() => button.click());
+    expect(button.textContent).toContain("Свернуть");
+    expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(connectChat).mockClear();
+  }
+});
