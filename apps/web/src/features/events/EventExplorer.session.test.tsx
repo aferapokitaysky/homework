@@ -27,6 +27,43 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("повторяет загрузку оценок после ошибки", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const event = { id, title: "Встреча", category: "music", startsAt: "2099-06-01T18:00:00Z",
+      endsAt: "2099-06-01T20:00:00Z", venue: "Парк", latitude: 50, longitude: 30,
+      visibility: "Public", status: "Published", capacity: 10, organizerId: "22222222-2222-4222-8222-222222222222" };
+    let attempts = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/me")) return new Response(null, { status: 401 });
+      if (url.includes("/reviews?")) return ++attempts === 1
+        ? new Response(null, { status: 503 }) : Response.json({ items: [], total: 0, eventRatingCount: 0 });
+      if (url.endsWith(`/events/${id}`)) return Response.json(event);
+      return Response.json({ items: [event], page: 1, pageSize: 20, total: 1 });
+    }));
+    const prototype = HTMLDialogElement.prototype;
+    const showModal = prototype.showModal;
+    const close = prototype.close;
+    prototype.showModal = function () { this.open = true; };
+    prototype.close = function () { this.open = false; };
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    try {
+      await act(async () => root?.render(<EventExplorer />));
+      await act(async () => container?.querySelector<HTMLButtonElement>(".event-card")?.click());
+      await act(async () => container?.querySelector<HTMLButtonElement>(".mini-open")?.click());
+      const dialog = container.querySelector("dialog.detail-backdrop")!;
+      expect(dialog.textContent).toContain("Не удалось загрузить оценки.");
+      const retry = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Повторить");
+      expect(retry).toBeDefined();
+      await act(async () => retry?.click());
+      expect(attempts).toBe(2);
+      expect(dialog.textContent).not.toContain("Не удалось загрузить оценки.");
+    } finally {
+      prototype.showModal = showModal;
+      prototype.close = close;
+    }
+  });
   it("не запрашивает сохранённые события без сессии", async () => {
     const fetcher = vi.fn(async (url: string) => url.endsWith("/me")
       ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 }));

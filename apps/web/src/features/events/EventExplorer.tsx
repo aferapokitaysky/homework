@@ -82,6 +82,8 @@ export function EventExplorer() {
   const catalogMapEvents = useMemo(() => appendEventPage(events, mapPages), [events, mapPages]);
   const [selectedSummary, setSelectedSummary] = useState<(EventPreviewSummary & { eventId: string }) | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryAttempt, setSummaryAttempt] = useState(0);
+  const [ratingsFailed, setRatingsFailed] = useState(false);
   const [category, setCategory] = useState<EventCategory | "Все события">("Все события");
   const [query, setQuery] = useState("");
   const [settledQuery, setSettledQuery] = useState("");
@@ -643,6 +645,7 @@ export function EventExplorer() {
     const controller = new AbortController();
     setSelectedSummary(null);
     setSummaryLoading(true);
+    setRatingsFailed(false);
     void (async () => {
       try {
         const eventResponse = await fetch(`${apiBase}/events/${encodeURIComponent(summaryTargetId)}`, {
@@ -662,9 +665,17 @@ export function EventExplorer() {
         if (controller.signal.aborted) return;
         setSelectedSummary({ ...createEventPreviewSummary(publicEvent, null), eventId: publicEvent.id });
 
-        const ratingValue = await fetch(`${apiBase}/events/${encodeURIComponent(summaryTargetId)}/reviews?page=1&pageSize=1`, {
-          headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal,
-        }).then(response => response.ok ? response.json() : null).catch(() => null);
+        let ratingValue: unknown = null;
+        try {
+          const response = await fetch(`${apiBase}/events/${encodeURIComponent(summaryTargetId)}/reviews?page=1&pageSize=1`, {
+            headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal,
+          });
+          if (!response.ok) throw new Error("Не удалось загрузить оценки.");
+          ratingValue = await response.json();
+        } catch {
+          if (!controller.signal.aborted) setRatingsFailed(true);
+          return;
+        }
         const summary = createEventPreviewSummary(publicEvent, ratingValue);
         if (controller.signal.aborted) return;
 
@@ -677,7 +688,7 @@ export function EventExplorer() {
     })();
 
     return () => controller.abort();
-  }, [summaryTargetId]);
+  }, [summaryTargetId, summaryAttempt]);
 
   const requestParticipation = async (event: LocalEvent) => {
     if (hasActiveParticipation(event.participationStatus) || isEventManager(event, user)) return;
@@ -1038,10 +1049,16 @@ export function EventExplorer() {
               </button>
             )}
             <section className="detail-ratings" aria-label="Оценки события и организатора" aria-busy={summaryLoading}>
-              {selectedSummary?.eventId === detailEvent.id ? <>
+              {ratingsFailed ? <div>
+                <p role="status">Не удалось загрузить оценки.</p>
+                <button type="button" className="quiet" onClick={() => setSummaryAttempt(attempt => attempt + 1)}>Повторить</button>
+              </div> : selectedSummary?.eventId === detailEvent.id ? <>
                 <div><span>Событие</span>{summaryLoading ? <small role="status">Загружаем…</small> : <RatingValue average={selectedSummary.eventRatingAverage} count={selectedSummary.eventRatingCount} label="Событие" />}</div>
                 <div><span>Организатор</span><RatingValue average={selectedSummary.organizerRatingAverage} count={selectedSummary.organizerRatingCount} label="Организатор" /></div>
-              </> : <p role="status">{summaryLoading ? "Загружаем оценки…" : "Оценки пока недоступны."}</p>}
+              </> : <div>
+                <p role="status">{summaryLoading ? "Загружаем оценки…" : "Не удалось загрузить оценки."}</p>
+                {!summaryLoading && apiBase && <button type="button" className="quiet" onClick={() => setSummaryAttempt(attempt => attempt + 1)}>Повторить</button>}
+              </div>}
             </section>
             <section className={styles.mapSection} aria-label="Маршрут к месту события">
               <h3 className={styles.mapHeading}>Маршрут к месту</h3>
