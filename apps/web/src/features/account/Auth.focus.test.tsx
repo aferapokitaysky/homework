@@ -20,6 +20,13 @@ it("возвращает фокус к паролю при ошибке реги
   const root = createRoot(container);
   try {
     await act(async () => root.render(<Auth close={vi.fn()} onUser={vi.fn()} />));
+    const passwordInput = container.querySelector<HTMLInputElement>("#auth-password")!;
+    passwordInput.value = "test password";
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Показать пароль"]')!.click());
+    expect(passwordInput.type).toBe("text");
+    expect(passwordInput.value).toBe("test password");
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Скрыть пароль"]')!.click());
+    expect(passwordInput.type).toBe("password");
     expect(container.querySelector('img')?.getAttribute('src')).toContain('friends-party');
     act(() => { [...container.querySelectorAll("button")].find(button => button.textContent === "Создать аккаунт")?.click(); });
     expect(container.querySelector('img')?.getAttribute('src')).toContain('friends-greeting');
