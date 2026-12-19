@@ -27,6 +27,19 @@ afterEach(() => {
 });
 
 describe("сессия каталога", () => {
+  it("не запрашивает сохранённые события без сессии", async () => {
+    const fetcher = vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 }));
+    vi.stubGlobal("fetch", fetcher);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    await act(async () => container?.querySelector<HTMLButtonElement>('[aria-label="Сохранённое"]')?.click());
+    expect(fetcher.mock.calls.some(([url]) => url.includes("scope=saved"))).toBe(false);
+    expect(container.textContent).toContain("Войдите, чтобы открыть сохранённые события.");
+  });
+
   it("повторяет неудачную страницу без потери предыдущих событий", async () => {
     const event = (id: string) => ({ id, title: id, category: "music", startsAt: "2099-06-01T18:00:00Z",
       latitude: 50, longitude: 30, venue: "Парк", visibility: "Public" });
