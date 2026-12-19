@@ -98,3 +98,27 @@ it("блокирует все голоса до ответа и восстана
     vi.mocked(request).mockReset();
   }
 });
+
+it("показывает ошибки рядом с полями и фокусирует первое неверное поле", async () => {
+  vi.mocked(request).mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0 });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<EventDemandExplorer user={{ id: "user-1" } as User} onRequestAuth={vi.fn()} />));
+    const form = container.querySelector("form")!;
+    await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    const title = form.querySelector<HTMLInputElement>("#demand-title")!;
+    const city = form.querySelector<HTMLInputElement>("#demand-city")!;
+    expect(document.activeElement).toBe(title);
+    for (const field of [title, city]) {
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(document.getElementById(field.getAttribute("aria-describedby")!)).not.toBeNull();
+    }
+    expect(vi.mocked(request).mock.calls.filter(([, method]) => method === "POST")).toHaveLength(0);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(request).mockReset();
+  }
+});

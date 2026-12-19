@@ -38,6 +38,9 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
   const [titleDraft, setTitleDraft] = useState("");
   const [categoryDraft, setCategoryDraft] = useState<DemandCategory>("gathering");
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"title" | "city", string>>>({});
+  const titleRef = useRef<HTMLInputElement>(null);
+  const cityRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [votingId, setVotingId] = useState<string | null>(null);
@@ -108,8 +111,9 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
       return;
     }
     const validation = validateDemandDraft({ title: titleDraft, city: cityDraft });
-    if (validation) {
-      setFormError(validation);
+    setFieldErrors(validation);
+    if (validation.title || validation.city) {
+      (validation.title ? titleRef : cityRef).current?.focus();
       return;
     }
 
@@ -267,18 +271,32 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
         <aside className={styles.createPanel} aria-labelledby="demand-create-title">
           <h2 id="demand-create-title" tabIndex={-1}>Предложить идею</h2>
           <p>Коротко напишите, что хотелось бы устроить и в каком городе.</p>
-          <form className={styles.form} onSubmit={createDemand} aria-busy={submitting}>
-            <label htmlFor="demand-title">Что устроить?
-              <input id="demand-title" value={titleDraft} disabled={submitting} onChange={(event) => setTitleDraft(event.target.value)} maxLength={120} minLength={3} placeholder="Например, вечер настольных игр" required />
-            </label>
+          <form className={styles.form} onSubmit={createDemand} noValidate aria-busy={submitting}>
+            <div className={styles.field}>
+              <label htmlFor="demand-title">Что устроить?
+                <input ref={titleRef} id="demand-title" value={titleDraft} disabled={submitting} onChange={(event) => {
+                  setTitleDraft(event.target.value);
+                  setFieldErrors(current => ({ ...current, title: undefined }));
+                }} maxLength={120} minLength={3} placeholder="Например, вечер настольных игр" required
+                  aria-invalid={Boolean(fieldErrors.title)} aria-describedby={fieldErrors.title ? "demand-title-error" : undefined} />
+              </label>
+              {fieldErrors.title && <p id="demand-title-error" className={styles.error}>{fieldErrors.title}</p>}
+            </div>
             <label htmlFor="demand-category">Категория
               <select id="demand-category" value={categoryDraft} disabled={submitting} onChange={(event) => setCategoryDraft(event.target.value as DemandCategory)}>
                 {Object.entries(demandCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label htmlFor="demand-city">Город
-              <input id="demand-city" value={cityDraft} disabled={submitting} onChange={(event) => setCityDraft(event.target.value)} maxLength={80} minLength={2} placeholder="Например, Кременчуг" required />
-            </label>
+            <div className={styles.field}>
+              <label htmlFor="demand-city">Город
+                <input ref={cityRef} id="demand-city" value={cityDraft} disabled={submitting} onChange={(event) => {
+                  setCityDraft(event.target.value);
+                  setFieldErrors(current => ({ ...current, city: undefined }));
+                }} maxLength={80} minLength={2} placeholder="Например, Кременчуг" required
+                  aria-invalid={Boolean(fieldErrors.city)} aria-describedby={fieldErrors.city ? "demand-city-error" : undefined} />
+              </label>
+              {fieldErrors.city && <p id="demand-city-error" className={styles.error}>{fieldErrors.city}</p>}
+            </div>
             {formError && <p className={styles.error} role="alert">{formError}</p>}
             {actionMessage && <p className={styles.success} role="status">{actionMessage}</p>}
             <button className={styles.primaryButton} type="submit" disabled={submitting}>
