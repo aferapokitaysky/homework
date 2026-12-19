@@ -40,9 +40,10 @@ export function NotificationInbox() {
     let active = true;
     const controller = new AbortController();
     setPushChecking(supported);
+    setPushBusy(false);
     setPushCheckFailed(false);
     setPushMessage("");
-    void hasPushSubscription(controller.signal).then(enabled => { if (active) setPushEnabled(enabled); }).catch(() => {
+    void (supported ? hasPushSubscription(controller.signal) : Promise.resolve(false)).then(enabled => { if (active) setPushEnabled(enabled); }).catch(() => {
       if (active) {
         setPushCheckFailed(true);
         setPushMessage("Не удалось проверить подписку на этом устройстве.");
@@ -50,7 +51,12 @@ export function NotificationInbox() {
     }).finally(() => {
       if (active) setPushChecking(false);
     });
-    return () => { active = false; controller.abort(); pushOperation.current?.abort(); };
+    return () => {
+      active = false;
+      controller.abort();
+      pushOperation.current?.abort();
+      pushOperation.current = null;
+    };
   }, [pushCheckRevision]);
 
   useEffect(() => {
@@ -80,8 +86,10 @@ export function NotificationInbox() {
         setPushCheckFailed(true);
       }
     } finally {
-      pushOperation.current = null;
-      if (!operation.signal.aborted) setPushBusy(false);
+      if (pushOperation.current === operation) {
+        pushOperation.current = null;
+        setPushBusy(false);
+      }
     }
   }
   const dialog = useRef<HTMLDialogElement>(null);

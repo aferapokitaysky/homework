@@ -57,3 +57,30 @@ it("повторяет проверку push после ошибки и откл
     vi.clearAllMocks();
   }
 });
+
+it("позволяет повторить действие после отмены push при размонтировании", async () => {
+  let finish: () => void = () => {};
+  vi.mocked(hasPushSubscription).mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+  vi.mocked(disablePush).mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce(undefined);
+  const container = document.createElement("div");
+  document.body.append(container);
+  let root = createRoot(container);
+  try {
+    await act(async () => root.render(<NotificationInbox />));
+    const button = () => [...container.querySelectorAll("button")].find(element => element.textContent === "Отключить")!;
+    await act(async () => button().click());
+    const signal = vi.mocked(disablePush).mock.calls[0][0];
+    act(() => root.unmount());
+    expect(signal.aborted).toBe(true);
+    root = createRoot(container);
+    await act(async () => root.render(<NotificationInbox />));
+    await act(async () => finish());
+    await act(async () => button().click());
+    expect(disablePush).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain("Push отключён.");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.clearAllMocks();
+  }
+});
