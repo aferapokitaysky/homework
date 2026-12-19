@@ -284,3 +284,13 @@
     scroll-padding-block: 64px 62px;
   }
 }
+
+.search > svg { flex: none; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search input { background: transparent; border: 0; padding: 8px 0; }
+.dock .search button { min-width: 32px; min-height: 32px; border: 0; background: transparent; }
+.dock .search button:hover { background: #2428210d; }
+@media (max-width: 640px) {
+  .dock { gap: 2px; }
+  .search { gap: 6px; }
+}

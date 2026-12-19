@@ -24,6 +24,7 @@ import bar from "./DiscoveryBar.module.css";
 import { getDirectionsUrl, getEventStatus, nextEventStatusTransition } from "./eventPresentation";
 import { createEventPreviewSummary, privateEventPreview, type EventPreviewSummary } from "./eventPreview";
 import { DiscoveryState } from "./DiscoveryState";
+import { DiscoverySearch } from "./DiscoverySearch";
 import { DiscoveryLoading } from "./DiscoveryLoading";
 import { AnimatedIllustration } from "../AnimatedIllustration";
 import { EventGallery } from "./EventGallery";
@@ -815,12 +816,7 @@ export function EventExplorer() {
         <h1 className="sr-only">{showDemands ? "Идеи для города" : savedOnly ? "Сохранённое" : "События рядом"}</h1>
         {showDemands ? <EventDemandExplorer user={user} onRequestAuth={openAuth} /> : <section ref={explorerRef} className="explorer" aria-label="Поиск событий">
           <header className={bar.dock}>
-            <div className={bar.search}>
-              <Icon name="search" />
-              <input ref={searchInputRef} value={query} onChange={event => setQuery(event.target.value)}
-                placeholder={savedOnly ? "В сохранённых" : "Поиск событий"} aria-label="Поиск событий" />
-              {query && <button aria-label="Очистить поиск" onClick={() => { setQuery(""); searchInputRef.current?.focus(); }}><X size={18} /></button>}
-            </div>
+            <DiscoverySearch value={query} onChange={setQuery} inputRef={searchInputRef} savedOnly={savedOnly} />
             {user && <div className={bar.notifications}><NotificationInbox key={user.id} /></div>}
             <button className={bar.filters} aria-label="Фильтры" popoverTarget="event-filters">
               <SlidersHorizontal size={18} /><span>Фильтры</span>
