@@ -277,3 +277,16 @@
 .selectControl svg { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #55594f; }
 .panel .filterGroup input[type="date"] { color-scheme: light; font-variant-numeric: tabular-nums; }
 .panel .filterGroup input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .75; }
+
+@media (max-width: 640px) {
+  .panel {
+    max-height: calc(100dvh - 82px - env(safe-area-inset-bottom, 0px));
+    scroll-padding-block: 64px 62px;
+  }
+}
+
+@media (max-height: 480px) {
+  .panel {
+    max-height: calc(100dvh - var(--discovery-panel-top, 82px) - 12px);
+  }
+}

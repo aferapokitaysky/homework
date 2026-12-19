@@ -125,3 +125,9 @@ describe("адаптивная карта событий", () => {
     expect(stylesheet).toMatch(/@media \(min-width: 641px\) and \(max-height: 560px\)[\s\S]*?\.rail\)\s*\{[^}]*overflow-y: auto/);
   });
 });
+
+it("оставляет панели фильтров доступную высоту на телефоне и коротком экране", () => {
+  const styles = readFileSync(new URL("./DiscoveryBar.module.css", import.meta.url), "utf8");
+  expect(styles).toContain("max-height: calc(100dvh - 82px - env(safe-area-inset-bottom, 0px))");
+  expect(styles).toContain("max-height: calc(100dvh - var(--discovery-panel-top, 82px) - 12px)");
+});
