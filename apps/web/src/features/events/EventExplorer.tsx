@@ -317,14 +317,25 @@ export function EventExplorer() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
+  const catalogUserId = user?.id;
   const loadEvents = useCallback(async (requestedPage = 1, append = false) => {
-    const scope = eventCatalogScope(savedOnly, user?.id);
+    const scope = eventCatalogScope(savedOnly, catalogUserId);
     if (catalogScope.current !== scope) {
       catalogScope.current = scope;
       hasLoadedEvents.current = false;
       setEvents([]);
       setTotalEvents(0);
       setPage(1);
+    }
+    if (savedOnly && !catalogUserId) {
+      requestRef.current?.abort();
+      setEvents([]);
+      setTotalEvents(0);
+      setLoading(false);
+      setLoadingMore(false);
+      setRefreshError(false);
+      setApiError("Войдите, чтобы открыть сохранённые события.");
+      return;
     }
     if (!apiBase) {
       setEvents([]);
@@ -357,6 +368,7 @@ export function EventExplorer() {
         setEvents([]);
         setTotalEvents(0);
         setApiError("Войдите, чтобы открыть сохранённые события.");
+        updateUser(null);
         setAuthOpen(true);
         return;
       }
@@ -387,7 +399,7 @@ export function EventExplorer() {
         setLoadingMore(false);
       }
     }
-  }, [category, day, savedOnly, settledQuery, sort, user?.id]);
+  }, [category, day, savedOnly, settledQuery, sort, catalogUserId, updateUser]);
 
   useEffect(() => {
     if (!mapCatalog || !mapAvailable || savedOnly || showDemands) return;
