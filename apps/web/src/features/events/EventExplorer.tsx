@@ -3,8 +3,9 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { SlidersHorizontal, Plus, CircleUserRound, ChevronDown, X, Code2, FerrisWheel, Music, Palette, PartyPopper, Shapes, Trophy, Utensils, Users, type LucideIcon } from "lucide-react";
+import { Bot, SlidersHorizontal, Plus, CircleUserRound, ChevronDown, X, Code2, FerrisWheel, Music, Palette, PartyPopper, Shapes, Trophy, Utensils, Users, type LucideIcon } from "lucide-react";
 import { fetchWithCsrf } from "@/lib/api";
+import { EventAssistant } from "@/features/assistant/EventAssistant";
 import { EventChat } from "@/features/events/EventChat";
 import { CancelEventConfirmation } from "./CancelEventConfirmation";
 import { EventEditor } from "@/features/events/EventEditor";
@@ -94,6 +95,7 @@ export function EventExplorer() {
   const locationRef = useRef<[number, number] | null>(null);
   const handleLocation = useCallback((coordinates: [number, number]) => { locationRef.current = coordinates; }, []);
   const [savedOnly, setSavedOnly] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [showDemands, setShowDemands] = useState(false);
   const [savingEventId, setSavingEventId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -798,6 +800,9 @@ export function EventExplorer() {
           <button className={`rail-button${!savedOnly && !showDemands ? " rail-button--active" : ""}`} aria-current={!savedOnly && !showDemands ? "page" : undefined} aria-label="Исследовать" onClick={showEvents}><Icon name="compass" /><span data-mobile-label="Поиск">Исследовать</span></button>
           <button className={`rail-button${showDemands ? " rail-button--active" : ""}`} aria-current={showDemands ? "page" : undefined} aria-label="Идеи для города" onClick={showCityIdeas}><Users aria-hidden="true" /><span data-mobile-label="Идеи">Идеи для города</span></button>
           <button className={`rail-button${savedOnly ? " rail-button--active" : ""}`} aria-current={savedOnly ? "page" : undefined} aria-label="Сохранённое" onClick={showSavedEvents}><Icon name="bookmark" /><span data-mobile-label="Сохранено">Сохранённое</span></button>
+          <button className="rail-button" onClick={() => setAssistantOpen(true)} aria-label="Помощник по событиям">
+            <Bot aria-hidden="true" /><span data-mobile-label="Помощник">Помощник</span>
+          </button>
           {user?.roles.some((role) => role.toLowerCase() === "admin" || role.toLowerCase() === "moderator") && (
             <button className="rail-button" onClick={() => setAdminOpen(true)}><Icon name="shield" /><span>Модерация</span></button>
           )}
@@ -1130,6 +1135,8 @@ export function EventExplorer() {
 
       {authOpen && <Auth initialError={authError} close={closeAuth} onUser={(nextUser) => { updateUser(nextUser); setSaveError(null); closeAuth(); setStatusMessage("Вы вошли в аккаунт."); }} />}
       {reportEventId && <ReportDialog eventId={reportEventId} close={() => setReportEventId(null)} onSubmitted={() => { setReportEventId(null); setStatusMessage("Жалоба отправлена модераторам."); }} />}
+      {assistantOpen && <EventAssistant close={() => setAssistantOpen(false)} apiBase={apiBase}
+        signedIn={Boolean(user)} signIn={() => { setAssistantOpen(false); openAuth(); }} />}
       {user&&profileOpen&&<Profile user={user} close={()=>setProfileOpen(false)} onUser={updateUser} onOpenPublicProfile={(userId)=>{setProfileOpen(false);setPublicProfileId(userId)}} reviewRefreshKey={reviewRefreshKey}/>}
       {publicProfileId&&<PublicProfileDialog userId={publicProfileId} close={()=>setPublicProfileId(null)}/>}
       {user && editorOpen && <EventEditor
