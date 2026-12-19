@@ -6,6 +6,7 @@ import type { LocalEvent } from "@/lib/events";
 import { eventMarkerFilter, toEventFeatureCollection } from "./eventMapData";
 import { createPickedMarkerElement } from "./mapMarkerArt";
 import { removeExtrusionLayers } from "./mapStyle";
+import { getExplorerCameraOffset } from "./mapCameraOffset";
 
 type EventMapProps = {
   events: LocalEvent[];
@@ -160,7 +161,7 @@ export const EventMap = memo(function EventMap({ point,onPick,center,events, sel
         markerElement.append(markerArt);
         currentLocationMarker?.remove();
         currentLocationMarker = new Marker({ element: markerElement, anchor: "center" }).setLngLat(coordinates).addTo(map);
-        const camera = { center: coordinates, zoom: Math.max(map.getZoom(), 15) };
+        const camera = { center: coordinates, zoom: Math.max(map.getZoom(), 15), offset: getExplorerCameraOffset(containerRef.current) };
         if (reducedMotionRef.current || prefersReducedMotion()) map.jumpTo(camera);
         else map.flyTo({ ...camera, duration: 360 });
         locationButton.disabled = false;
@@ -420,6 +421,7 @@ export const EventMap = memo(function EventMap({ point,onPick,center,events, sel
         const camera = {
           center: [selectedEvent.longitude, selectedEvent.latitude] as [number, number],
           zoom: Math.max(map.getZoom(), 14),
+          offset: getExplorerCameraOffset(containerRef.current),
         };
         if (reducedMotionRef.current || prefersReducedMotion()) map.jumpTo(camera);
         else map.flyTo({ ...camera, duration: 320 });
