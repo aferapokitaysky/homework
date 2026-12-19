@@ -125,3 +125,6 @@
 }
 
 .categoryFilter select, .form select { padding-right: 42px; }
+
+.field { display: grid; min-width: 0; gap: 6px; }
+.field input[aria-invalid="true"] { border-color: var(--accent-hover); }

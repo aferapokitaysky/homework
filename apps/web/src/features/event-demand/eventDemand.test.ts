@@ -49,8 +49,8 @@ describe("event demand contract", () => {
   });
 
   it("validates title and city before submitting", () => {
-    expect(validateDemandDraft({ title: "  ", city: "Кременчуг" })).toContain("Название");
-    expect(validateDemandDraft({ title: "Футбол", city: " " })).toContain("город");
-    expect(validateDemandDraft({ title: "Футбол", city: "Полтава" })).toBeNull();
+    expect(validateDemandDraft({ title: "  ", city: "Кременчуг" })).toEqual({ title: expect.stringContaining("Название") });
+    expect(validateDemandDraft({ title: "Футбол", city: " " })).toEqual({ city: expect.stringContaining("город") });
+    expect(validateDemandDraft({ title: "Футбол", city: "Полтава" })).toEqual({});
   });
 });

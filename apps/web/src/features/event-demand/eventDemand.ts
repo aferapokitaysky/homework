@@ -79,12 +79,13 @@ export function buildDemandQuery(city: string, category: DemandCategory | "all",
   return params;
 }
 
-export function validateDemandDraft(input: { title: string; city: string }): string | null {
+export function validateDemandDraft(input: { title: string; city: string }): Partial<Record<"title" | "city", string>> {
   const title = input.title.trim();
   const city = input.city.trim();
-  if (title.length < 3 || title.length > 120) return "Название должно содержать от 3 до 120 символов.";
-  if (city.length < 2 || city.length > 80) return "Укажите город (от 2 до 80 символов).";
-  return null;
+  const errors: Partial<Record<"title" | "city", string>> = {};
+  if (title.length < 3 || title.length > 120) errors.title = "Название должно содержать от 3 до 120 символов.";
+  if (city.length < 2 || city.length > 80) errors.city = "Укажите город (от 2 до 80 символов).";
+  return errors;
 }
 
 export function toggleDemandVote(demand: EventDemand): EventDemand {
