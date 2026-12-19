@@ -36,3 +36,36 @@ it("отменяет старый поиск при изменении адре�
     vi.mocked(searchVenues).mockReset();
   }
 });
+
+it("завершает поиск по таймауту и игнорирует ответ после повторной попытки", async () => {
+  vi.useFakeTimers();
+  let finish: (results: VenueSuggestion[]) => void = () => {};
+  vi.mocked(searchVenues).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  vi.mocked(searchVenues).mockResolvedValueOnce([{ label: "Новый адрес", coordinates: [30, 50] }]);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<VenueSearch value="" onChange={vi.fn()} onSelect={vi.fn()} />));
+    const input = container.querySelector<HTMLInputElement>("#event-venue-search")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Киев");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = container.querySelector("button")!;
+    act(() => button.click());
+    act(() => vi.advanceTimersByTime(8000));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("слишком много времени");
+    expect(button.disabled).toBe(false);
+    expect(vi.mocked(searchVenues).mock.calls[0][1]?.aborted).toBe(true);
+    await act(async () => { button.click(); });
+    await act(async () => finish([{ label: "Старый адрес", coordinates: [31, 51] }]));
+    expect(container.textContent).toContain("Новый адрес");
+    expect(container.textContent).not.toContain("Старый адрес");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(searchVenues).mockReset();
+    vi.useRealTimers();
+  }
+});

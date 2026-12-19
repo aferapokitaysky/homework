@@ -45,7 +45,13 @@ export function VenueSearch({ value, onChange, onSelect }: VenueSearchProps) {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(new DOMException("Search timed out", "TimeoutError")), 8_000);
+    const timeout = window.setTimeout(() => {
+      if (requestRef.current !== controller) return;
+      requestRef.current = null;
+      controller.abort();
+      setBusy(false);
+      setError("Поиск занял слишком много времени. Попробуйте ещё раз.");
+    }, 8_000);
     setBusy(true);
     setError("");
     setStatus("");
@@ -53,13 +59,12 @@ export function VenueSearch({ value, onChange, onSelect }: VenueSearchProps) {
 
     try {
       const suggestions = await searchVenues(normalizedQuery, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestRef.current !== controller) return;
       setResults(suggestions);
       setStatus(suggestions.length ? `Найдено вариантов: ${suggestions.length}. Выберите адрес.` : "Адреса не найдены. Уточните запрос или отметьте место на карте.");
     } catch (cause) {
       if (requestRef.current !== controller) return;
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Не удалось найти адрес.");
-      else if (controller.signal.reason instanceof DOMException && controller.signal.reason.name === "TimeoutError") setError("Поиск занял слишком много времени. Попробуйте ещё раз.");
     } finally {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) {
