@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { disablePush, hasPushSubscription } from "@/features/notifications/pushSettings";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { UserRound, UsersRound, Star } from "lucide-react";
+import { Eye, EyeOff, UserRound, UsersRound, Star } from "lucide-react";
 import { base, errorText, RequestError, request, type User } from "@/lib/http";
 import { categories } from "@/lib/events";
 import { Dialog } from "../Dialog";
@@ -38,6 +38,7 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
   const submitting = useRef(false);
   const passwordField = useRef<HTMLInputElement>(null);
   const [passwordError, setPasswordError] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -91,6 +92,7 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
     setRegister((current) => !current);
     setError("");
     setPasswordError(false);
+    setPasswordVisible(false);
   }
 
   return (
@@ -135,11 +137,16 @@ export function Auth({ close, onUser, initialError = "" }: AuthProps & { initial
               Email
               <input id="auth-email" name="email" type="email" autoComplete="email" maxLength={256} required />
             </label>
-            <label className={styles.field} htmlFor="auth-password">
-              Пароль
-              <input ref={passwordField} id="auth-password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} minLength={register ? 12 : 1} maxLength={128} required aria-invalid={passwordError || undefined} aria-describedby={register ? `auth-password-hint${passwordError ? " auth-password-error" : ""}` : undefined} onChange={() => { if (passwordError) { setPasswordError(false); setError(""); } }} />
+            <div className={styles.field}>
+              <label htmlFor="auth-password">Пароль</label>
+              <span className={styles.passwordControl}>
+                <input ref={passwordField} id="auth-password" name="password" type={passwordVisible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} minLength={register ? 12 : 1} maxLength={128} required aria-invalid={passwordError || undefined} aria-describedby={register ? `auth-password-hint${passwordError ? " auth-password-error" : ""}` : undefined} onChange={() => { if (passwordError) { setPasswordError(false); setError(""); } }} />
+                <button type="button" aria-label={passwordVisible ? "Скрыть пароль" : "Показать пароль"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(visible => !visible)}>
+                  {passwordVisible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                </button>
+              </span>
               {register && <small id="auth-password-hint">Не короче 12 символов; нужны цифра и латинские буквы обоих регистров.</small>}
-            </label>
+            </div>
             {error && <p id={passwordError ? "auth-password-error" : undefined} className={styles.error} role="alert">{error}</p>}
             <button className={styles.primary} type="submit" disabled={busy}>
               {busy ? "Проверяем данные…" : register ? "Создать аккаунт" : "Войти"}

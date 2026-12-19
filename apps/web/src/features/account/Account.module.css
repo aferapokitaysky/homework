@@ -146,6 +146,25 @@
 .field input:hover { border-color: var(--lavender); }
 .field input:focus-visible { border-color: var(--accent); outline: 3px solid color-mix(in srgb,var(--accent) 25%,transparent); outline-offset: 1px; }
 .field small { color: var(--muted); font-size: 12px; font-weight: 450; line-height: 1.5; }
+.passwordControl { position: relative; display: block; }
+.passwordControl input { width: 100%; padding-right: 48px; }
+.passwordControl button {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.passwordControl button:hover { color: var(--ink); background: var(--paper); }
+.passwordControl button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .primary {
   min-height: 48px;
