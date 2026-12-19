@@ -183,7 +183,7 @@
 }
 
 @media (max-height: 480px) {
-  .panel { max-height: min(35dvh, max(48px, calc(100dvh - 210px))); }
+  .panel { max-height: calc(100dvh - var(--discovery-panel-top, 82px) - 12px); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -273,7 +273,7 @@
 
 .panel select { padding-right:42px; }
 .selectControl { position: relative; display: block; }
-.selectControl select { appearance: none; display: block; padding-inline: 12px 42px; }
+.panel .selectControl select { appearance: none; display: block; padding-inline: 12px 42px; background-image: none; }
 .selectControl svg { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #55594f; }
 .panel .filterGroup input[type="date"] { color-scheme: light; font-variant-numeric: tabular-nums; }
 .panel .filterGroup input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .75; }
@@ -282,11 +282,5 @@
   .panel {
     max-height: calc(100dvh - 82px - env(safe-area-inset-bottom, 0px));
     scroll-padding-block: 64px 62px;
-  }
-}
-
-@media (max-height: 480px) {
-  .panel {
-    max-height: calc(100dvh - var(--discovery-panel-top, 82px) - 12px);
   }
 }
