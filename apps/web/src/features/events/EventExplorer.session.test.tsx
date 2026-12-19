@@ -86,6 +86,25 @@ describe("сессия каталога", () => {
     matches.mockRestore();
   });
 
+  it("разделяет закрытие фильтров и сброс выбранной категории", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const panel = container.querySelector("#event-filters")!;
+    const button = (label: string) => [...panel.querySelectorAll("button")].find(element => element.textContent === label)!;
+    await act(async () => button("Спорт").click());
+    const close = panel.querySelector<HTMLButtonElement>('[aria-label="Закрыть фильтры"]')!;
+    expect(close.getAttribute("popovertargetaction")).toBe("hide");
+    await act(async () => close.click());
+    expect(button("Спорт").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => button("Сбросить фильтры").click());
+    expect(button("Все события").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Сбросить фильтры").disabled).toBe(true);
+  });
+
   it("сбрасывает поиск отдельно от пустого каталога", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
       ? new Response(null, { status: 401 }) : Response.json({ items: [], page: 1, pageSize: 20, total: 0 })));
