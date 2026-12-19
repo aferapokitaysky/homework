@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
+import { AnimatedIllustration } from "../AnimatedIllustration";
 import { errorText, RequestError, request, type User } from "@/lib/http";
 import styles from "./EventDemandExplorer.module.css";
 import {
@@ -226,9 +227,12 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
               <button type="button" className={styles.secondaryButton} onClick={() => setRefreshKey((value) => value + 1)}>Повторить</button>
             </div>
           ) : demands.length === 0 ? (
-            <div className={`${styles.state} ${styles.emptyState}`}>
-              <h3>Пока таких идей нет</h3>
-              <p>Добавьте свою — возможно, её тоже ждут.</p>
+            <div className={`${styles.state} ${styles.emptyState}`} role="status">
+              <AnimatedIllustration src="/brand/mascots/cutouts/atlas-04/friends-city.png" alt="" width={150} height={120} gesture />
+              <div>
+                <h3>Пока таких идей нет</h3>
+                <p>Предложите идею или измените фильтры.</p>
+              </div>
             </div>
           ) : (
             <>

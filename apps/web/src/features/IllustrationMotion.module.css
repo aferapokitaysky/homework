@@ -68,3 +68,14 @@
   75% { transform: translateY(-3px) rotate(-2deg); }
   100% { transform: none; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .illustrationFrame[data-motion="city"] .illustration { animation: city 650ms ease-out both; }
+  .illustrationFrame[data-motion="city"][data-visible="false"] .illustration { animation-play-state: paused; }
+}
+
+@keyframes city {
+  0% { opacity: 0; transform: translateY(5px) scale(.97); }
+  55% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { transform: none; }
+}
