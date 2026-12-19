@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, Plus, CircleUserRound, ChevronDown, X, Code2, FerrisWheel, Music, Palette, PartyPopper, Shapes, Trophy, Utensils, Users, type LucideIcon } from "lucide-react";
 import { fetchWithCsrf } from "@/lib/api";
 import { EventChat } from "@/features/events/EventChat";
@@ -167,6 +167,8 @@ export function EventExplorer() {
   const catalogScope = useRef("nearby");
   const participationRequestIds = useRef(new Map<string, string>());
   const detailOpenerRef = useRef<HTMLElement | null>(null);
+  const explorerRef = useRef<HTMLElement>(null);
+  const previewFocusId = useRef<string | null>(null);
   const detailDialogRef = useNativeDialog(Boolean(detailId), detailOpenerRef, searchInputRef);
 
   useEffect(() => {
@@ -291,14 +293,19 @@ export function EventExplorer() {
 
   const openPublicProfile = useCallback((userId: string) => setPublicProfileId(userId), []);
   const closeSelectedPreview = useCallback(() => {
+    previewFocusId.current = selectedId;
     setSelectedId(null);
-    // Карточки могут снова стать видимыми только после обновления режима карты.
-    window.setTimeout(() => {
-      const card = Array.from(document.querySelectorAll<HTMLButtonElement>(".event-card"))
-        .find(element => element.dataset.eventId === selectedId);
-      if (card && card.getClientRects().length > 0) card.focus({ preventScroll: true });
-      else document.querySelector<HTMLButtonElement>('[aria-label="Карта"]')?.focus({ preventScroll: true });
-    }, 0);
+  }, [selectedId]);
+
+  useLayoutEffect(() => {
+    if (selectedId !== null || !previewFocusId.current) return;
+    const eventId = previewFocusId.current;
+    previewFocusId.current = null;
+    const explorer = explorerRef.current;
+    const card = Array.from(explorer?.querySelectorAll<HTMLButtonElement>(".event-card") ?? [])
+      .find(element => element.dataset.eventId === eventId);
+    if (card && card.getClientRects().length > 0) card.focus({ preventScroll: true });
+    else explorer?.querySelector<HTMLButtonElement>('[aria-label="Карта"]')?.focus({ preventScroll: true });
   }, [selectedId]);
 
   const closeAuth = () => {
@@ -791,7 +798,7 @@ export function EventExplorer() {
 
       <section className="workspace" id="top">
         <h1 className="sr-only">{showDemands ? "Идеи для города" : savedOnly ? "Сохранённое" : "События рядом"}</h1>
-        {showDemands ? <EventDemandExplorer user={user} onRequestAuth={openAuth} /> : <section className="explorer" aria-label="Поиск событий">
+        {showDemands ? <EventDemandExplorer user={user} onRequestAuth={openAuth} /> : <section ref={explorerRef} className="explorer" aria-label="Поиск событий">
           <header className={bar.dock}>
             <div className={bar.search}>
               <Icon name="search" />
