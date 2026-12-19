@@ -8,6 +8,7 @@ import styles from "./EventDemandExplorer.module.css";
 import {
   buildDemandQuery,
   demandCategories,
+  mergeDemandPages,
   parseDemandPage,
   toggleDemandVote,
   validateDemandDraft,
@@ -66,7 +67,7 @@ export function EventDemandExplorer({ user, onRequestAuth }: EventDemandExplorer
       const query = buildDemandQuery(settledCity, categoryFilter, requestedPage);
       const result = parseDemandPage(await request<unknown>(`${endpoint}?${query}`, "GET", undefined, signal));
       if (signal.aborted) return;
-      setDemands((current) => append ? [...current, ...result.items] : result.items);
+      setDemands((current) => append ? mergeDemandPages(current, result.items) : result.items);
       setPage(result.page);
       setPageSize(result.pageSize);
       setTotal(result.total);

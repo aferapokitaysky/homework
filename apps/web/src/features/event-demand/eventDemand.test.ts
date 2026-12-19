@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDemandQuery,
+  mergeDemandPages,
   parseDemandPage,
   parseEventDemand,
   toggleDemandVote,
@@ -19,6 +20,13 @@ const demand: EventDemand = {
 };
 
 describe("event demand contract", () => {
+  it("отличает повреждённый ответ от пустой страницы и удаляет дубли", () => {
+    expect(() => parseDemandPage(null)).toThrow("Не удалось прочитать список идей.");
+    expect(() => parseDemandPage({ items: null })).toThrow();
+    expect(parseDemandPage({ items: [demand, demand] }).items).toEqual([demand]);
+    const next = { ...demand, id: "demand-2" };
+    expect(mergeDemandPages([demand], [demand, next, next])).toEqual([demand, next]);
+  });
   it("builds the API query with optional filters", () => {
     const params = buildDemandQuery(" Кременчуг ", "gathering", 2);
     expect(params.get("page")).toBe("2");
