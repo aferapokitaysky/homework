@@ -448,6 +448,10 @@ export function EventExplorer() {
   }, [loadEvents, reloadToken, showDemands]);
 
   useEffect(() => {
+    if (!query.trim()) {
+      setSettledQuery("");
+      return;
+    }
     const timer = window.setTimeout(() => setSettledQuery(query), 300);
     return () => window.clearTimeout(timer);
   }, [query]);
