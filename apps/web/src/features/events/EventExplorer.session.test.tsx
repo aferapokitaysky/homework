@@ -196,6 +196,26 @@ describe("сессия каталога", () => {
     expect(button.textContent).toBe("Подборка для меня");
     expect(button.getAttribute("aria-pressed")).toBe("false");
   });
+  it("возвращает фокус к переключателю карты после закрытия предпросмотра", async () => {
+    const event = { id: "event-1", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z", venue: "Парк", latitude: 50, longitude: 30 };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/me")
+      ? new Response(null, { status: 401 })
+      : Response.json({ items: [event], page: 1, pageSize: 20, total: 1 })));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<EventExplorer />));
+    const card = container.querySelector<HTMLButtonElement>(".event-card")!;
+    vi.spyOn(card, "getClientRects").mockReturnValue({ length: 0 } as DOMRectList);
+    await act(async () => card.click());
+    const close = container.querySelector<HTMLButtonElement>('[aria-label="Закрыть предпросмотр"]')!;
+    close.focus();
+    await act(async () => close.click());
+    expect(container.querySelector(".map-selected")).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('[aria-label="Карта"]'));
+    vi.restoreAllMocks();
+  });
+
   it("не предлагает участие в заполненном событии", async () => {
     const event = { id: "full", title: "Встреча", category: "gathering", startsAt: "2099-06-01T18:00:00Z",
       endsAt: "2099-06-01T20:00:00Z", venue: "Парк", latitude: 50, longitude: 30, attendeesCount: 5, capacity: 5 };
