@@ -139,6 +139,7 @@ async def semantic_search(
         source="gemini",
     )
 
+
 @app.post(
     "/internal/v1/assistant",
     response_model=AssistantResponse,
@@ -149,5 +150,6 @@ def assistant(request: AssistantRequest) -> AssistantResponse:
         return answer_question(request, settings)
     except Exception:
         logger.warning("Event assistant is unavailable")
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                            detail="Assistant is unavailable") from None
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Assistant is unavailable"
+        ) from None

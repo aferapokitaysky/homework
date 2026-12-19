@@ -38,7 +38,9 @@ def test_assistant_rejects_oversized_question() -> None:
 
 def test_assistant_limits_conversation_history() -> None:
     with pytest.raises(ValidationError):
-        AssistantRequest.model_validate({
-            "question": "Что ещё?",
-            "history": [{"question": "Вопрос", "answer": "Ответ"}] * 6,
-        })
+        AssistantRequest.model_validate(
+            {
+                "question": "Что ещё?",
+                "history": [{"question": "Вопрос", "answer": "Ответ"}] * 6,
+            }
+        )
