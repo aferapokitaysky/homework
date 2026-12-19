@@ -28,7 +28,8 @@ it("переводит фокус к ошибке после проверки ф
     await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("время начала");
-    expect(document.activeElement).toBe(alert);
+    expect(document.activeElement).toBe(container.querySelector("#event-start"));
+    expect(document.activeElement?.getAttribute("aria-describedby")).toBe(alert?.id);
   } finally {
     act(() => root.unmount());
     container.remove();

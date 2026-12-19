@@ -174,3 +174,7 @@
 }
 
 .group select:not([multiple]) { padding-right: 42px; }
+
+.group [aria-invalid="true"] {
+  border-color: var(--accent-hover);
+}
