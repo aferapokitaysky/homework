@@ -8,6 +8,28 @@ import { EventChat } from "./EventChat";
 vi.mock("@/lib/chatConnection", () => ({ connectChat: vi.fn(() => ({ stop: vi.fn(), send: vi.fn(), older: vi.fn() })) }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+it("возвращает фокус к сообщению после ручного подключения", () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<EventChat eventId="11111111-1111-1111-1111-111111111111" userId="user" />));
+    act(() => container.querySelector("button")!.click());
+    const listener = vi.mocked(connectChat).mock.lastCall![1];
+    act(() => listener.state({ status: "error", message: "Нет связи" }));
+    act(() => container.querySelector<HTMLButtonElement>(".quiet")!.click());
+    const retry = vi.mocked(connectChat).mock.lastCall![1];
+    act(() => retry.state({ status: "connected" }));
+    expect(document.activeElement).toBe(container.querySelector("textarea"));
+    act(() => retry.state({ status: "reconnecting" }));
+    expect(container.textContent).toContain("Восстанавливаем связь с чатом");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.mocked(connectChat).mockClear();
+  }
+});
+
 it("запрашивает предыдущую страницу по дате и ID первого сообщения", async () => {
   const container = document.createElement("div");
   document.body.append(container);

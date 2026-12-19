@@ -82,7 +82,16 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
   const session = useRef<ReturnType<typeof connectChat> | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const retryFocus = useRef(false);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const hint = useId();
+
+  useEffect(() => {
+    if (state.status === "connected" && retryFocus.current) {
+      retryFocus.current = false;
+      composer.current?.focus({ preventScroll: true });
+    }
+  }, [state.status]);
 
   useEffect(() => {
     const chat = connectChat(eventId, {
@@ -171,6 +180,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
         <div className={styles.problem}>
           <p className="error" role="alert">{state.message}</p>
           <button type="button" className="quiet" onClick={() => {
+            retryFocus.current = true;
             setState({ status: "connecting" });
             setAttempt(value => value + 1);
           }}>Подключиться снова</button>
@@ -196,7 +206,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
             )}
             {olderError && <p className="error" role="alert">{olderError}</p>}
             {messages.length === 0 && (state.status === "connecting" || state.status === "reconnecting") && (
-              <p className={styles.empty} role="status">Подключаемся к чату…</p>
+              <p className={styles.empty} role="status">{state.status === "reconnecting" ? "Восстанавливаем связь с чатом…" : "Подключаемся к чату…"}</p>
             )}
             {messages.length === 0 && state.status === "connected" && (
               <p className={styles.empty}>
@@ -220,6 +230,7 @@ function ChatRoom({ eventId, userId, draft, onDraftChange }: EventChatProps & {
           <form className={styles.composer} onSubmit={submit}>
             <label className="field">Сообщение
               <textarea
+                ref={composer}
                 rows={2}
                 required
                 value={draft}
