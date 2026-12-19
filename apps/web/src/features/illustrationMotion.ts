@@ -1,4 +1,5 @@
 const motionByImage: Record<string, string> = {
+  "friends-city.png": "city",
   "lime-bell.png": "bell",
   "scene-01-02.png": "greeting",
   "friends-chat.png": "greeting",

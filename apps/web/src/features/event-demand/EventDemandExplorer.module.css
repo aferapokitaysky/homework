@@ -128,3 +128,16 @@
 
 .field { display: grid; min-width: 0; gap: 6px; }
 .field input[aria-invalid="true"] { border-color: var(--accent-hover); }
+
+.emptyState {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 16px;
+}
+.emptyState img { width: min(120px, 100%); height: auto; }
+.emptyState p { margin-top: 5px; }
+@container (max-width: 380px) {
+  .emptyState { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .emptyState img { width: 84px; }
+}
