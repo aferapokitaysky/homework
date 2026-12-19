@@ -56,12 +56,11 @@ export function parseEventDemand(value: unknown): EventDemand | null {
 }
 
 export function parseDemandPage(value: unknown): DemandPage {
-  const record = value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
-  const items = Array.isArray(record.items)
-    ? record.items.map(parseEventDemand).filter((item): item is EventDemand => item !== null)
-    : [];
+  if (!value || typeof value !== "object" || Array.isArray(value) || !("items" in value) || !Array.isArray(value.items)) {
+    throw new Error("Не удалось прочитать список идей.");
+  }
+  const record = value as Record<string, unknown>;
+  const items = mergeDemandPages([], value.items.map(parseEventDemand).filter((item): item is EventDemand => item !== null));
 
   return {
     items,
@@ -69,6 +68,17 @@ export function parseDemandPage(value: unknown): DemandPage {
     pageSize: typeof record.pageSize === "number" && Number.isSafeInteger(record.pageSize) && record.pageSize > 0 ? record.pageSize : 20,
     total: typeof record.total === "number" && Number.isSafeInteger(record.total) && record.total >= 0 ? record.total : items.length,
   };
+}
+
+export function mergeDemandPages(current: EventDemand[], incoming: EventDemand[]): EventDemand[] {
+  const seen = new Set(current.map(item => item.id));
+  const result = [...current];
+  for (const item of incoming) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    result.push(item);
+  }
+  return result;
 }
 
 export function buildDemandQuery(city: string, category: DemandCategory | "all", page: number): URLSearchParams {
